@@ -11,6 +11,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 body.ingame #c{cursor:none}
 #paused{cursor:default}
 #paused button{cursor:pointer}
+.srow.sel{outline:2px solid #00e5ff;outline-offset:6px;border-radius:6px;box-shadow:0 0 14px #00e5ff88}
+#settingsHint{font-size:14px;color:#8fd7e6}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 35%,#04283acc,#01060c 72%),linear-gradient(#00e5ff1c 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,#00e5ff1c 1px,transparent 1px) 0 0/44px 44px,#01060c;z-index:20;padding:20px;text-align:center}
 .hidden{display:none!important}
 h1{margin:0;font-size:clamp(34px,8vw,66px);letter-spacing:10px;color:#e8ffff;text-shadow:0 0 6px #00e5ff,0 0 22px #00e5ff,0 0 48px #00a8ff;animation:flick 6s infinite}
@@ -113,7 +115,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="pus"></div>
 <div id="flash"></div>
 <div id="dead" class="hidden"><div class="big">DEREZZED</div><div id="deadSub" class="sub"></div></div>
-<div id="paused" class="hidden"><div id="pausedMsg">Click to play</div><div id="pausedSub" style="font-size:16px;color:#8fd7e6"></div><button id="leaveBtn2" class="ghost">LEAVE GAME</button></div>
+<div id="paused" class="hidden"><div id="pausedMsg">Click to play</div><div id="pausedSub" style="font-size:16px;color:#8fd7e6"></div><button id="pauseSettings" class="ghost">SETTINGS</button><button id="leaveBtn2" class="ghost">LEAVE GAME</button></div>
 <button id="leaveBtn" class="ghost hidden">LEAVE</button>
 </div>
 
@@ -131,6 +133,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div class="srow"><label>Music volume <span id="musicVal">50%</span></label><input id="musicIn" type="range" min="0" max="100" step="1"></div>
 <div class="srow"><label>Sound effects volume <span id="sfxVal">100%</span></label><input id="sfxIn" type="range" min="0" max="100" step="1"></div>
 <div class="srow"><label>Aim sensitivity <span id="sensVal">100%</span></label><input id="sensIn" type="range" min="25" max="300" step="5"></div>
+<div id="settingsHint"></div>
 <button id="settingsDone" class="big">DONE</button>
 </div>
 
@@ -606,6 +609,7 @@ function flash() {
   flashT = setTimeout(() => { f.style.opacity = 0; }, 150);
 }
 
+let settingsSel = 0, padHold = 0;
 let paused = false, padMode = false, settingsOpen = false, lastPause = false, lowPlayed = false;
 function fail(msg) { leaveToMenu(msg); }
 function leaveToMenu(msg) {
@@ -1260,10 +1264,31 @@ function pollPad() {
   const pressed = [];
   gp.buttons.forEach((bt, i) => { if (bt.pressed && !padPrev[i]) pressed.push(i); padPrev[i] = bt.pressed; });
   if (pressed.length || Math.hypot(res.move[0], res.move[1]) > 0.5 || Math.hypot(res.aim[0], res.aim[1]) > 0.5) padMode = true;
+  if (settingsOpen) {
+    for (const i of pressed) {
+      if (i === 0 || i === 1 || i === 9) { closeSettings(); return res; }
+      if (i === 12) moveSettingsSel(-1);
+      else if (i === 13) moveSettingsSel(1);
+    }
+    const hx = (gp.buttons[15] && gp.buttons[15].pressed ? 1 : 0) - (gp.buttons[14] && gp.buttons[14].pressed ? 1 : 0) || (Math.abs(res.move[0]) > 0.5 ? Math.sign(res.move[0]) : 0);
+    const hy = Math.abs(res.move[1]) > 0.7 ? Math.sign(res.move[1]) : 0;
+    const now = performance.now();
+    if (hx) {
+      if (now > padHold) {
+        const first = padHold === 0 || now - padHold > 400;
+        adjustSetting(hx, first);
+        padHold = now + (first ? 350 : 70);
+      }
+    } else if (hy) {
+      if (now > padHold) { moveSettingsSel(hy); padHold = now + 250; }
+    } else padHold = 0;
+    return { move: [0, 0], aim: [0, 0], fire: false, run: false };
+  }
   for (const i of pressed) {
     if (i === 9) paused = !paused;
     else if (paused) {
       if (i === 0) paused = false;
+      else if (i === 2) openSettings();
       else if (i === 1) { leaveToMenu(''); return res; }
     } else requestRespawn();
   }
@@ -1582,7 +1607,7 @@ function updateHud(dt) {
   $('paused').classList.toggle('hidden', !showPause);
   if (showPause !== lastPause) { lastPause = showPause; Aud.setHold(showPause); }
   $('pausedMsg').textContent = paused ? 'PAUSED' : 'Click to play';
-  $('pausedSub').textContent = paused && padMode ? 'START or A: resume     B: leave game' : '';
+  $('pausedSub').textContent = paused && padMode ? 'START or A: resume     X: settings     B: leave game' : '';
   hudAcc += dt;
   if (hudAcc > 0.25) {
     hudAcc = 0;
@@ -1644,16 +1669,41 @@ for (const [inId, valId, key, sk] of sliders) {
   });
 }
 $('sfxIn').addEventListener('change', () => { Aud.init(); Aud.play('cannon', 1); });
-$('cogBtn').onclick = () => {
+const settingRows = () => [...document.querySelectorAll('#settings .srow')];
+function markSettingsSel() {
+  settingRows().forEach((r, i) => r.classList.toggle('sel', padMode && settingsOpen && i === settingsSel));
+  $('settingsHint').textContent = padMode ? 'D-pad: up/down select, left/right adjust     A or B: done' : '';
+}
+function moveSettingsSel(d) {
+  const n = settingRows().length;
+  settingsSel = (settingsSel + d + n) % n;
+  markSettingsSel();
+}
+function adjustSetting(dir, first) {
+  const el = settingRows()[settingsSel].querySelector('input');
+  const step = +el.step || 1;
+  const big = step * (el.id === 'sensIn' ? 1 : 5);
+  el.value = clamp(+el.value + dir * big, +el.min, +el.max);
+  el.dispatchEvent(new Event('input'));
+  if (first && el.id === 'sfxIn') el.dispatchEvent(new Event('change'));
+}
+function openSettings() {
   Aud.init();
   settingsOpen = true;
+  settingsSel = 0;
+  padHold = 0;
   if (document.pointerLockElement) document.exitPointerLock();
   $('settings').classList.remove('hidden');
-};
-$('settingsDone').onclick = () => {
+  markSettingsSel();
+}
+function closeSettings() {
   settingsOpen = false;
   $('settings').classList.add('hidden');
-};
+  markSettingsSel();
+}
+$('cogBtn').onclick = openSettings;
+$('settingsDone').onclick = closeSettings;
+$('pauseSettings').onclick = openSettings;
 $('playBtn').onclick = () => { Aud.init(); hostLobby(); };
 $('joinBtn').onclick = () => {
   const code = $('codeIn').value.trim().toUpperCase();
