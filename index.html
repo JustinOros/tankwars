@@ -58,6 +58,11 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #stats .srowp{border-left:6px solid #fff;padding:3px 8px;color:#cfeff5}
 #stats .srowp.me{color:#fff;background:#00e5ff22}
 #stats span:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#roster{position:absolute;top:30%;left:50%;transform:translateX(-50%);min-width:min(360px,90vw);background:#00101add;border:1px solid #00e5ff77;box-shadow:0 0 18px #00e5ff55;padding:12px 16px;font-size:18px;display:flex;flex-direction:column;gap:6px}
+#roster .rh{color:#8fd7e6;font-size:13px;margin-bottom:2px}
+#roster .rp{border-left:6px solid #fff;padding:3px 10px;color:#fff}
+#roster .rp.spec{opacity:.6;font-style:italic}
+#roster .rp.down{opacity:.75}
 #cross{position:absolute;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-50%);border:1px solid #7df9ffaa;border-radius:50%;box-shadow:0 0 8px #00e5ff88}
 #cross:before,#cross:after{content:"";position:absolute;background:#e8ffff;box-shadow:0 0 6px #00e5ff}
 #cross:before{left:14px;top:-6px;width:2px;height:42px}
@@ -126,6 +131,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="cross"></div>
 <div id="banner"></div>
 <div id="stats" class="hidden"></div>
+<div id="roster" class="hidden"></div>
 <div id="codeBar"><span>CODE</span><span id="hudCode">----</span><button id="hudCopy" title="Copy invite link"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
 <div id="toast"></div>
 <div id="pus"></div>
@@ -1297,8 +1303,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV') hideSelf = !hideSelf;
   if (e.code === 'KeyM') Aud.toggleMute();
   if (e.code === 'KeyB') { bloomOn = !bloomOn; store.set('tw_bloom', bloomOn ? '1' : '0'); }
-  if (e.code === 'Space') e.preventDefault();
-  requestRespawn();
+  if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+  if (e.code !== 'ShiftLeft' && e.code !== 'Tab') requestRespawn();
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); input.mouse = false; });
@@ -1348,6 +1354,7 @@ function pollPad() {
   const b = i => gp.buttons[i] && gp.buttons[i].pressed && gp.buttons[i].value > 0.5;
   res.fire = b(0) || b(4) || b(5) || b(7);
   res.run = b(6) || b(10);
+  res.roster = b(8);
   const pressed = [];
   gp.buttons.forEach((bt, i) => { if (bt.pressed && !padPrev[i]) pressed.push(i); padPrev[i] = bt.pressed; });
   if (pressed.length || Math.hypot(res.move[0], res.move[1]) > 0.5 || Math.hypot(res.aim[0], res.aim[1]) > 0.5) padMode = true;
@@ -1375,7 +1382,7 @@ function pollPad() {
       pauseSel = 0;
       pauseHold = 0;
       if (document.pointerLockElement) document.exitPointerLock();
-    } else requestRespawn();
+    } else if (i !== 8) requestRespawn();
   }
   return res;
 }
@@ -1432,7 +1439,7 @@ if (isTouch) {
   hold($('runBtn'), 'run');
 }
 
-let specIdx = 0;
+let specIdx = 0, rosterHeld = false, lastRoster = '';
 function camTarget() {
   const p = me();
   if (!p || !p.spec) return p;
@@ -1446,6 +1453,7 @@ function localUpdate(dt, t) {
   const p = me();
   if (!p) return;
   const pad = pollPad();
+  rosterHeld = keys.has('ShiftLeft') || keys.has('Tab') || !!pad.roster;
   if (mode !== 'game') return;
   if (paused || settingsOpen) { input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); return; }
   const dxm = input.dx, dym = input.dy;
@@ -1705,6 +1713,28 @@ function updateHud(dt) {
   $('pausedMsg').textContent = paused ? 'PAUSED' : 'Click to play';
   $('pausedSub').textContent = paused && padMode ? 'D-pad: select     A: confirm     START or B: resume' : '';
   ['pauseResume', 'pauseSettings', 'leaveBtn2'].forEach((id, i) => $(id).classList.toggle('sel', paused && padMode && !settingsOpen && i === pauseSel));
+  const showRoster = rosterHeld && !paused && !settingsOpen;
+  $('roster').classList.toggle('hidden', !showRoster);
+  if (showRoster) {
+    const list = [...V.players.values()].sort((a, b) => a.id - b.id);
+    const sig = list.map(q => q.id + q.name + q.spec + q.alive).join('|') + myId;
+    if (sig !== lastRoster) {
+      lastRoster = sig;
+      const box = $('roster');
+      box.innerHTML = '';
+      const hd = document.createElement('div');
+      hd.className = 'rh';
+      hd.textContent = 'PLAYERS ' + list.length + '/' + C.MAX_PLAYERS;
+      box.appendChild(hd);
+      for (const q of list) {
+        const d = document.createElement('div');
+        d.className = 'rp' + (q.spec ? ' spec' : !q.alive ? ' down' : '');
+        d.style.borderLeftColor = q.color;
+        d.textContent = q.name + (q.id === 0 ? ' (HOST)' : '') + (q.id === myId ? ' (YOU)' : '') + (q.spec ? ' (SPECTATOR)' : !q.alive ? ' (DOWN)' : '');
+        box.appendChild(d);
+      }
+    }
+  }
   hudAcc += dt;
   if (hudAcc > 0.25) {
     hudAcc = 0;
