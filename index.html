@@ -240,7 +240,8 @@ function buildTank(color) {
 }
 
 const shellGeo = new THREE.SphereGeometry(0.35, 8, 6);
-const shellMatP = new THREE.MeshBasicMaterial({ color: 0xffdd55 });
+const shellMats = new Map();
+const shellMatFor = c => { let m = shellMats.get(c); if (!m) { m = new THREE.MeshBasicMaterial({ color: c }); shellMats.set(c, m); } return m; };
 const shellMatE = new THREE.MeshBasicMaterial({ color: 0xff4040 });
 const boomGeo = new THREE.SphereGeometry(1, 12, 8);
 const fx = [];
@@ -997,7 +998,8 @@ function syncVisuals(dt) {
   for (const s of V.shells.values()) {
     ss.add(s.id);
     let m = shellMeshes.get(s.id);
-    if (!m) { m = new THREE.Mesh(shellGeo, s.own >= 0 ? shellMatP : shellMatE); scene.add(m); shellMeshes.set(s.id, m); }
+    if (!m) { const ow = V.players.get(s.own);
+      m = new THREE.Mesh(shellGeo, s.own >= 0 ? shellMatFor(ow ? ow.color : '#ffdd55') : shellMatE); scene.add(m); shellMeshes.set(s.id, m); }
     m.position.set(s.x, s.y, s.z);
   }
   for (const [id, m] of [...shellMeshes.entries()]) if (!ss.has(id)) { scene.remove(m); shellMeshes.delete(id); }
