@@ -52,6 +52,12 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #hudCode{color:#ffb000;font-weight:bold;letter-spacing:4px;font-size:16px;text-shadow:0 0 8px #ffb000}
 #hudCopy{pointer-events:auto;background:transparent;border:1px solid #00e5ff77;color:#8fd7e6;padding:3px 6px;display:flex;align-items:center;cursor:pointer!important;box-shadow:none;text-shadow:none;min-width:0}
 #hudCopy svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+#stats{position:absolute;top:40%;left:50%;transform:translateX(-50%);min-width:min(420px,90vw);background:#00101acc;border:1px solid #00e5ff77;box-shadow:0 0 18px #00e5ff55;padding:10px 14px;font-size:16px;display:flex;flex-direction:column;gap:4px}
+#stats .srowh,#stats .srowp{display:grid;grid-template-columns:1fr 70px 80px;gap:8px;text-align:right}
+#stats .srowh{color:#8fd7e6;font-size:13px}
+#stats .srowp{border-left:6px solid #fff;padding:3px 8px;color:#cfeff5}
+#stats .srowp.me{color:#fff;background:#00e5ff22}
+#stats span:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cross{position:absolute;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-50%);border:1px solid #7df9ffaa;border-radius:50%;box-shadow:0 0 8px #00e5ff88}
 #cross:before,#cross:after{content:"";position:absolute;background:#e8ffff;box-shadow:0 0 6px #00e5ff}
 #cross:before{left:14px;top:-6px;width:2px;height:42px}
@@ -119,6 +125,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="board"></div>
 <div id="cross"></div>
 <div id="banner"></div>
+<div id="stats" class="hidden"></div>
 <div id="codeBar"><span>CODE</span><span id="hudCode">----</span><button id="hudCopy" title="Copy invite link"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
 <div id="toast"></div>
 <div id="pus"></div>
@@ -165,7 +172,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#ffe14a', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
-const C = { SPEED: 10, SPRINT: 2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 20, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 4, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4 };
+const C = { SPEED: 10, SPRINT: 2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 20, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4 };
 
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
@@ -557,7 +564,7 @@ const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', 
 if (!COLORS.includes(settings.color)) settings.color = COLORS[0];
 
 function makePlayer(id, name, color) {
-  return { id, name, color, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidUntil: 0, tripleUntil: 0, shieldUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0 };
+  return { id, name, color, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidUntil: 0, tripleUntil: 0, shieldUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0 };
 }
 
 const tanks = new Map(), shellMeshes = new Map(), labels = new Map();
@@ -573,6 +580,7 @@ function clearScene() {
 }
 
 function resetState() {
+  hideStats();
   V.players.clear(); V.enemies.clear(); V.shells.clear(); V.pickups.clear();
   V.wave = 1; V.cleared = 0;
   conns.clear();
@@ -595,12 +603,40 @@ const ui = {
 };
 
 let bannerT = 0;
-function banner(text) {
+function banner(text, ms) {
   const b = $('banner');
   b.textContent = text;
   b.style.opacity = 1;
   clearTimeout(bannerT);
-  bannerT = setTimeout(() => { b.style.opacity = 0; }, 3000);
+  bannerT = setTimeout(() => { b.style.opacity = 0; }, ms || 3000);
+}
+let statsT = 0;
+function hideStats() { clearTimeout(statsT); $('stats').classList.add('hidden'); }
+function showStats(rows) {
+  const box = $('stats');
+  box.innerHTML = '';
+  const hd = document.createElement('div');
+  hd.className = 'srowh';
+  hd.innerHTML = '<span>PLAYER</span><span>KILLS</span><span>DEATHS</span>';
+  box.appendChild(hd);
+  for (const r of rows) {
+    const q = V.players.get(r[0]);
+    if (!q) continue;
+    const d = document.createElement('div');
+    d.className = 'srowp' + (q.id === myId ? ' me' : '');
+    d.style.borderLeftColor = q.color;
+    const n = document.createElement('span');
+    n.textContent = q.name;
+    const k = document.createElement('span');
+    k.textContent = r[1];
+    const de = document.createElement('span');
+    de.textContent = r[2];
+    d.append(n, k, de);
+    box.appendChild(d);
+  }
+  box.classList.remove('hidden');
+  clearTimeout(statsT);
+  statsT = setTimeout(hideStats, C.WAVE_DELAY * 1000);
 }
 let toastT = 0;
 function toast(text, color) {
@@ -882,6 +918,7 @@ function handleEvent(e) {
     if (e[1] === myId) { Aud.tone(500, 0.18, 'square', 0.12, 1100); toast(PU[e[2]].label, PU[e[2]].color); }
   }
   else if (k === 'wave') {
+    hideStats();
     banner(e[2] ? 'WAVE ' + e[1] + '\nBOSS INCOMING' : 'WAVE ' + e[1]);
     if (e[2]) Aud.tone(110, 0.8, 'sawtooth', 0.2, 55);
   }
@@ -889,7 +926,8 @@ function handleEvent(e) {
     let s = 'WAVE ' + e[1] + ' CLEARED';
     const tp = V.players.get(e[2]);
     if (tp && e[3] > 0) s += '\nTOP GUNNER: ' + tp.name + ' (' + e[3] + ')';
-    banner(s);
+    banner(s, C.WAVE_DELAY * 1000 - 400);
+    showStats(e[4] || []);
     Aud.tone(600, 0.3, 'triangle', 0.15, 1200);
   }
 }
@@ -994,7 +1032,7 @@ function startGameHost() {
   genObstacles(G.seed);
   V.enemies.clear(); V.shells.clear(); V.pickups.clear();
   const list = [...V.players.values()];
-  list.forEach(p => { p.kills = 0; p.score = 0; p.combo = 0; p.wk = 0; });
+  list.forEach(p => { p.kills = 0; p.deaths = 0; p.score = 0; p.combo = 0; p.wk = 0; });
   clusterSpawn(list, 0, 0);
   for (const c of conns.values()) if (c.open) c.send({ t: 'start', seed: G.seed });
   enterGame();
@@ -1129,7 +1167,7 @@ function hitPlayer(p, dmg, t) {
   p.life -= dmg;
   emit(['hit', p.id]);
   if (p.life <= 0) {
-    p.life = 0; p.alive = false; p.respawnAt = t + C.RESPAWN; p.rem = C.RESPAWN;
+    p.life = 0; p.alive = false; p.deaths++; p.respawnAt = t + C.RESPAWN; p.rem = C.RESPAWN;
     p.combo = 0; p.rapidUntil = 0; p.tripleUntil = 0; p.shieldUntil = 0;
     emit(['boom', p.x, p.z, 1, 1.4]);
   } else emit(['boom', p.x, p.z, 1, 0.5]);
@@ -1202,7 +1240,7 @@ function hostStep(dt, t) {
     G.waveActive = false;
     let top = null;
     for (const p of V.players.values()) if (p.wk > 0 && (!top || p.wk > top.wk)) top = p;
-    emit(['clear', G.wave, top ? top.id : -1, top ? top.wk : 0]);
+    emit(['clear', G.wave, top ? top.id : -1, top ? top.wk : 0, [...V.players.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths).map(q => [q.id, q.kills, q.deaths])]);
     G.cleared++; G.wave++;
     for (const p of V.players.values()) if (p.alive) p.life = 100;
     G.betweenUntil = t + C.WAVE_DELAY;
