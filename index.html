@@ -10,7 +10,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#01060c;color:#7df9ff;
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 body.ingame #c{cursor:none}
 #paused{cursor:default}
-#paused button{cursor:pointer}
+#paused,#paused *{cursor:default!important}
+#paused button{cursor:pointer!important}
+#paused button.sel{border-color:#00e5ff;color:#fff;box-shadow:0 0 18px #00e5ffaa;background:#00e5ff22}
 .srow.sel{outline:2px solid #00e5ff;outline-offset:6px;border-radius:6px;box-shadow:0 0 14px #00e5ff88}
 #settingsHint{font-size:14px;color:#8fd7e6}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 35%,#04283acc,#01060c 72%),linear-gradient(#00e5ff1c 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,#00e5ff1c 1px,transparent 1px) 0 0/44px 44px,#01060c;z-index:20;padding:20px;text-align:center}
@@ -115,7 +117,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="pus"></div>
 <div id="flash"></div>
 <div id="dead" class="hidden"><div class="big">DEREZZED</div><div id="deadSub" class="sub"></div></div>
-<div id="paused" class="hidden"><div id="pausedMsg">Click to play</div><div id="pausedSub" style="font-size:16px;color:#8fd7e6"></div><button id="pauseSettings" class="ghost">SETTINGS</button><button id="leaveBtn2" class="ghost">LEAVE GAME</button></div>
+<div id="paused" class="hidden"><div id="pausedMsg">Click to play</div><div id="pausedSub" style="font-size:16px;color:#8fd7e6"></div><button id="pauseResume" class="ghost">RESUME</button><button id="pauseSettings" class="ghost">SETTINGS</button><button id="leaveBtn2" class="ghost">LEAVE GAME</button></div>
 <button id="leaveBtn" class="ghost hidden">LEAVE</button>
 </div>
 
@@ -609,7 +611,7 @@ function flash() {
   flashT = setTimeout(() => { f.style.opacity = 0; }, 150);
 }
 
-let settingsSel = 0, padHold = 0;
+let settingsSel = 0, padHold = 0, pauseSel = 0, pauseHold = 0;
 let paused = false, padMode = false, settingsOpen = false, lastPause = false, lowPlayed = false;
 function fail(msg) { leaveToMenu(msg); }
 function leaveToMenu(msg) {
@@ -1284,12 +1286,26 @@ function pollPad() {
     } else padHold = 0;
     return { move: [0, 0], aim: [0, 0], fire: false, run: false };
   }
+  if (paused) {
+    for (const i of pressed) {
+      if (i === 12) pauseSel = (pauseSel + 2) % 3;
+      else if (i === 13) pauseSel = (pauseSel + 1) % 3;
+      else if (i === 0) { if (activatePause(pauseSel)) return res; }
+      else if (i === 1 || i === 9) paused = false;
+    }
+    const hy = Math.abs(res.move[1]) > 0.7 ? Math.sign(res.move[1]) : 0;
+    const t = performance.now();
+    if (hy) {
+      if (t > pauseHold) { pauseSel = (pauseSel + (hy > 0 ? 1 : 2)) % 3; pauseHold = t + 250; }
+    } else pauseHold = 0;
+    return res;
+  }
   for (const i of pressed) {
-    if (i === 9) paused = !paused;
-    else if (paused) {
-      if (i === 0) paused = false;
-      else if (i === 2) openSettings();
-      else if (i === 1) { leaveToMenu(''); return res; }
+    if (i === 9) {
+      paused = true;
+      pauseSel = 0;
+      pauseHold = 0;
+      if (document.pointerLockElement) document.exitPointerLock();
     } else requestRespawn();
   }
   return res;
@@ -1607,7 +1623,8 @@ function updateHud(dt) {
   $('paused').classList.toggle('hidden', !showPause);
   if (showPause !== lastPause) { lastPause = showPause; Aud.setHold(showPause); }
   $('pausedMsg').textContent = paused ? 'PAUSED' : 'Click to play';
-  $('pausedSub').textContent = paused && padMode ? 'START or A: resume     X: settings     B: leave game' : '';
+  $('pausedSub').textContent = paused && padMode ? 'D-pad: select     A: confirm     START or B: resume' : '';
+  ['pauseResume', 'pauseSettings', 'leaveBtn2'].forEach((id, i) => $(id).classList.toggle('sel', paused && padMode && !settingsOpen && i === pauseSel));
   hudAcc += dt;
   if (hudAcc > 0.25) {
     hudAcc = 0;
@@ -1704,6 +1721,13 @@ function closeSettings() {
 $('cogBtn').onclick = openSettings;
 $('settingsDone').onclick = closeSettings;
 $('pauseSettings').onclick = openSettings;
+$('pauseResume').onclick = () => { paused = false; padMode = false; tryLock(); };
+function activatePause(i) {
+  if (i === 0) { paused = false; return false; }
+  if (i === 1) { openSettings(); return false; }
+  leaveToMenu('');
+  return true;
+}
 $('playBtn').onclick = () => { Aud.init(); hostLobby(); };
 $('joinBtn').onclick = () => {
   const code = $('codeIn').value.trim().toUpperCase();
