@@ -18,6 +18,7 @@ body.ingame #c{cursor:none}
 #settingsHint{font-size:14px;color:#8fd7e6}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 35%,#04283acc,#01060c 72%),linear-gradient(#00e5ff1c 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,#00e5ff1c 1px,transparent 1px) 0 0/44px 44px,#01060c;z-index:20;padding:20px;text-align:center}
 .hidden{display:none!important}
+.col{display:flex;flex-direction:column;align-items:center;gap:14px}
 h1{margin:0;font-size:clamp(34px,8vw,66px);letter-spacing:10px;color:#e8ffff;text-shadow:0 0 6px #00e5ff,0 0 22px #00e5ff,0 0 48px #00a8ff;animation:flick 6s infinite}
 @keyframes flick{0%,92%,100%{opacity:1}93%{opacity:.55}94%{opacity:1}96%{opacity:.7}97%{opacity:1}}
 h2{margin:0;color:#00e5ff;letter-spacing:6px;text-shadow:0 0 12px #00e5ff}
@@ -90,8 +91,8 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <h1>TANK WARS</h1>
 <input id="nameIn" maxlength="14" placeholder="Your name" autocomplete="off">
 <div id="swatches" class="swatches"></div>
-<button id="playBtn" class="big">PLAY</button>
-<div class="row"><input id="codeIn" maxlength="4" placeholder="CODE" autocomplete="off"><button id="joinBtn">JOIN</button></div>
+<div id="mainBtns" class="col"><button id="playBtn" class="big">PLAY</button><button id="showJoin">JOIN</button></div>
+<div id="joinBox" class="col hidden"><div class="row"><input id="codeIn" maxlength="4" placeholder="CODE" autocomplete="off"><button id="joinBtn">JOIN</button></div><button id="joinBack" class="ghost">BACK</button></div>
 <div id="status"></div>
 </div>
 
@@ -582,6 +583,7 @@ const ui = {
     $('lobby').classList.toggle('hidden', which !== 'lobby');
     $('hud').classList.toggle('hidden', which !== 'game');
     document.body.classList.toggle('ingame', which === 'game');
+    if (which !== 'menu') setJoinView(false);
     $('touch').classList.toggle('hidden', which !== 'game' || !isTouch);
     $('leaveBtn').classList.toggle('hidden', which !== 'game' || !isTouch);
   }
@@ -612,6 +614,7 @@ function flash() {
   flashT = setTimeout(() => { f.style.opacity = 0; }, 150);
 }
 
+let joinOpen = false;
 let settingsSel = 0, padHold = 0, pauseSel = 0, pauseHold = 0;
 let paused = false, padMode = false, settingsOpen = false, lastPause = false, lowPlayed = false;
 function fail(msg) { leaveToMenu(msg); }
@@ -644,8 +647,17 @@ function renderSwatches() {
 }
 renderSwatches();
 $('nameIn').value = settings.name;
+function setJoinView(on) {
+  joinOpen = on;
+  $('mainBtns').classList.toggle('hidden', on);
+  $('joinBox').classList.toggle('hidden', !on);
+  $('nameIn').classList.toggle('hidden', on);
+  $('swatches').classList.toggle('hidden', on);
+  ui.status('');
+  if (on && !padMode) $('codeIn').focus();
+}
 const joinParam = new URLSearchParams(location.search).get('join');
-if (joinParam) $('codeIn').value = joinParam.toUpperCase().slice(0, 4);
+if (joinParam) { $('codeIn').value = joinParam.toUpperCase().slice(0, 4); setJoinView(true); }
 
 function getName() {
   let n = $('nameIn').value.trim();
@@ -1663,11 +1675,12 @@ function clearPadSel() {
   document.querySelectorAll('.padsel').forEach(e => e.classList.remove('padsel'));
 }
 function menuItems() {
-  if (mode === 'menu') return ['swatches', 'playBtn', 'codeIn', 'joinBtn', 'cogBtn'];
+  if (mode === 'menu') return joinOpen ? ['codeIn', 'joinBtn', 'joinBack'] : ['swatches', 'playBtn', 'showJoin', 'cogBtn'];
   return isHost ? ['startBtn', 'copyBtn', 'leaveLobby'] : ['copyBtn', 'leaveLobby'];
 }
 function menuPad() {
-  if (mode !== mLast) { mLast = mode; mSel = mode === 'menu' ? 1 : 0; codeEdit = false; clearPadSel(); }
+  const view = mode + joinOpen;
+  if (view !== mLast) { mLast = view; mSel = mode === 'menu' && !joinOpen ? 1 : 0; codeEdit = false; clearPadSel(); }
   const gp = stdPad();
   if (!gp) return;
   const dz = v => Math.abs(v) < 0.2 ? 0 : v;
@@ -1716,6 +1729,7 @@ function menuPad() {
       else $(id).click();
     }
     if (pressed.includes(1) && mode === 'lobby') { $('leaveLobby').click(); return; }
+    if (pressed.includes(1) && mode === 'menu' && joinOpen) { $('joinBack').click(); return; }
   }
   const cur = menuItems()[Math.min(mSel, menuItems().length - 1)];
   clearPadSel();
@@ -1807,6 +1821,8 @@ function activatePause(i) {
   return true;
 }
 $('playBtn').onclick = () => { Aud.init(); hostLobby(); };
+$('showJoin').onclick = () => { Aud.init(); setJoinView(true); };
+$('joinBack').onclick = () => setJoinView(false);
 $('joinBtn').onclick = () => {
   const code = $('codeIn').value.trim().toUpperCase();
   if (code.length !== 4) { ui.status('Enter the 4 letter code'); return; }
