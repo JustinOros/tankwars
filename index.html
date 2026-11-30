@@ -1329,7 +1329,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') Aud.toggleMute();
   if (e.code === 'KeyB') { bloomOn = !bloomOn; store.set('tw_bloom', bloomOn ? '1' : '0'); }
   if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
-  if (e.code !== 'ShiftLeft' && e.code !== 'Tab') requestRespawn();
+  if (e.code !== 'Tab') requestRespawn();
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); input.mouse = false; });
@@ -1478,7 +1478,7 @@ function localUpdate(dt, t) {
   const p = me();
   if (!p) return;
   const pad = pollPad();
-  rosterHeld = keys.has('ShiftLeft') || keys.has('Tab') || !!pad.roster;
+  rosterHeld = keys.has('Tab') || !!pad.roster;
   if (mode !== 'game') return;
   if (paused || settingsOpen) { input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); return; }
   const dxm = input.dx, dym = input.dy;
