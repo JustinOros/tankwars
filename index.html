@@ -90,7 +90,7 @@ button.ghost{background:transparent;border-color:#1d4a6b;color:#8fb7cc;font-size
 <div id="banner"></div>
 <div id="flash"></div>
 <div id="dead" class="hidden"><div class="big">DESTROYED</div><div id="deadSub" class="sub"></div></div>
-<div id="paused" class="hidden"><div>Click to play</div><button id="leaveBtn2" class="ghost">LEAVE GAME</button></div>
+<div id="paused" class="hidden"><div id="pausedMsg">Click to play</div><div id="pausedSub" style="font-size:16px;color:#8fb7cc"></div><button id="leaveBtn2" class="ghost">LEAVE GAME</button></div>
 <button id="leaveBtn" class="ghost hidden">LEAVE</button>
 </div>
 
@@ -311,6 +311,7 @@ function flash() {
 
 function fail(msg) { leaveToMenu(msg); }
 function leaveToMenu(msg) {
+  paused = false;
   try { if (conn) conn.close(); } catch (e) {}
   try { if (peer) peer.destroy(); } catch (e) {}
   peer = null; conn = null;
@@ -764,6 +765,7 @@ function sendSnap() {
 
 function enterGame() {
   mode = 'game';
+  paused = false;
   started = true;
   ui.show('game');
   Aud.init();
@@ -774,6 +776,7 @@ function enterGame() {
 const keys = new Set();
 const input = { dx: 0, dy: 0, mouse: false, joy: [0, 0], aim: [0, 0], fire: false, run: false };
 let hideSelf = false;
+let paused = false, padMode = false;
 const canvas = $('c');
 function tryLock() { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 const locked = () => document.pointerLockElement === canvas;
@@ -791,6 +794,7 @@ function requestRespawn() {
 addEventListener('keydown', e => {
   if (mode !== 'game') return;
   if (e.repeat) return;
+  padMode = false;
   keys.add(e.code);
   if (e.code === 'KeyV') hideSelf = !hideSelf;
   if (e.code === 'KeyM') Aud.toggleMute();
@@ -802,13 +806,14 @@ addEventListener('blur', () => { keys.clear(); input.mouse = false; });
 document.addEventListener('mousemove', e => { if (locked()) { input.dx += e.movementX; input.dy += e.movementY; } });
 canvas.addEventListener('mousedown', e => {
   if (mode !== 'game' || isTouch) return;
+  padMode = false;
   if (!locked()) { tryLock(); requestRespawn(); return; }
   if (e.button === 0) input.mouse = true;
   requestRespawn();
 });
 addEventListener('mouseup', e => { if (e.button === 0) input.mouse = false; });
 document.addEventListener('pointerlockchange', () => { input.mouse = false; keys.clear(); });
-$('paused').addEventListener('mousedown', e => { if (e.target.tagName !== 'BUTTON') tryLock(); });
+$('paused').addEventListener('mousedown', e => { if (e.target.tagName !== 'BUTTON') { paused = false; padMode = false; tryLock(); } });
 $('paused').addEventListener('touchstart', e => { if (e.target.tagName !== 'BUTTON') e.currentTarget.classList.add('hidden'); });
 
 let padPrev = [];
@@ -824,9 +829,16 @@ function pollPad() {
   const b = i => gp.buttons[i] && gp.buttons[i].pressed && gp.buttons[i].value > 0.5;
   res.fire = b(0) || b(4) || b(5) || b(7);
   res.run = b(6) || b(10);
-  let edge = false;
-  gp.buttons.forEach((bt, i) => { if (bt.pressed && !padPrev[i]) edge = true; padPrev[i] = bt.pressed; });
-  if (edge) requestRespawn();
+  const pressed = [];
+  gp.buttons.forEach((bt, i) => { if (bt.pressed && !padPrev[i]) pressed.push(i); padPrev[i] = bt.pressed; });
+  if (pressed.length || Math.hypot(res.move[0], res.move[1]) > 0.5 || Math.hypot(res.aim[0], res.aim[1]) > 0.5) padMode = true;
+  for (const i of pressed) {
+    if (i === 9) paused = !paused;
+    else if (paused) {
+      if (i === 0) paused = false;
+      else if (i === 1) { leaveToMenu(''); return res; }
+    } else requestRespawn();
+  }
   return res;
 }
 
@@ -889,6 +901,8 @@ function localUpdate(dt, t) {
   const p = me();
   if (!p) return;
   const pad = pollPad();
+  if (mode !== 'game') return;
+  if (paused) { input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); return; }
   const dxm = input.dx, dym = input.dy;
   input.dx = 0; input.dy = 0;
   if (!isHost && !p.alive) p.rem = Math.max(0, p.rem - dt);
@@ -1067,7 +1081,10 @@ function updateHud(dt) {
     if (p.rem > 0.02) { sub.textContent = 'Respawn in ' + Math.ceil(p.rem); sub.classList.remove('ready'); }
     else { sub.textContent = isTouch ? 'Tap to respawn' : 'Press any key or button to respawn'; sub.classList.add('ready'); }
   }
-  $('paused').classList.toggle('hidden', isTouch || locked() || !p.alive);
+  const showPause = paused || (!isTouch && !padMode && !locked() && p.alive);
+  $('paused').classList.toggle('hidden', !showPause);
+  $('pausedMsg').textContent = paused ? 'PAUSED' : 'Click to play';
+  $('pausedSub').textContent = paused && padMode ? 'START or A: resume     B: leave game' : '';
   hudAcc += dt;
   if (hudAcc > 0.25) {
     hudAcc = 0;
