@@ -370,7 +370,22 @@ const edgeCache = new Map();
 const edgesOf = g => { let e = edgeCache.get(g); if (!e) { e = new THREE.EdgesGeometry(g); edgeCache.set(g, e); } return e; };
 const bodyColor = 0x050b14;
 
-function buildTank(accent, sc) {
+let haloTex = null;
+function getHaloTex() {
+  if (haloTex) return haloTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,0.9)');
+  g.addColorStop(0.45, 'rgba(255,255,255,0.35)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 128, 128);
+  haloTex = new THREE.CanvasTexture(c);
+  return haloTex;
+}
+function buildTank(accent, sc, halo) {
   const g = new THREE.Group();
   const mats = [];
   const reg = m => { mats.push(m); return m; };
@@ -401,7 +416,14 @@ function buildTank(accent, sc) {
   tip.position.set(0, 0.45, -3.9);
   turret.add(tip);
   g.add(turret);
-  g.userData = { turret, mats };
+  g.userData = { turret, mats, lineM, glowM, baseC: new THREE.Color(accent) };
+  if (halo) {
+    const hm = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map: getHaloTex(), color: accent, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+    hm.rotation.x = -PI / 2;
+    hm.position.y = 0.08;
+    g.add(hm);
+    g.userData.halo = hm;
+  }
   g.scale.setScalar(sc || 1);
   return g;
 }
@@ -1538,11 +1560,18 @@ function syncVisuals(dt, t) {
     let m = tanks.get(key);
     updateTrail(q, t);
     if (!q.alive) { if (m) m.visible = false; const lb = labels.get(q.id); if (lb) lb.style.display = 'none'; continue; }
-    if (!m) { m = buildTank(q.color, 1); scene.add(m); tanks.set(key, m); }
+    if (!m) { m = buildTank(q.color, 1, true); scene.add(m); tanks.set(key, m); }
     m.visible = !(q.id === myId && hideSelf);
     m.position.set(q.x, 0, q.z);
     m.rotation.y = q.yaw;
     for (const mt of m.userData.mats) if (mt.opacity !== undefined) mt.opacity = q.shieldRem > 0 && Math.floor(t * 10) % 2 === 0 ? 0.55 : 1;
+    const ud = m.userData, ph = Math.sin(t * 3.4 + q.id * 1.3) * 0.5 + 0.5;
+    ud.lineM.color.copy(ud.baseC).multiplyScalar(1 + ph * 0.9);
+    ud.glowM.color.copy(ud.baseC).multiplyScalar(1.2 + ph * 1.8);
+    if (ud.halo) {
+      ud.halo.material.opacity = 0.28 + ph * 0.4;
+      ud.halo.scale.setScalar(0.92 + ph * 0.2);
+    }
     if (q.id !== myId) {
       let lb = labels.get(q.id);
       if (!lb) {
