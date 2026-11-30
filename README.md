@@ -13,6 +13,10 @@ Online multiplayer, in-browser version of the Python game-tankwars. Co-op agains
 
 Players spawn together in a tight cluster. Wave N has N x 5 enemy tanks, plus 40% more for each extra player. Clearing a wave restores everyone's life.
 
+## Enemies, pickups and cover
+
+Enemy types: grunts, fast scouts, heavy tanks (3 hits), long range artillery, and a boss every 5th wave. Destroyed enemies sometimes drop pickups: health, rapid fire, triple shot and shield. Rocks and pillars block shells and tanks. Kill enemies quickly in a row to build a combo score multiplier, and the top gunner of each wave is shown when it is cleared.
+
 ## Death and respawn
 
 When your tank is destroyed a 10 second countdown runs. When it ends, press any key or button to respawn next to a living teammate. If everyone is down, the first player to respawn restarts the wave.
@@ -26,9 +30,14 @@ When your tank is destroyed a 10 second countdown runs. When it ends, press any 
 | Shift | Sprint |
 | Space or left click | Fire (1.5 second reload) |
 | V | Hide or show your tank |
+| B | Toggle glow effects |
 | M | Mute |
 
-Xbox gamepad: left stick moves, right stick aims, A, LB, RB or RT fires, LT or L3 sprints. Touch: left side joystick, drag the right side to aim, FIRE and RUN buttons.
+Xbox gamepad: left stick moves, right stick aims, A, LB, RB or RT fires, LT or L3 sprints, START pauses. Touch: left side joystick, drag the right side to aim, FIRE and RUN buttons.
+
+## Settings
+
+The cog button in the corner opens Settings: music volume, sound effects volume and aim sensitivity. They are saved in your browser.
 
 ## Hosting
 
