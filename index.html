@@ -8,6 +8,9 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#01060c;color:#7df9ff;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px;user-select:none;-webkit-user-select:none}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+body.ingame #c{cursor:none}
+#paused{cursor:default}
+#paused button{cursor:pointer}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 35%,#04283acc,#01060c 72%),linear-gradient(#00e5ff1c 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,#00e5ff1c 1px,transparent 1px) 0 0/44px 44px,#01060c;z-index:20;padding:20px;text-align:center}
 .hidden{display:none!important}
 h1{margin:0;font-size:clamp(34px,8vw,66px);letter-spacing:10px;color:#e8ffff;text-shadow:0 0 6px #00e5ff,0 0 22px #00e5ff,0 0 48px #00a8ff;animation:flick 6s infinite}
@@ -174,14 +177,14 @@ const store = {
 
 const SOUNDS = { cannon: 'sound-tank-cannon.mp3', reload: 'sound-tank-reload.mp3', move: 'sound-tank-movement.mp3', boom: 'sound-tank-explosion.mp3', alarm: 'sound-tank-alarm.mp3', warn: 'sound-tank-warning.mp3', music: 'music-track01.mp3' };
 const Aud = {
-  ctx: null, master: null, musicGain: null, sfxGain: null, bufs: {}, want: {}, live: {}, muted: false,
+  ctx: null, master: null, musicGain: null, sfxGain: null, bufs: {}, want: {}, live: {}, muted: false, hold: false,
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 1;
+    this.master.gain.value = this.muted || this.hold ? 0 : 1;
     this.master.connect(this.ctx.destination);
     this.musicGain = this.ctx.createGain();
     this.sfxGain = this.ctx.createGain();
@@ -249,7 +252,9 @@ const Aud = {
     }
   },
   stopAll() { for (const k in this.want) this.loop(k, false, 1); },
-  toggleMute() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : 1; }
+  applyMaster() { if (this.master) this.master.gain.value = this.muted || this.hold ? 0 : 1; },
+  setHold(v) { this.hold = v; this.applyMaster(); },
+  toggleMute() { this.muted = !this.muted; this.applyMaster(); }
 };
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
@@ -570,6 +575,7 @@ const ui = {
     $('menu').classList.toggle('hidden', which !== 'menu');
     $('lobby').classList.toggle('hidden', which !== 'lobby');
     $('hud').classList.toggle('hidden', which !== 'game');
+    document.body.classList.toggle('ingame', which === 'game');
     $('touch').classList.toggle('hidden', which !== 'game' || !isTouch);
     $('leaveBtn').classList.toggle('hidden', which !== 'game' || !isTouch);
   }
@@ -600,10 +606,12 @@ function flash() {
   flashT = setTimeout(() => { f.style.opacity = 0; }, 150);
 }
 
-let paused = false, padMode = false, settingsOpen = false;
+let paused = false, padMode = false, settingsOpen = false, lastPause = false, lowPlayed = false;
 function fail(msg) { leaveToMenu(msg); }
 function leaveToMenu(msg) {
   paused = false;
+  lastPause = false;
+  Aud.setHold(false);
   try { if (conn) conn.close(); } catch (e) {}
   try { if (peer) peer.destroy(); } catch (e) {}
   peer = null; conn = null;
@@ -1331,7 +1339,9 @@ function localUpdate(dt, t) {
     p.tripleRem = Math.max(0, p.tripleRem - dt);
     p.shieldRem = Math.max(0, p.shieldRem - dt);
   }
-  Aud.loop('alarm', p.alive && p.life <= 25 && p.life > 0, 0.8);
+  const lowNow = p.alive && p.life <= 25 && p.life > 0;
+  if (lowNow && !lowPlayed) Aud.play('alarm', 0.8);
+  lowPlayed = lowNow;
   if (!p.alive) { Aud.loop('move', false, 0.6); return; }
   const sens = settings.sens / 100;
   p.yaw -= dxm * 0.1 * DEG * sens;
@@ -1570,6 +1580,7 @@ function updateHud(dt) {
   }
   const showPause = paused || (!isTouch && !padMode && !locked() && p.alive);
   $('paused').classList.toggle('hidden', !showPause);
+  if (showPause !== lastPause) { lastPause = showPause; Aud.setHold(showPause); }
   $('pausedMsg').textContent = paused ? 'PAUSED' : 'Click to play';
   $('pausedSub').textContent = paused && padMode ? 'START or A: resume     B: leave game' : '';
   hudAcc += dt;
