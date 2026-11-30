@@ -158,7 +158,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#ffe14a', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
-const C = { SPEED: 5, SPRINT: 2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 20, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 4, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4 };
+const C = { SPEED: 10, SPRINT: 2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 20, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 4, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4 };
 
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
