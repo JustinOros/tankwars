@@ -520,12 +520,16 @@ function buildRunner(color) {
   const head = new THREE.Group();
   head.position.y = 1.4;
   torso.add(head);
-  solid(head, new THREE.SphereGeometry(0.27, 18, 14), 0, 0, 0).scale.set(0.92, 1.1, 1.0);
-  lit(head, bx(0.34, 0.07, 0.05), 0, 0.03, -0.265);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.014, 6, 24), glowM);
-  rim.position.set(0, 0.02, 0);
-  rim.scale.set(0.92, 1.1, 1);
-  head.add(rim);
+  const shell = solid(head, new THREE.SphereGeometry(0.3, 20, 16), 0, 0.02, 0.02);
+  shell.scale.set(0.95, 1.0, 1.12);
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.312, 20, 8, Math.PI * 1.5 - 1.15, 2.3, Math.PI * 0.3, Math.PI * 0.3), glowM);
+  visor.position.set(0, 0.02, 0.02);
+  visor.scale.set(0.95, 1.0, 1.12);
+  head.add(visor);
+  solid(head, bx(0.4, 0.15, 0.22), 0, -0.2, -0.2);
+  solid(head, bx(0.44, 0.05, 0.2), 0, 0.2, -0.2);
+  solid(head, bx(0.08, 0.1, 0.22), 0, 0.27, 0.12);
+  lit(head, bx(0.5, 0.03, 0.4), 0, -0.2, 0.02);
   const arms = [];
   for (const sx of [-1, 1]) {
     const sh = new THREE.Group();
