@@ -952,7 +952,7 @@ function dropConn(c) {
   if (c.pid === undefined) return;
   conns.delete(c.pid);
   const dp = V.players.get(c.pid);
-  if (dp) { if (dp.ride >= 0) leaveSeat(dp, false); if (dp.gun >= 0) ejectGunner(dp); }
+  if (dp) { if (dp.ride >= 0) leaveSeat(dp, false); ejectGunner(dp); }
   V.players.delete(c.pid);
   c.pid = undefined;
   sendLobby();
@@ -1261,7 +1261,7 @@ function resetDisc(p) { p.ds = 0; p.dhit = null; }
 function nearbyDriver(p) {
   let best = null, bd = C.BOARD_R;
   for (const d of V.players.values()) {
-    if (d === p || !d.alive || d.foot || d.spec || d.gun >= 0 || d.ride >= 0) continue;
+    if (d === p || !d.alive || d.foot || d.spec || d.ride >= 0) continue;
     const dd = Math.hypot(d.x - p.x, d.z - p.z);
     if (dd < bd) { bd = dd; best = d; }
   }
@@ -1272,7 +1272,6 @@ function leaveSeat(g, place) {
   g.ride = -1;
   g.nextFire = 0;
   if (d) {
-    if (d.gun === g.id) d.gun = -1;
     if (place !== false) {
       const r = [Math.cos(d.yaw), -Math.sin(d.yaw)];
       g.x = d.x - r[0] * 4.2; g.z = d.z - r[1] * 4.2;
@@ -1282,13 +1281,10 @@ function leaveSeat(g, place) {
   }
 }
 function ejectGunner(d) {
-  const g = V.players.get(d.gun);
-  d.gun = -1;
-  if (g && g.ride === d.id) leaveSeat(g);
+  for (const g of [...V.players.values()]) if (g.ride === d.id) leaveSeat(g);
 }
 function boardTank(p, d) {
   p.ride = d.id;
-  d.gun = p.id;
   p.x = d.x; p.z = d.z; p.yaw = d.yaw; p.pitch = 0; p.rs++;
   p.nextFire = 0;
   resetDisc(p);
@@ -1301,7 +1297,7 @@ function mgFire(p, t) {
   const yaw = p.yaw + rand(-0.02, 0.02);
   const f = fwd(yaw);
   const id = G.nextSid++;
-  V.shells.set(id, { id, x: d.x + f[0] * 2.4, y: C.SHELL_Y + 0.9, z: d.z + f[1] * 2.4, vx: f[0] * C.MG_SPEED, vy: Math.tan(p.pitch) * C.MG_SPEED, vz: f[1] * C.MG_SPEED, life: C.MG_LIFE, own: p.id, et: -1, dmg: 0, pw: C.MG_PW, mg: 1 });
+  V.shells.set(id, { id, x: d.x + f[0] * 2.4 - f[1] * ((p.id % 5) - 2) * 0.35, y: C.SHELL_Y + 0.9, z: d.z + f[1] * 2.4 + f[0] * ((p.id % 5) - 2) * 0.35, vx: f[0] * C.MG_SPEED, vy: Math.tan(p.pitch) * C.MG_SPEED, vz: f[1] * C.MG_SPEED, life: C.MG_LIFE, own: p.id, et: -1, dmg: 0, pw: C.MG_PW, mg: 1 });
   emit(['mg', d.x, d.z, p.id]);
   return true;
 }
@@ -1309,7 +1305,7 @@ function toggleFoot(p, t) {
   if (!p || !p.alive || p.spec) return;
   if (p.ride >= 0) { leaveSeat(p); return; }
   if (!p.foot) {
-    if (p.gun >= 0) ejectGunner(p);
+    ejectGunner(p);
     p.foot = true;
     p.px = p.x; p.pz = p.z; p.pyaw = p.yaw; p.exitT = t;
     const r = [Math.cos(p.yaw), -Math.sin(p.yaw)];
@@ -1509,7 +1505,7 @@ function hitPlayer(p, dmg, t) {
   p.life -= p.foot ? 1000 : dmg;
   emit(['hit', p.id]);
   if (p.life <= 0) {
-    if (p.gun >= 0) ejectGunner(p);
+    ejectGunner(p);
     p.life = 0; p.alive = false; p.foot = false; p.ds = 0; p.deaths++; p.respawnAt = t + C.RESPAWN; p.rem = C.RESPAWN;
     p.combo = 0; p.rapidUntil = 0; p.tripleUntil = 0; p.shieldUntil = 0; p.nitroUntil = 0;
     emit(['boom', p.x, p.z, 1, 1.4, p.color]);
@@ -1603,7 +1599,7 @@ function hostStep(dt, t) {
 
 function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
-  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, p.gun]);
+  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type]);
@@ -1951,18 +1947,19 @@ function syncVisuals(dt, t) {
         dm.rotation.y += dt * 20;
       }
     } else {
-      if (q.gun >= 0) {
-        const gq = V.players.get(q.gun);
-        if (gq) {
-          const mkey = 'm' + q.id + '_' + gq.id;
-          seen.add(mkey);
-          let mg = tanks.get(mkey);
-          if (!mg) { mg = buildMG(gq.color); scene.add(mg); tanks.set(mkey, mg); }
-          mg.position.set(q.x, 2.55, q.z);
-          mg.rotation.y = gq.yaw;
-          mg.userData.piv.rotation.x = gq.pitch;
-        }
-      }
+      const riders = [];
+      for (const gq of V.players.values()) if (gq.ride === q.id && gq.alive) riders.push(gq);
+      riders.forEach((gq, k) => {
+        const mkey = 'm' + q.id + '_' + gq.id;
+        seen.add(mkey);
+        let mg = tanks.get(mkey);
+        if (!mg) { mg = buildMG(gq.color); scene.add(mg); tanks.set(mkey, mg); }
+        const rad = riders.length > 1 ? 0.95 : 0, a = k * Math.PI * 2 / riders.length;
+        const ox = Math.cos(a) * rad, oz = Math.sin(a) * rad;
+        mg.position.set(q.x + ox * Math.cos(q.yaw) + oz * Math.sin(q.yaw), 2.55, q.z - ox * Math.sin(q.yaw) + oz * Math.cos(q.yaw));
+        mg.rotation.y = gq.yaw;
+        mg.userData.piv.rotation.x = gq.pitch;
+      });
       for (const mt of ud.mats) if (mt.opacity !== undefined) mt.opacity = q.shieldRem > 0 && Math.floor(t * 10) % 2 === 0 ? 0.55 : 1;
       const ph = Math.sin(t * 3.4 + q.id * 1.3) * 0.5 + 0.5;
       ud.lineM.color.copy(ud.baseC).multiplyScalar(1 + ph * 0.9);
