@@ -716,7 +716,11 @@ function renderSwatches() {
   }
 }
 renderSwatches();
-$('nameIn').value = settings.name;
+const autoName = () => 'Player' + Math.floor(rand(1000, 9999));
+$('nameIn').value = settings.name || autoName();
+let namePrev = '';
+$('nameIn').addEventListener('focus', () => { namePrev = $('nameIn').value; $('nameIn').value = ''; });
+$('nameIn').addEventListener('blur', () => { if (!$('nameIn').value.trim()) $('nameIn').value = namePrev || autoName(); });
 function setJoinView(on) {
   joinOpen = on;
   $('mainBtns').classList.toggle('hidden', on);
@@ -731,7 +735,7 @@ if (joinParam) { $('codeIn').value = joinParam.toUpperCase().slice(0, 4); setJoi
 
 function getName() {
   let n = $('nameIn').value.trim();
-  if (!n) n = 'Tank' + Math.floor(rand(100, 999));
+  if (!n) n = autoName();
   settings.name = n;
   store.set('tw_name', n);
   return n;
