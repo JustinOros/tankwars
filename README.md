@@ -54,3 +54,5 @@ python3 -m http.server 8000
 Players connect peer to peer with PeerJS (WebRTC). The host's browser runs the enemy AI, shells and scoring and sends snapshots 20 times a second. Strict networks can block direct connections, so try another network or a phone hotspot. The host should keep the game tab in the foreground, since browsers pause background tabs.
 
 On foot: press F (or X on a controller) to hop out of your tank. Your tank stays where you left it, faded. As a small runner you move at normal tank speed, see from a low camera, and throw a glowing disc with the fire button. The disc returns to you after it hits something or about a second after it misses. You die to a single hit, so walk back into your tank (or press F / X near it) to get back inside.
+
+Gunner seat: while on foot, walk up to a teammate's tank and press F (or X) to ride along. You can't drive it, but you aim a fast machine gun in your own color from the roof. Press F or X again to jump out. If the driver is destroyed or leaves the tank, you are dropped next to it.
