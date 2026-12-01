@@ -1871,6 +1871,11 @@ function localUpdate(dt, t) {
   rosterHeld = keys.has('Tab') || !!pad.roster;
   if (mode !== 'game') return;
   if (paused || settingsOpen) { input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); return; }
+  if (isTouch && p.alive && !p.spec && p.foot && p.ride < 0 && t - p.ftT > 1.5 && Math.hypot(p.x - p.px, p.z - p.pz) >= 8) {
+    for (const d of V.players.values()) {
+      if (d !== p && d.alive && !d.foot && !d.spec && d.ride < 0 && Math.hypot(d.x - p.x, d.z - p.z) < C.ENTER_R) { requestFoot(); break; }
+    }
+  }
   const dxm = input.dx, dym = input.dy;
   input.dx = 0; input.dy = 0;
   if (!isHost) {
@@ -2225,7 +2230,8 @@ function updateHud(dt) {
     } else hint = 'F / X: leave tank';
   }
   $('modeHint').textContent = hint;
-  $('footBtn').textContent = p.foot ? 'TANK' : 'EXIT';
+  $('footBtn').textContent = p.foot && p.ride < 0 ? 'TANK' : 'EXIT';
+  $('footBtn').style.display = p.foot && p.ride < 0 ? 'none' : '';
   const dead = $('dead');
   dead.classList.toggle('hidden', p.alive);
   if (!p.alive) {
