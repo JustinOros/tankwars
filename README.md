@@ -32,8 +32,14 @@ When your tank is destroyed a 10 second countdown runs. When it ends, press any 
 | V | Hide or show your tank |
 | B | Toggle glow effects |
 | M | Mute |
+| F | Leave or enter a tank (X on a gamepad) |
+| Q | Light cycle while on foot (Y on a gamepad, BIKE button on touch) |
 
 Xbox gamepad: left stick moves, right stick aims, A, LB, RB or RT fires, LT or L3 sprints, START pauses. Touch: left side joystick, drag the right side to aim, FIRE and RUN buttons.
+
+## Light cycle
+
+A man on foot carries a baton on his back. Press Q (Y on a gamepad, the BIKE button on touch) to turn it into a light cycle. It runs at tank turbo speed for 20 seconds, then folds back into the baton and recharges for 30 seconds. It fires no bullets. Instead it lays a glowing light wall behind it that lasts 6 seconds. Grunts, scouts and artillery tanks die on contact, heavy and boss tanks take heavy damage, flyers are unaffected, and enemy shells are blocked by the wall. Teammates pass through it. One enemy hit destroys the bike but not the man. The bike cannot pick up perks or board tanks.
 
 ## Settings
 

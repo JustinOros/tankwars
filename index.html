@@ -93,6 +93,7 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #fireBtn,#runBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #00e5ffaa;background:#ff7a0066;color:#fff;font-size:16px;width:84px;height:84px;padding:0}
 #fireBtn{right:22px;bottom:30px}
 #footBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #00e5ffaa;background:#b24dff55;color:#fff;font-size:13px;width:64px;height:64px;padding:0;right:198px;bottom:20px}
+#bikeBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #00e5ffaa;background:#00e5ff44;color:#fff;font-size:13px;width:64px;height:64px;padding:0;right:198px;bottom:20px}
 #modeHint{position:absolute;left:76px;bottom:24px;font-size:13px;color:#8fd7e6;opacity:.85;text-shadow:0 0 6px #000}
 #runBtn{right:122px;bottom:20px;width:64px;height:64px;background:#00a8ff55;font-size:13px}
 .cog{position:fixed;left:12px;bottom:12px;z-index:25;width:44px;height:44px;padding:0;font-size:24px;line-height:1;border-radius:50%;display:flex;align-items:center;justify-content:center}
@@ -158,6 +159,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
 <div id="aimZone"></div>
 <button id="footBtn">EXIT</button>
+<button id="bikeBtn" style="display:none">BIKE</button>
 <button id="fireBtn">FIRE</button>
 </div>
 
@@ -191,7 +193,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#ffe14a', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
-const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 4, FOOT_CAM_H: 1.5, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 20, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4 };
+const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 4, FOOT_CAM_H: 1.5, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 20, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17 };
 
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
@@ -531,6 +533,7 @@ function buildRunner(color) {
   solid(head, bx(0.08, 0.1, 0.22), 0, 0.27, 0.12);
   lit(head, bx(0.5, 0.03, 0.4), 0, -0.2, 0.02);
   const arms = [];
+  const elbows = [];
   for (const sx of [-1, 1]) {
     const sh = new THREE.Group();
     sh.position.set(sx * 0.6, 0.9, 0);
@@ -547,12 +550,17 @@ function buildRunner(color) {
     sh.add(el);
     torso.add(sh);
     arms.push(sh);
+    elbows.push(el);
   }
   const back = makeDisc(color, 0.6);
   back.rotation.x = PI / 2;
   back.position.set(0, 0.7, 0.3);
   torso.add(back);
-  g.userData = { armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], kneeL: knees[0], kneeR: knees[1], back, lx: 0, lz: 0, ph: 0, amp: 0, init: false };
+  const baton = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.9, 0.07), glowM);
+  baton.position.set(-0.3, 0.65, 0.3);
+  baton.rotation.z = -0.5;
+  torso.add(baton);
+  g.userData = { torso, head, elbows, baton, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], kneeL: knees[0], kneeR: knees[1], back, lx: 0, lz: 0, ph: 0, amp: 0, init: false };
   return g;
 }
 function buildMG(color) {
@@ -571,6 +579,69 @@ function buildMG(color) {
   g.add(piv);
   g.userData = { piv };
   return g;
+}
+function buildBike(color) {
+  const root = new THREE.Group();
+  const g = new THREE.Group();
+  g.scale.setScalar(C.BIKE_SCALE);
+  root.add(g);
+  const bodyM = new THREE.MeshLambertMaterial({ color: 0x0a1624, emissive: 0x08202f, side: THREE.DoubleSide });
+  const lineM = new THREE.LineBasicMaterial({ color });
+  const glowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.8) });
+  const prof = new THREE.Shape();
+  [[-1.9, 0.9], [-1.7, 1.25], [-0.6, 1.42], [0.8, 1.22], [1.8, 0.95], [1.95, 0.78], [0.6, 0.55], [-1.2, 0.6]].forEach((p, i) => i ? prof.lineTo(p[0], p[1]) : prof.moveTo(p[0], p[1]));
+  const geo = new THREE.ExtrudeGeometry(prof, { depth: 0.36, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 2 });
+  geo.translate(0, 0, -0.18);
+  const hull = new THREE.Mesh(geo, bodyM);
+  hull.rotation.y = PI / 2;
+  g.add(hull);
+  const hl = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), lineM);
+  hl.rotation.y = PI / 2;
+  g.add(hl);
+  const tireGeo = new THREE.CylinderGeometry(0.7, 0.7, 0.3, 24);
+  const hubGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.04, 12);
+  const rimGeo = new THREE.EdgesGeometry(new THREE.CylinderGeometry(0.7, 0.7, 0.02, 24));
+  const wheel = z => {
+    const w = new THREE.Group();
+    w.position.set(0, 0.7, z);
+    const tire = new THREE.Mesh(tireGeo, bodyM);
+    tire.rotation.z = PI / 2;
+    w.add(tire);
+    for (const sx of [-1, 1]) {
+      const hub = new THREE.Mesh(hubGeo, glowM);
+      hub.rotation.z = PI / 2;
+      hub.position.x = sx * 0.16;
+      w.add(hub);
+      const rim = new THREE.LineSegments(rimGeo, lineM);
+      rim.rotation.z = PI / 2;
+      rim.position.x = sx * 0.15;
+      w.add(rim);
+    }
+    g.add(w);
+  };
+  wheel(-1.8);
+  wheel(1.75);
+  const strip = (w, h, l, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), glowM); m.position.set(x, y, z); g.add(m); };
+  for (const sx of [-1, 1]) strip(0.03, 0.05, 2.4, sx * 0.4, 1.0, -0.1);
+  strip(0.3, 0.05, 0.05, 0, 0.98, -2.0);
+  strip(0.4, 0.05, 0.05, 0, 1.05, 2.0);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 1.0), bodyM);
+  arm.position.set(0.3, 0.9, -1.35);
+  arm.rotation.x = 0.35;
+  g.add(arm);
+  const rider = buildRunner(color);
+  const u = rider.userData;
+  u.legL.rotation.x = -1.2; u.legR.rotation.x = -1.2;
+  u.kneeL.rotation.x = 1.0; u.kneeR.rotation.x = 1.0;
+  u.torso.rotation.x = -1.3;
+  u.head.rotation.x = 1.05;
+  u.armL.rotation.x = 1.4; u.armR.rotation.x = 1.4;
+  u.elbows[0].rotation.x = 0.75; u.elbows[1].rotation.x = 0.75;
+  u.back.visible = false;
+  u.baton.visible = false;
+  rider.position.set(0, C.BIKE_SCALE * 0.98 - 1.72 * C.FOOT_SCALE, C.BIKE_SCALE * 0.5);
+  root.add(rider);
+  return root;
 }
 function animateRunner(rm, q) {
   const u = rm.userData;
@@ -685,6 +756,50 @@ function updateTrail(q, t) {
   tr.geo.setDrawRange(0, Math.max(0, n - 1) * 6);
 }
 
+const walls = new Map();
+const WALL_MAX = 128;
+function makeWall(color) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(WALL_MAX * 6), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(WALL_MAX * 6), 3));
+  geo.setIndex(new THREE.BufferAttribute(new Uint16Array(WALL_MAX * 6), 1));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  return { mesh, geo, color: new THREE.Color(color) };
+}
+function updateWall(q) {
+  let w = walls.get(q.id);
+  const f = q.wf;
+  if (!f || f.length < 6) { if (w) w.mesh.visible = false; return; }
+  if (!w) { w = makeWall(q.color); walls.set(q.id, w); }
+  w.mesh.visible = true;
+  const n = Math.min(WALL_MAX, Math.floor(f.length / 3));
+  const pos = w.geo.attributes.position.array, col = w.geo.attributes.color.array, idx = w.geo.index.array;
+  const c = w.color;
+  let ni = 0;
+  for (let i = 0; i < n; i++) {
+    const x = f[i * 3], z = f[i * 3 + 1], r = f[i * 3 + 2];
+    const brk = r < 0;
+    const k = clamp(Math.abs(r) / 1.2, 0, 1);
+    const h = 1.9 * (0.15 + 0.85 * k);
+    pos[i * 6] = x; pos[i * 6 + 1] = 0.05; pos[i * 6 + 2] = z;
+    pos[i * 6 + 3] = x; pos[i * 6 + 4] = 0.05 + h; pos[i * 6 + 5] = z;
+    const b = 0.6 * k, tp = 0.12 * k;
+    col[i * 6] = c.r * b; col[i * 6 + 1] = c.g * b; col[i * 6 + 2] = c.b * b;
+    col[i * 6 + 3] = c.r * tp; col[i * 6 + 4] = c.g * tp; col[i * 6 + 5] = c.b * tp;
+    if (i > 0 && !brk) {
+      const a = (i - 1) * 2, d = i * 2;
+      idx[ni++] = a; idx[ni++] = a + 1; idx[ni++] = d;
+      idx[ni++] = a + 1; idx[ni++] = d + 1; idx[ni++] = d;
+    }
+  }
+  w.geo.attributes.position.needsUpdate = true;
+  w.geo.attributes.color.needsUpdate = true;
+  w.geo.index.needsUpdate = true;
+  w.geo.setDrawRange(0, ni);
+}
+
 const shellGeo = new THREE.BoxGeometry(0.22, 0.22, 2.6);
 const shellMats = new Map();
 const shellMatFor = c => { let m = shellMats.get(c); if (!m) { m = new THREE.MeshBasicMaterial({ color: c }); shellMats.set(c, m); } return m; };
@@ -796,7 +911,7 @@ const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', 
 if (!COLORS.includes(settings.color)) settings.color = COLORS[Math.floor(Math.random() * COLORS.length)];
 
 function makePlayer(id, name, color) {
-  return { id, name, color, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidUntil: 0, tripleUntil: 0, shieldUntil: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0 };
+  return { id, name, color, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidUntil: 0, tripleUntil: 0, shieldUntil: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, bike: false, bikeUntil: 0, bikeRem: 0, bcd: 0, bcdRem: 0, bw: [], wf: null, hitImm: 0, btT: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0 };
 }
 
 const tanks = new Map(), shellMeshes = new Map(), labels = new Map();
@@ -806,6 +921,8 @@ function clearScene() {
   for (const m of pickMeshes.values()) scene.remove(m);
   for (const f of fx) { for (const p of f.parts) scene.remove(p.m); scene.remove(f.ring); }
   for (const t of trails.values()) { scene.remove(t.mesh); t.geo.dispose(); t.mesh.material.dispose(); }
+  for (const w of walls.values()) { scene.remove(w.mesh); w.geo.dispose(); w.mesh.material.dispose(); }
+  walls.clear();
   for (const l of labels.values()) l.remove();
   tanks.clear(); shellMeshes.clear(); pickMeshes.clear(); trails.clear(); labels.clear(); fx.length = 0;
   clearObs();
@@ -1084,6 +1201,9 @@ function onHostMsg(c, m) {
   } else if (m.t === 'foot') {
     const tn = now();
     if (tn - p.ftT >= 0.5) { p.ftT = tn; toggleFoot(p, tn); }
+  } else if (m.t === 'bike') {
+    const tn = now();
+    if (tn - p.btT >= 0.4) { p.btT = tn; toggleBike(p, tn); }
   }
 }
 
@@ -1149,6 +1269,7 @@ function applySnap(m) {
     p.score = a[10]; p.cb = a[11]; p.rapidRem = a[12]; p.tripleRem = a[13]; p.shieldRem = a[14]; p.spec = !!a[15]; p.nitroRem = a[16] || 0;
     p.foot = !!a[17]; p.px = a[18] || 0; p.pz = a[19] || 0; p.pyaw = a[20] || 0; p.ds = a[21] || 0; p.dx = a[22] || 0; p.dz = a[23] || 0;
     p.ride = a[24] === undefined ? -1 : a[24]; p.gun = a[25] === undefined ? -1 : a[25]; p.dy = a[26] === undefined ? 1.1 : a[26];
+    p.bike = !!a[27]; p.bikeRem = a[28] || 0; p.bcdRem = a[29] || 0;
     if (id === myId) {
       if (a[9] !== p.rs) { p.rs = a[9]; p.x = a[1]; p.z = a[2]; p.yaw = a[3]; p.pitch = 0; }
     } else {
@@ -1157,6 +1278,8 @@ function applySnap(m) {
     }
   }
   for (const id of [...V.players.keys()]) if (!seen.has(id) && id !== myId) V.players.delete(id);
+  for (const q of V.players.values()) q.wf = null;
+  if (m.bw) for (const b of m.bw) { const q = V.players.get(b[0]); if (q) q.wf = b[1]; }
   const es = new Set();
   for (const a of m.en) {
     es.add(a[0]);
@@ -1188,6 +1311,7 @@ function vol(x, z) {
 function handleEvent(e) {
   const k = e[0];
   if (k === 'swap') { const sq = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.35, sq ? sq.color : undefined); Aud.tone(260, 0.18, 'sawtooth', 0.1 * vol(e[2], e[3]), 760); }
+  else if (k === 'bike') { const bv = vol(e[2], e[3]); const bs = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.5, bs ? bs.color : undefined); if (e[4]) Aud.tone(180, 0.35, 'sawtooth', 0.12 * bv, 900); else Aud.tone(700, 0.3, 'sawtooth', 0.1 * bv, 120); }
   else if (k === 'mg') { if (e[3] !== myId) Aud.tone(240, 0.045, 'square', 0.05 * vol(e[1], e[2]), 110); }
   else if (k === 'dthrow') { const dv = vol(e[1], e[2]); Aud.tone(350, 0.24, 'triangle', 0.16 * dv, 1500); setTimeout(() => Aud.tone(500, 0.2, 'sine', 0.07 * dv, 900), 60); }
   else if (k === 'zap') { const zv = vol(e[1], e[2]); Aud.tone(1500, 0.32, 'sawtooth', 0.09 * zv, 200); setTimeout(() => Aud.tone(300, 0.3, 'square', 0.06 * zv, 90), 40); }
@@ -1290,7 +1414,7 @@ function clusterSpawn(list, cx, cz) {
   });
 }
 function revive(p) {
-  p.alive = true; p.spec = false; p.foot = false; p.ds = 0; p.ride = -1; p.gun = -1; p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
+  p.alive = true; p.spec = false; p.foot = false; p.bike = false; p.ds = 0; p.ride = -1; p.gun = -1; p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
   p.rapidUntil = 0; p.tripleUntil = 0; p.shieldUntil = 0; p.nitroUntil = 0;
 }
 
@@ -1448,6 +1572,7 @@ function mgFire(p, t) {
 function toggleFoot(p, t) {
   if (!p || !p.alive || p.spec) return;
   if (p.ride >= 0) { leaveSeat(p); return; }
+  if (p.bike) { endBike(p, t, false); return; }
   if (!p.foot) {
     ejectGunner(p);
     p.foot = true;
@@ -1463,6 +1588,74 @@ function toggleFoot(p, t) {
     if (d) boardTank(p, d);
   }
 }
+function rearOf(p) { const f = fwd(p.yaw); return [p.x - f[0] * 0.4, p.z - f[1] * 0.4]; }
+function startBike(p, t) {
+  if (!p.alive || !p.foot || p.ride >= 0 || p.bike || t < p.bcd) return false;
+  p.bike = true; p.bikeUntil = t + C.BIKE_TIME;
+  const r = rearOf(p);
+  p.bw.push({ x: r[0], z: r[1], t, brk: 1 });
+  resetDisc(p);
+  emit(['bike', p.id, p.x, p.z, 1]);
+  return true;
+}
+function endBike(p, t, hit) {
+  if (!p.bike) return;
+  p.bike = false; p.bcd = t + C.BIKE_CD;
+  emit(['bike', p.id, p.x, p.z, 0]);
+  if (hit) { p.hitImm = t + 1.5; emit(['boom', p.x, p.z, 1, 1.1, p.color]); }
+}
+function toggleBike(p, t) {
+  if (!p || !p.alive || p.spec) return;
+  if (p.bike) endBike(p, t, false);
+  else startBike(p, t);
+}
+function buildWalls(t) {
+  const out = [];
+  for (const p of V.players.values()) {
+    while (p.bw.length && t - p.bw[0].t > C.WALL_LIFE) p.bw.shift();
+    const pts = p.bw.slice();
+    if (p.bike && p.alive) { const r = rearOf(p); pts.push({ x: r[0], z: r[1], t }); }
+    if (pts.length < 2) { p.wf = null; continue; }
+    const flat = [];
+    for (const q of pts) { const rem = Math.max(0.02, C.WALL_LIFE - (t - q.t)); flat.push(r2(q.x), r2(q.z), q.brk ? -rem : rem); }
+    p.wf = flat;
+    out.push({ p, pts });
+  }
+  return out;
+}
+function wallBlocked(x, z) {
+  for (const w of G.walls || []) {
+    const pts = w.pts;
+    for (let i = 1; i < pts.length; i++) {
+      if (pts[i].brk) continue;
+      if (segDist(x, z, pts[i - 1].x, pts[i - 1].z, pts[i].x, pts[i].z) < 0.9) return true;
+    }
+  }
+  return false;
+}
+function updateWalls(t) {
+  for (const w of G.walls || []) {
+    const pts = w.pts;
+    for (const e of [...V.enemies.values()]) {
+      if (e.fly || t < (e.wallT || 0)) continue;
+      const T = ETYPES[e.type];
+      const rad = (T.hit || C.HIT_R * e.sc) * 0.8;
+      let touched = false;
+      for (let i = 1; i < pts.length; i++) {
+        if (pts[i].brk) continue;
+        if (segDist(e.x, e.z, pts[i - 1].x, pts[i - 1].z, pts[i].x, pts[i].z) < rad) { touched = true; break; }
+      }
+      if (!touched) continue;
+      if (e.type === 'heavy' || e.type === 'boss') {
+        e.wallT = t + 0.4;
+        e.hp -= 1.5;
+        emit(['dmg', e.x, 3, e.z, 15, w.p.id]);
+        if (e.hp <= 0.001) killEnemy(e, w.p, t);
+        else emit(['spark', e.x, e.z, w.p.color]);
+      } else killEnemy(e, w.p, t);
+    }
+  }
+}
 function enterTank(p) {
   p.foot = false;
   emit(['swap', p.id, p.x, p.z]);
@@ -1470,7 +1663,7 @@ function enterTank(p) {
   resetDisc(p);
 }
 function throwDisc(p) {
-  if (!p.foot || p.ride >= 0 || p.ds !== 0 || !p.alive) return false;
+  if (!p.foot || p.bike || p.ride >= 0 || p.ds !== 0 || !p.alive) return false;
   const f = fwd(p.yaw);
   p.ds = 1;
   p.dx = p.x + f[0] * 1.2; p.dz = p.z + f[1] * 1.2;
@@ -1658,12 +1851,14 @@ function killEnemy(e, sp, t) {
 
 function hitPlayer(p, dmg, t, et) {
   if (p.shieldUntil > t) { emit(['shield', p.id, p.x, p.z]); return; }
+  if (p.hitImm > t) return;
+  if (p.bike) { endBike(p, t, true); return; }
   p.life -= p.foot ? 1000 : dmg;
   emit(['hit', p.id]);
   if (p.life <= 0) {
     emit(['pdie', p.id, et === undefined ? -1 : et]);
     ejectGunner(p);
-    p.life = 0; p.alive = false; p.foot = false; p.ds = 0; p.deaths++; p.respawnAt = t + C.RESPAWN; p.rem = C.RESPAWN;
+    p.life = 0; p.alive = false; p.foot = false; p.bike = false; p.bcd = t + C.BIKE_CD; p.ds = 0; p.deaths++; p.respawnAt = t + C.RESPAWN; p.rem = C.RESPAWN;
     p.combo = 0; p.rapidUntil = 0; p.tripleUntil = 0; p.shieldUntil = 0; p.nitroUntil = 0;
     emit(['boom', p.x, p.z, 1, 1.4, p.color]);
   } else emit(['boom', p.x, p.z, 1, 0.5, p.color]);
@@ -1695,6 +1890,7 @@ function updateShells(dt, t) {
           }
         }
       } else if (s.y <= 4) {
+        if (s.y < 2.6 && wallBlocked(s.x, s.z)) { emit(['spark', s.x, s.z]); gone = true; break; }
         for (const p of V.players.values()) {
           if (p.ride >= 0) continue;
           if (p.alive && segDist(p.x, p.z, ox, oz, s.x, s.z) < (p.foot ? C.RUN_HIT : C.HIT_R)) { gone = true; hitPlayer(p, s.dmg, t, s.et); break; }
@@ -1733,14 +1929,25 @@ function hostStep(dt, t) {
     p.nitroRem = Math.max(0, p.nitroUntil - t);
     p.cb = p.alive && t - p.lastKill < C.COMBO_WINDOW ? p.combo : 0;
     stepDisc(p, dt, t);
+    if (p.bike) {
+      if (!p.alive || !p.foot || p.ride >= 0 || t >= p.bikeUntil) endBike(p, t, false);
+      else {
+        const r = rearOf(p), l = p.bw[p.bw.length - 1];
+        if (!l || Math.hypot(r[0] - l.x, r[1] - l.z) >= C.WALL_GAP) p.bw.push({ x: r[0], z: r[1], t });
+      }
+    }
+    p.bikeRem = p.bike ? Math.max(0, p.bikeUntil - t) : 0;
+    p.bcdRem = Math.max(0, p.bcd - t);
     if (p.ride >= 0) {
       const dv = V.players.get(p.ride);
       if (dv && dv.alive && !dv.foot) { p.x = dv.x; p.z = dv.z; } else leaveSeat(p);
     }
-    if (p.foot && p.ride < 0 && p.alive && t - p.exitT > 1.2 && Math.hypot(p.x - p.px, p.z - p.pz) < C.ENTER_R) enterTank(p);
+    if (p.foot && !p.bike && p.ride < 0 && p.alive && t - p.exitT > 1.2 && Math.hypot(p.x - p.px, p.z - p.pz) < C.ENTER_R) enterTank(p);
   }
   if (G.betweenUntil && t >= G.betweenUntil) { G.betweenUntil = 0; spawnWave(); }
+  G.walls = buildWalls(t);
   updateEnemies(dt);
+  updateWalls(t);
   updateShells(dt, t);
   updatePickups(dt, t);
   if (G.waveActive && V.enemies.size === 0) {
@@ -1757,11 +1964,13 @@ function hostStep(dt, t) {
 
 function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
-  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy)]);
+  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem)]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type]);
-  const m = { t: 's', w: G.wave, c: G.cleared, pl, en, sh, pk, ev: G.ev };
+  const bw = [];
+  for (const p of V.players.values()) if (p.wf) bw.push([p.id, p.wf]);
+  const m = { t: 's', w: G.wave, c: G.cleared, pl, en, sh, pk, bw, ev: G.ev };
   for (const c of conns.values()) if (c.open) c.send(m);
   G.ev = [];
 }
@@ -1799,6 +2008,15 @@ function requestFoot() {
   if (isHost) toggleFoot(p, t);
   else if (conn && conn.open) conn.send({ t: 'foot' });
 }
+function requestBike() {
+  const p = me();
+  if (mode !== 'game' || paused || settingsOpen || !p || !p.alive || p.spec || !p.foot || p.ride >= 0) return;
+  const t = now();
+  if (t - p.btT < 0.4) return;
+  p.btT = t;
+  if (isHost) toggleBike(p, t);
+  else if (conn && conn.open) conn.send({ t: 'bike' });
+}
 function requestRespawn() {
   const p = me();
   if (mode !== 'game' || settingsOpen || !p || p.alive || p.rem > 0.02) return;
@@ -1822,6 +2040,7 @@ addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.code === 'KeyV') hideSelf = !hideSelf;
   if (e.code === 'KeyF') requestFoot();
+  if (e.code === 'KeyQ') requestBike();
   if (e.code === 'KeyM') Aud.toggleMute();
   if (e.code === 'KeyB') { bloomOn = !bloomOn; store.set('tw_bloom', bloomOn ? '1' : '0'); }
   if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
@@ -1904,6 +2123,7 @@ function pollPad() {
       pauseHold = 0;
       if (document.pointerLockElement) document.exitPointerLock();
     } else if (i === 2) { requestFoot(); requestRespawn(); }
+    else if (i === 3) requestBike();
     else if (i !== 8) requestRespawn();
   }
   return res;
@@ -1959,6 +2179,7 @@ if (isTouch) {
   };
   hold($('fireBtn'), 'fire');
   $('footBtn').addEventListener('touchstart', e => { e.preventDefault(); requestFoot(); }, { passive: false });
+  $('bikeBtn').addEventListener('touchstart', e => { e.preventDefault(); requestBike(); }, { passive: false });
 }
 
 let specIdx = 0, rosterHeld = false, lastRoster = '';
@@ -1978,7 +2199,7 @@ function localUpdate(dt, t) {
   rosterHeld = keys.has('Tab') || !!pad.roster;
   if (mode !== 'game') return;
   if (paused || settingsOpen) { input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); return; }
-  if (isTouch && p.alive && !p.spec && p.foot && p.ride < 0 && t - p.ftT > 1.5 && Math.hypot(p.x - p.px, p.z - p.pz) >= 8) {
+  if (isTouch && p.alive && !p.spec && p.foot && !p.bike && p.ride < 0 && t - p.ftT > 1.5 && Math.hypot(p.x - p.px, p.z - p.pz) >= 8) {
     for (const d of V.players.values()) {
       if (d !== p && d.alive && !d.foot && !d.spec && d.ride < 0 && Math.hypot(d.x - p.x, d.z - p.z) < C.ENTER_R) { requestFoot(); break; }
     }
@@ -2016,7 +2237,7 @@ function localUpdate(dt, t) {
   const l = Math.hypot(f, s);
   if (l > 1) { f /= l; s /= l; }
   const run = isTouch ? true : keys.has('ShiftLeft') || keys.has('ShiftRight') || input.run || pad.run;
-  const sp = p.foot ? C.SPEED : C.SPEED * (run ? C.SPRINT * (p.nitroRem > 0 ? 2 : 1) : 1);
+  const sp = p.bike ? C.SPEED * C.SPRINT * (p.nitroRem > 0 ? 2 : 1) : p.foot ? C.SPEED : C.SPEED * (run ? C.SPRINT * (p.nitroRem > 0 ? 2 : 1) : 1);
   if (l > 0.01) {
     const fv = fwd(p.yaw), rv = [Math.cos(p.yaw), -Math.sin(p.yaw)];
     const mx = (fv[0] * f + rv[0] * s) * sp * dt, mz = (fv[1] * f + rv[1] * s) * sp * dt;
@@ -2024,7 +2245,7 @@ function localUpdate(dt, t) {
     else if (!blocked(p, p.x + mx, p.z)) p.x += mx;
     else if (!blocked(p, p.x, p.z + mz)) p.z += mz;
   }
-  Aud.loop('move', l > 0.01 && !p.foot && p.ride < 0, 0.6);
+  Aud.loop('move', l > 0.01 && ((!p.foot && p.ride < 0) || p.bike), 0.6);
   const wantFire = keys.has('Space') || input.mouse || input.fire || pad.fire;
   if (p.ride >= 0) {
     if (wantFire && t >= p.nextFire) {
@@ -2036,7 +2257,7 @@ function localUpdate(dt, t) {
       Aud.tone(240, 0.045, 'square', 0.07, 110);
     }
   } else if (p.foot) {
-    if (wantFire && p.ds === 0 && t >= p.nextFire) {
+    if (wantFire && !p.bike && p.ds === 0 && t >= p.nextFire) {
       p.nextFire = t + 0.25;
       if (isHost) throwDisc(p);
       else if (conn && conn.open) conn.send({ t: 'fire', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch) });
@@ -2082,6 +2303,7 @@ function syncVisuals(dt, t) {
     seen.add(key);
     let m = tanks.get(key);
     updateTrail(q, t);
+    updateWall(q);
     if (!q.alive) { if (m) m.visible = false; const lb = labels.get(q.id); if (lb) lb.style.display = 'none'; continue; }
     if (!m) { m = buildTank(q.color, 1, true); scene.add(m); tanks.set(key, m); }
     m.visible = !(q.id === myId && hideSelf);
@@ -2102,6 +2324,15 @@ function syncVisuals(dt, t) {
       rm.rotation.y = q.yaw;
       animateRunner(rm, q);
       rm.userData.back.visible = q.ds === 0;
+      rm.visible = !q.bike;
+      rm.userData.baton.visible = !q.bike && q.bcdRem <= 0;
+      if (q.bike) {
+        seen.add('k' + q.id);
+        let bm = tanks.get('k' + q.id);
+        if (!bm) { bm = buildBike(q.color); scene.add(bm); tanks.set('k' + q.id, bm); }
+        bm.position.set(q.x, 0, q.z);
+        bm.rotation.y = q.yaw;
+      }
       }
       if (q.ds !== 0 && q.ride < 0) {
         const dkey = 'd' + q.id;
@@ -2200,6 +2431,7 @@ function syncVisuals(dt, t) {
   for (const [key, m] of [...tanks.entries()]) if (!seen.has(key)) { scene.remove(m); tanks.delete(key); }
   for (const [id, lb] of [...labels.entries()]) if (!V.players.has(id)) { lb.remove(); labels.delete(id); }
   for (const [id, tr] of [...trails.entries()]) if (!V.players.has(id)) { scene.remove(tr.mesh); tr.geo.dispose(); trails.delete(id); }
+  for (const [id, w] of [...walls.entries()]) if (!V.players.has(id)) { scene.remove(w.mesh); w.geo.dispose(); walls.delete(id); }
   const ss = new Set();
   for (const s of V.shells.values()) {
     ss.add(s.id);
@@ -2245,7 +2477,8 @@ function syncVisuals(dt, t) {
   if (!cp.alive) { deadOrbit += dt * 0.35; yaw = cp.yaw + deadOrbit; } else deadOrbit = 0;
   const f = fwd(yaw);
   const fc = cp.foot && cp.ride < 0;
-  const cd = fc ? C.FOOT_CAM_DIST : C.CAM_DIST, ch = fc ? C.FOOT_CAM_H : C.CAM_H;
+  const bk = fc && cp.bike;
+  const cd = bk ? 6 : fc ? C.FOOT_CAM_DIST : C.CAM_DIST, ch = bk ? 2.4 : fc ? C.FOOT_CAM_H : C.CAM_H;
   camera.position.set(cp.x - f[0] * cd, ch, cp.z - f[1] * cd);
   if (shake > 0.01) {
     camera.position.x += (Math.random() - 0.5) * shake * 0.9;
@@ -2338,12 +2571,17 @@ function updateHud(dt) {
   let hint = '';
   if (!isTouch && p.alive && !p.spec) {
     if (p.ride >= 0) hint = 'GUNNER: aim and fire the machine gun, F / X to jump out';
+    else if (p.bike) hint = 'LIGHT CYCLE: ' + Math.ceil(p.bikeRem) + ' seconds left, its wall destroys enemies. Q / Y or F / X to stop';
     else if (p.foot) {
       const nd = Math.hypot(p.x - p.px, p.z - p.pz) < 8 ? null : nearbyDriver(p);
-      hint = nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : 'ON FOOT: walk into your tank, or press F / X';
+      hint = nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : 'ON FOOT: ' + (p.bcdRem > 0 ? 'light cycle ready in ' + Math.ceil(p.bcdRem) + ' seconds' : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
     } else hint = 'F / X: leave tank';
   }
   $('modeHint').textContent = hint;
+  const bb = $('bikeBtn');
+  bb.style.display = isTouch && p.alive && !p.spec && p.foot && p.ride < 0 ? '' : 'none';
+  bb.textContent = p.bike ? 'STOP' : p.bcdRem > 0 ? String(p.bcdRem) : 'BIKE';
+  bb.style.opacity = !p.bike && p.bcdRem > 0 ? 0.4 : 1;
   $('footBtn').textContent = p.foot && p.ride < 0 ? 'TANK' : 'EXIT';
   $('footBtn').style.display = !p.alive || p.spec || (p.foot && p.ride < 0) ? 'none' : '';
   const dead = $('dead');
