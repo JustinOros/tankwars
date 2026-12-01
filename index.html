@@ -1553,10 +1553,10 @@ function flyerFire(e, T, tg) {
   V.shells.set(id, { id, x: e.x, y: FLY_Y, z: e.z, vx: dx / d * T.sv, vy: (C.SHELL_Y - FLY_Y) * T.sv / d, vz: dz / d * T.sv, life: C.SHELL_LIFE, own: -1, et: T.id, dmg: T.dmg });
   emit(['cannon', e.x, e.z, -1]);
 }
-function updateFlyer(e, T, dt, best, bd) {
+function updateFlyer(e, T, dt, best, bd, last) {
   if (best) e.ty = headingTo(best.x - e.x, best.z - e.z);
   let want;
-  if (best && bd < T.detect) {
+  if (best && (bd < T.detect || last)) {
     if (!e.warned) { e.warned = true; emit(['warn', best.id]); }
     const to = headingTo(best.x - e.x, best.z - e.z);
     if (bd > T.keep + 15) want = to;
@@ -1577,16 +1577,17 @@ function updateFlyer(e, T, dt, best, bd) {
 }
 function updateEnemies(dt) {
   const al = [...V.players.values()].filter(p => p.alive);
+  const last = V.enemies.size === 1;
   for (const e of V.enemies.values()) {
     const T = ETYPES[e.type];
     let best = null, bd = 1e9;
     for (const p of al) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (d < bd) { bd = d; best = p; } }
     e.cd -= dt;
     if (e.detourT > 0) e.detourT -= dt;
-    if (best && bd < T.detect) {
+    if (best && (bd < T.detect || last)) {
       if (e.state !== 'hunt') { e.state = 'hunt'; if (!e.warned) { e.warned = true; emit(['warn', best.id]); } }
     } else if (e.state === 'hunt') { e.state = 'rot'; e.targetYaw = rand(-PI, PI); }
-    if (T.fly) { updateFlyer(e, T, dt, best, bd); continue; }
+    if (T.fly) { updateFlyer(e, T, dt, best, bd, last); continue; }
     if (best) e.ty = headingTo(best.x - e.x, best.z - e.z);
     const spd = T.speed * dt;
     if (e.state === 'hunt') {
