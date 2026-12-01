@@ -1826,11 +1826,11 @@ function clearPadSel() {
 }
 function menuItems() {
   if (mode === 'menu') return joinOpen ? ['codeIn', 'joinBtn', 'joinBack'] : ['nameIn', 'swatches', 'playBtn', 'showJoin', 'cogBtn'];
-  return isHost ? ['startBtn', 'copyBtn', 'leaveLobby'] : ['copyBtn', 'leaveLobby'];
+  return isHost ? ['copyBtn', 'startBtn', 'leaveLobby'] : ['copyBtn', 'leaveLobby'];
 }
 function menuPad() {
   const view = mode + joinOpen;
-  if (view !== mLast) { mLast = view; mSel = mode === 'menu' && !joinOpen ? 2 : 0; codeEdit = false; clearPadSel(); }
+  if (view !== mLast) { mLast = view; mSel = mode === 'menu' ? (joinOpen ? 0 : 2) : (isHost ? 1 : 0); codeEdit = false; clearPadSel(); }
   const gp = stdPad();
   if (!gp) return;
   const dz = v => Math.abs(v) < 0.2 ? 0 : v;
