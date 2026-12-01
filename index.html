@@ -932,7 +932,7 @@ const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', 
 if (!COLORS.includes(settings.color)) settings.color = COLORS[Math.floor(Math.random() * COLORS.length)];
 
 function makePlayer(id, name, color) {
-  return { id, name, color, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidUntil: 0, tripleUntil: 0, shieldUntil: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, bike: false, bikeUntil: 0, bikeRem: 0, bcd: 0, bcdRem: 0, bw: [], wf: null, hitImm: 0, btT: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0 };
+  return { id, name, color, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidUntil: 0, tripleUntil: 0, shieldUntil: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, nitroFuel: 0, boost: false, bike: false, bikeUntil: 0, bikeRem: 0, bcd: 0, bcdRem: 0, bw: [], wf: null, hitImm: 0, btT: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0 };
 }
 
 const tanks = new Map(), shellMeshes = new Map(), labels = new Map();
@@ -1213,6 +1213,7 @@ function onHostMsg(c, m) {
   if (m.t === 'st') {
     if (p.alive && isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) {
       p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP);
+      p.boost = !!m.b;
     }
   } else if (m.t === 'fire') {
     if (isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) { p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP); }
@@ -1436,7 +1437,7 @@ function clusterSpawn(list, cx, cz) {
 }
 function revive(p) {
   p.alive = true; p.spec = false; p.foot = false; p.bike = false; p.ds = 0; p.ride = -1; p.gun = -1; p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
-  p.rapidUntil = 0; p.tripleUntil = 0; p.shieldUntil = 0; p.nitroUntil = 0;
+  p.rapidUntil = 0; p.tripleUntil = 0; p.shieldUntil = 0; p.nitroUntil = 0; p.nitroFuel = 0;
 }
 
 function placeNear(p, c) {
@@ -1880,7 +1881,7 @@ function hitPlayer(p, dmg, t, et) {
     emit(['pdie', p.id, et === undefined ? -1 : et]);
     ejectGunner(p);
     p.life = 0; p.alive = false; p.foot = false; p.bike = false; p.bcd = t + C.BIKE_CD; p.ds = 0; p.deaths++; p.respawnAt = t + C.RESPAWN; p.rem = C.RESPAWN;
-    p.combo = 0; p.rapidUntil = 0; p.tripleUntil = 0; p.shieldUntil = 0; p.nitroUntil = 0;
+    p.combo = 0; p.rapidUntil = 0; p.tripleUntil = 0; p.shieldUntil = 0; p.nitroUntil = 0; p.nitroFuel = 0;
     emit(['boom', p.x, p.z, 1, 1.4, p.color]);
   } else emit(['boom', p.x, p.z, 1, 0.5, p.color]);
 }
@@ -1933,7 +1934,7 @@ function updatePickups(dt, t) {
       else if (pk.type === 1) p.rapidUntil = t + C.PU_TIME;
       else if (pk.type === 2) p.tripleUntil = t + C.PU_TIME;
       else if (pk.type === 3) p.shieldUntil = t + C.SHIELD_TIME;
-      else p.nitroUntil = t + C.NITRO_TIME;
+      else p.nitroFuel = C.NITRO_TIME;
       emit(['pick', p.id, pk.type]);
       V.pickups.delete(id);
       break;
@@ -1947,7 +1948,8 @@ function hostStep(dt, t) {
     p.rapidRem = Math.max(0, p.rapidUntil - t);
     p.tripleRem = Math.max(0, p.tripleUntil - t);
     p.shieldRem = Math.max(0, p.shieldUntil - t);
-    p.nitroRem = Math.max(0, p.nitroUntil - t);
+    if (p.alive && p.boost && p.nitroFuel > 0) p.nitroFuel = Math.max(0, p.nitroFuel - dt);
+    p.nitroRem = p.nitroFuel;
     p.cb = p.alive && t - p.lastKill < C.COMBO_WINDOW ? p.combo : 0;
     stepDisc(p, dt, t);
     if (p.bike) {
@@ -2232,7 +2234,6 @@ function localUpdate(dt, t) {
     p.rapidRem = Math.max(0, p.rapidRem - dt);
     p.tripleRem = Math.max(0, p.tripleRem - dt);
     p.shieldRem = Math.max(0, p.shieldRem - dt);
-    p.nitroRem = Math.max(0, p.nitroRem - dt);
   }
   const lowNow = p.alive && p.life <= 25 && p.life > 0;
   if (lowNow && !lowPlayed) Aud.play('alarm', 0.8);
@@ -2258,7 +2259,10 @@ function localUpdate(dt, t) {
   const l = Math.hypot(f, s);
   if (l > 1) { f /= l; s /= l; }
   const run = isTouch ? true : keys.has('ShiftLeft') || keys.has('ShiftRight') || input.run || pad.run;
-  const sp = p.bike ? C.SPEED * C.SPRINT * (p.nitroRem > 0 ? 2 : 1) : p.foot ? C.SPEED : C.SPEED * (run ? C.SPRINT * (p.nitroRem > 0 ? 2 : 1) : 1);
+  const boosting = run && l > 0.01 && p.nitroRem > 0 && p.ride < 0 && (p.bike || !p.foot);
+  p.boost = boosting;
+  const nit = boosting ? 2 : 1;
+  const sp = p.bike ? C.SPEED * C.SPRINT * nit : p.foot ? C.SPEED : C.SPEED * (run ? C.SPRINT * nit : 1);
   if (l > 0.01) {
     const fv = fwd(p.yaw), rv = [Math.cos(p.yaw), -Math.sin(p.yaw)];
     const mx = (fv[0] * f + rv[0] * s) * sp * dt, mz = (fv[1] * f + rv[1] * s) * sp * dt;
@@ -2763,7 +2767,7 @@ function frame() {
     const p = me();
     if (sendAcc >= 1 / C.ST_HZ && conn && conn.open && p && p.alive) {
       sendAcc = 0;
-      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch) });
+      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), b: p.boost ? 1 : 0 });
     }
   }
   syncVisuals(dt, t);
