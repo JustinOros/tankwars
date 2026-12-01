@@ -32,7 +32,8 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 .row{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
 .swatches{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:340px}
 .sw{width:30px;height:30px;border-radius:3px;border:2px solid transparent;cursor:pointer;box-shadow:0 0 10px currentColor}
-.sw.sel{border-color:#fff;transform:scale(1.15)}
+.sw.sel{border-color:#fff;transform:scale(1.15);animation:swpulse 1.8s ease-in-out infinite}
+@keyframes swpulse{0%,100%{opacity:.45;transform:scale(1.08);box-shadow:0 0 6px currentColor,0 0 0 2px #ffffff33}50%{opacity:1;transform:scale(1.32);box-shadow:0 0 16px currentColor,0 0 34px currentColor,0 0 0 4px #ffffffaa}}
 #status{min-height:22px;color:#ffb000}
 #code{font-size:clamp(44px,12vw,84px);letter-spacing:14px;color:#ffb000;text-shadow:0 0 18px #ffb000aa}
 #plist{display:flex;flex-direction:column;gap:6px;min-width:240px}
