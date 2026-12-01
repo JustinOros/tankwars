@@ -969,17 +969,18 @@ function newGame() {
 }
 
 function lobbyList() { return [...V.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color })); }
-let lobbyIds = null;
+let lobbyIds = null, lobbyNames = new Map();
 function lobbyChime() {
   const now2 = new Set(V.players.keys());
   if (lobbyIds) {
     let joined = false, left = false;
-    for (const id of now2) if (!lobbyIds.has(id)) joined = true;
-    for (const id of lobbyIds) if (!now2.has(id)) left = true;
+    for (const id of now2) if (!lobbyIds.has(id)) { joined = true; const jp = V.players.get(id); if (id !== myId && jp) feedAdd(jp.name + ' joined the game', jp.color); }
+    for (const id of lobbyIds) if (!now2.has(id)) { left = true; const lp = lobbyNames.get(id); if (lp) feedAdd(lp.name + ' left the game', lp.color); }
     if (joined) { Aud.tone(660, 0.12, 'sine', 0.16); setTimeout(() => Aud.tone(990, 0.16, 'sine', 0.16), 110); }
     else if (left) { Aud.tone(990, 0.12, 'sine', 0.16); setTimeout(() => Aud.tone(560, 0.2, 'sine', 0.16), 110); }
   }
   lobbyIds = now2;
+  lobbyNames = new Map([...V.players.values()].map(q => [q.id, { name: q.name, color: q.color }]));
 }
 function renderLobby() {
   lobbyChime();
