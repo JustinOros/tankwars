@@ -944,7 +944,20 @@ function newGame() {
 }
 
 function lobbyList() { return [...V.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color })); }
+let lobbyIds = null;
+function lobbyChime() {
+  const now2 = new Set(V.players.keys());
+  if (lobbyIds) {
+    let joined = false, left = false;
+    for (const id of now2) if (!lobbyIds.has(id)) joined = true;
+    for (const id of lobbyIds) if (!now2.has(id)) left = true;
+    if (joined) { Aud.tone(660, 0.12, 'sine', 0.16); setTimeout(() => Aud.tone(990, 0.16, 'sine', 0.16), 110); }
+    else if (left) { Aud.tone(990, 0.12, 'sine', 0.16); setTimeout(() => Aud.tone(560, 0.2, 'sine', 0.16), 110); }
+  }
+  lobbyIds = now2;
+}
 function renderLobby() {
+  lobbyChime();
   $('code').textContent = lobbyCode || '----';
   const box = $('plist');
   box.innerHTML = '';
@@ -964,6 +977,7 @@ function sendLobby() {
   renderLobby();
 }
 function showLobby() {
+  lobbyIds = null;
   mode = 'lobby';
   ui.show('lobby');
   renderLobby();
@@ -1081,6 +1095,7 @@ function onClientMsg(m) {
     for (const id of [...V.players.keys()]) if (!ids.has(id)) V.players.delete(id);
     if (mode === 'menu') showLobby();
     else if (mode === 'lobby') renderLobby();
+    else lobbyChime();
   } else if (m.t === 'start') {
     genObstacles(m.seed || 1);
     enterGame();
