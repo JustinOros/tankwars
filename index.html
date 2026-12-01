@@ -1323,6 +1323,11 @@ function requestRespawn() {
 addEventListener('keydown', e => {
   if (mode !== 'game') return;
   if (e.repeat) return;
+  if (e.code === 'Escape') {
+    if (settingsOpen) closeSettings();
+    else if (!$('paused').classList.contains('hidden')) { paused = false; padMode = false; tryLock(); }
+    return;
+  }
   padMode = false;
   keys.add(e.code);
   if (e.code === 'KeyV') hideSelf = !hideSelf;
