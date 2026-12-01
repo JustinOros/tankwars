@@ -737,7 +737,7 @@ const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', 
 if (!COLORS.includes(settings.color)) settings.color = COLORS[Math.floor(Math.random() * COLORS.length)];
 
 function makePlayer(id, name, color) {
-  return { id, name, color, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidUntil: 0, tripleUntil: 0, shieldUntil: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1 };
+  return { id, name, color, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidUntil: 0, tripleUntil: 0, shieldUntil: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0 };
 }
 
 const tanks = new Map(), shellMeshes = new Map(), labels = new Map();
@@ -1054,7 +1054,7 @@ function applySnap(m) {
     p.alive = !!a[5]; p.life = a[6]; p.kills = a[7]; p.rem = a[8];
     p.score = a[10]; p.cb = a[11]; p.rapidRem = a[12]; p.tripleRem = a[13]; p.shieldRem = a[14]; p.spec = !!a[15]; p.nitroRem = a[16] || 0;
     p.foot = !!a[17]; p.px = a[18] || 0; p.pz = a[19] || 0; p.pyaw = a[20] || 0; p.ds = a[21] || 0; p.dx = a[22] || 0; p.dz = a[23] || 0;
-    p.ride = a[24] === undefined ? -1 : a[24]; p.gun = a[25] === undefined ? -1 : a[25];
+    p.ride = a[24] === undefined ? -1 : a[24]; p.gun = a[25] === undefined ? -1 : a[25]; p.dy = a[26] === undefined ? 1.1 : a[26];
     if (id === myId) {
       if (a[9] !== p.rs) { p.rs = a[9]; p.x = a[1]; p.z = a[2]; p.yaw = a[3]; p.pitch = 0; }
     } else {
@@ -1332,6 +1332,7 @@ function throwDisc(p) {
   p.ds = 1;
   p.dx = p.x + f[0] * 1.2; p.dz = p.z + f[1] * 1.2;
   p.dvx = f[0]; p.dvz = f[1]; p.dtm = 0; p.dhit = new Set();
+  p.dy = 1.1; p.dvy = Math.tan(p.pitch) * C.DISC_SPEED;
   emit(['dthrow', p.x, p.z, p.id]);
   return true;
 }
@@ -1348,10 +1349,17 @@ function stepDisc(p, dt, t) {
   const ox = p.dx, oz = p.dz;
   p.dx += p.dvx * sp * dt; p.dz += p.dvz * sp * dt;
   p.dtm += dt;
+  if (p.ds === 1) p.dy = Math.min(16, p.dy + p.dvy * dt);
+  else {
+    const hd = Math.max(0.5, Math.hypot(p.x - p.dx, p.z - p.dz));
+    p.dy += (1.1 - p.dy) * Math.min(1, sp * dt / hd);
+  }
+  if (p.ds === 1 && p.dy < 0.3) { p.ds = 2; emit(['spark', p.dx, p.dz]); return; }
   const dob = p.ds === 1 ? obsHit(p.dx, p.dz, 0.4) : null;
-  if (dob) { p.ds = 2; emit(['spark', p.dx, p.dz, dob.c]); return; }
+  if (dob && p.dy < dob.h) { p.ds = 2; emit(['spark', p.dx, p.dz, dob.c]); return; }
   for (const e of V.enemies.values()) {
     if (p.dhit.has(e.id)) continue;
+    if (ETYPES[e.type].fly ? Math.abs(p.dy - FLY_Y) > 5 : p.dy > 4) continue;
     const r = (ETYPES[e.type].hit || C.HIT_R * e.sc) + 0.8;
     if (segDist(e.x, e.z, ox, oz, p.dx, p.dz) < r) {
       p.dhit.add(e.id);
@@ -1601,7 +1609,7 @@ function hostStep(dt, t) {
 
 function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
-  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0]);
+  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy)]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type]);
@@ -1833,9 +1841,9 @@ function localUpdate(dt, t) {
   if (!p.alive) { Aud.loop('move', false, 0.6); return; }
   const sens = settings.sens / 100;
   p.yaw -= dxm * 0.1 * DEG * sens;
-  p.pitch = p.foot && p.ride < 0 ? 0 : clamp(p.pitch - dym * 0.1 * DEG * sens, -C.PITCH_DN, C.PITCH_UP);
+  p.pitch = clamp(p.pitch - dym * 0.1 * DEG * sens, -C.PITCH_DN, C.PITCH_UP);
   p.yaw -= pad.aim[0] * 120 * DEG * dt * sens;
-  p.pitch = p.foot && p.ride < 0 ? 0 : clamp(p.pitch - pad.aim[1] * 30 * DEG * dt * sens, -C.PITCH_DN, C.PITCH_UP);
+  p.pitch = clamp(p.pitch - pad.aim[1] * 30 * DEG * dt * sens, -C.PITCH_DN, C.PITCH_UP);
   let f = 0, s = 0;
   if (keys.has('KeyW')) f += 1;
   if (keys.has('KeyS')) f -= 1;
@@ -1874,7 +1882,7 @@ function localUpdate(dt, t) {
     if (wantFire && p.ds === 0 && t >= p.nextFire) {
       p.nextFire = t + 0.25;
       if (isHost) throwDisc(p);
-      else if (conn && conn.open) conn.send({ t: 'fire', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: 0 });
+      else if (conn && conn.open) conn.send({ t: 'fire', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch) });
     }
   } else if (wantFire && t >= p.nextFire) {
     let shot = false;
@@ -1945,7 +1953,7 @@ function syncVisuals(dt, t) {
         const kk = Math.min(1, dt * 25);
         dm.position.x += (q.dx - dm.position.x) * kk;
         dm.position.z += (q.dz - dm.position.z) * kk;
-        dm.position.y = 1.1;
+        dm.position.y += (q.dy - dm.position.y) * kk;
         dm.rotation.y += dt * 20;
       }
     } else {
