@@ -707,13 +707,14 @@ function genObstacles(seed) {
     const hw = pillar ? 1.8 + rng() * 1.4 : 4 + rng() * 6;
     const hd = pillar ? hw : 3 + rng() * 7;
     const h = pillar ? 7 + rng() * 6 : 4 + rng() * 5;
-    const o = { x, z, hw, hd, h };
+    const orange = rng() < 0.2;
+    const o = { x, z, hw, hd, h, c: orange ? 0xff7a00 : 0x00e5ff };
     obs.push(o);
     const geo = new THREE.BoxGeometry(hw * 2, h, hd * 2);
     const m = new THREE.Mesh(geo, bodyM);
     m.position.set(x, h / 2, z);
     obsGroup.add(m);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), rng() < 0.2 ? lineO : lineC);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), orange ? lineO : lineC);
     e.position.copy(m.position);
     obsGroup.add(e);
   }
@@ -1097,7 +1098,7 @@ function handleEvent(e) {
   else if (k === 'dthrow') Aud.tone(1500, 0.12, 'sine', 0.09 * vol(e[1], e[2]), 500);
   else if (k === 'cannon') { if (e[3] !== myId) Aud.play('cannon', vol(e[1], e[2])); }
   else if (k === 'boom') { spawnBoom(e[1], e[2], e[3], e[4], e[5]); Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
-  else if (k === 'spark') { spawnBoom(e[1], e[2], 0, 0.3); }
+  else if (k === 'spark') { spawnBoom(e[1], e[2], 0, 0.3, e[3]); }
   else if (k === 'shield') { spawnBoom(e[2], e[3], 1, 0.3, (V.players.get(e[1]) || {}).color); if (e[1] === myId) Aud.tone(900, 0.12, 'sine', 0.15, 400); }
   else if (k === 'warn') { if (e[1] === myId) Aud.play('warn', 1); }
   else if (k === 'hit') { if (e[1] === myId) flash(); }
@@ -1347,7 +1348,8 @@ function stepDisc(p, dt, t) {
   const ox = p.dx, oz = p.dz;
   p.dx += p.dvx * sp * dt; p.dz += p.dvz * sp * dt;
   p.dtm += dt;
-  if (p.ds === 1 && obsHit(p.dx, p.dz, 0.4)) { p.ds = 2; emit(['spark', p.dx, p.dz]); return; }
+  const dob = p.ds === 1 ? obsHit(p.dx, p.dz, 0.4) : null;
+  if (dob) { p.ds = 2; emit(['spark', p.dx, p.dz, dob.c]); return; }
   for (const e of V.enemies.values()) {
     if (p.dhit.has(e.id)) continue;
     const r = (ETYPES[e.type].hit || C.HIT_R * e.sc) + 0.8;
@@ -1523,7 +1525,7 @@ function updateShells(dt, t) {
       s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h;
       if (s.y < 0) { gone = true; break; }
       const o = obsHit(s.x, s.z, 0.35);
-      if (o && s.y < o.h) { emit(['spark', s.x, s.z]); gone = true; break; }
+      if (o && s.y < o.h) { emit(['spark', s.x, s.z, o.c]); gone = true; break; }
       if (s.y > 13) continue;
       if (s.own >= 0) {
         for (const e of V.enemies.values()) {
