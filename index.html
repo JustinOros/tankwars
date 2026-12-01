@@ -211,11 +211,27 @@ const store = {
 const SOUNDS = { cannon: 'sound-tank-cannon.mp3', reload: 'sound-tank-reload.mp3', move: 'sound-tank-movement.mp3', boom: 'sound-tank-explosion.mp3', alarm: 'sound-tank-alarm.mp3', warn: 'sound-tank-warning.mp3', music: 'music-track01.mp3' };
 const Aud = {
   ctx: null, master: null, musicGain: null, sfxGain: null, bufs: {}, want: {}, live: {}, muted: false, hold: false,
+  unlockEl: null,
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    if (!this.unlockEl) {
+      try {
+        const a = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA');
+        a.loop = true;
+        a.volume = 0.01;
+        a.setAttribute('playsinline', '');
+        this.unlockEl = a;
+      } catch (e) {}
+    }
+    if (this.unlockEl && this.unlockEl.paused) { const pr = this.unlockEl.play(); if (pr && pr.catch) pr.catch(() => {}); }
+    if (this.ctx) {
+      if (this.ctx.state !== 'running') { const rp = this.ctx.resume(); if (rp && rp.catch) rp.catch(() => {}); }
+      return;
+    }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
+    if (this.ctx.state !== 'running') { const rp = this.ctx.resume(); if (rp && rp.catch) rp.catch(() => {}); }
     this.master = this.ctx.createGain();
     this.master.gain.value = this.muted || this.hold ? 0 : 1;
     this.master.connect(this.ctx.destination);
@@ -290,6 +306,8 @@ const Aud = {
   toggleMute() { this.muted = !this.muted; this.applyMaster(); }
 };
 
+for (const ev of ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown']) document.addEventListener(ev, () => { if (Aud.ctx && Aud.ctx.state !== 'running') Aud.init(); else if (!Aud.ctx && ev !== 'keydown') Aud.init(); }, { passive: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Aud.ctx && Aud.ctx.state !== 'running') Aud.ctx.resume().catch(() => {}); });
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
