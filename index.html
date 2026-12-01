@@ -1609,7 +1609,7 @@ function updatePickups(dt, t) {
     pk.life -= dt;
     if (pk.life <= 0) { V.pickups.delete(id); continue; }
     for (const p of V.players.values()) {
-      if (!p.alive || Math.hypot(p.x - pk.x, p.z - pk.z) > C.PICK_R) continue;
+      if (!p.alive || p.foot || Math.hypot(p.x - pk.x, p.z - pk.z) > C.PICK_R) continue;
       if (pk.type === 0) p.life = Math.min(100, p.life + 50);
       else if (pk.type === 1) p.rapidUntil = t + C.PU_TIME;
       else if (pk.type === 2) p.tripleUntil = t + C.PU_TIME;
