@@ -1129,7 +1129,7 @@ function handleEvent(e) {
   else if (k === 'boom') { spawnBoom(e[1], e[2], e[3], e[4], e[5]); Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
   else if (k === 'spark') { spawnBoom(e[1], e[2], 0, 0.3, e[3]); }
   else if (k === 'shield') { spawnBoom(e[2], e[3], 1, 0.3, (V.players.get(e[1]) || {}).color); if (e[1] === myId) Aud.tone(900, 0.12, 'sine', 0.15, 400); }
-  else if (k === 'warn') { if (e[1] === myId) Aud.play('warn', 1); }
+  else if (k === 'warn') { const wp = me(); if (e[1] === myId && wp && !wp.foot) Aud.play('warn', 1); }
   else if (k === 'hit') { if (e[1] === myId) flash(); }
   else if (k === 'pick') {
     if (e[1] === myId) { Aud.tone(500, 0.18, 'square', 0.12, 1100); toast(PU[e[2]].label, PU[e[2]].color); }
@@ -2132,6 +2132,10 @@ function syncVisuals(dt, t) {
 
 const radar = $('radar').getContext('2d');
 function drawRadar(dt) {
+  const rp = me();
+  const rOff = !!(rp && rp.foot);
+  $('radar').style.visibility = rOff ? 'hidden' : 'visible';
+  if (rOff) return;
   const p = camTarget();
   if (!p) return;
   radarSweep += 120 * DEG * dt;
