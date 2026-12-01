@@ -721,6 +721,7 @@ const autoName = () => 'Player' + Math.floor(rand(1000, 9999));
 $('nameIn').value = settings.name || autoName();
 let namePrev = '';
 $('nameIn').addEventListener('focus', () => { namePrev = $('nameIn').value; $('nameIn').value = ''; });
+$('nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') { $('nameIn').blur(); mSel = 1; } });
 $('nameIn').addEventListener('blur', () => { if (!$('nameIn').value.trim()) $('nameIn').value = namePrev || autoName(); });
 function setJoinView(on) {
   joinOpen = on;
@@ -1824,12 +1825,12 @@ function clearPadSel() {
   document.querySelectorAll('.padsel').forEach(e => e.classList.remove('padsel'));
 }
 function menuItems() {
-  if (mode === 'menu') return joinOpen ? ['codeIn', 'joinBtn', 'joinBack'] : ['swatches', 'playBtn', 'showJoin', 'cogBtn'];
+  if (mode === 'menu') return joinOpen ? ['codeIn', 'joinBtn', 'joinBack'] : ['nameIn', 'swatches', 'playBtn', 'showJoin', 'cogBtn'];
   return isHost ? ['startBtn', 'copyBtn', 'leaveLobby'] : ['copyBtn', 'leaveLobby'];
 }
 function menuPad() {
   const view = mode + joinOpen;
-  if (view !== mLast) { mLast = view; mSel = mode === 'menu' && !joinOpen ? 1 : 0; codeEdit = false; clearPadSel(); }
+  if (view !== mLast) { mLast = view; mSel = mode === 'menu' && !joinOpen ? 2 : 0; codeEdit = false; clearPadSel(); }
   const gp = stdPad();
   if (!gp) return;
   const dz = v => Math.abs(v) < 0.2 ? 0 : v;
@@ -1839,6 +1840,10 @@ function menuPad() {
   if (pressed.length || Math.hypot(ax, ay) > 0.5) padMode = true;
   if (!padMode) return;
   if (settingsOpen) { clearPadSel(); settingsPadStep(gp, pressed, { move: [ax, ay] }); return; }
+  if (document.activeElement === $('nameIn')) {
+    if (pressed.includes(0) || pressed.includes(1) || pressed.includes(9)) { $('nameIn').blur(); mSel = 1; }
+    return;
+  }
   const bp = i => gp.buttons[i] && gp.buttons[i].pressed;
   const dx = (bp(15) ? 1 : 0) - (bp(14) ? 1 : 0) || (Math.abs(ax) > 0.6 ? Math.sign(ax) : 0);
   const dy = (bp(13) ? 1 : 0) - (bp(12) ? 1 : 0) || (Math.abs(ay) > 0.6 ? Math.sign(ay) : 0);
@@ -1874,7 +1879,8 @@ function menuPad() {
         if (/^[A-Z]{4}$/.test(v)) for (let k = 0; k < 4; k++) codeArr[k] = v[k];
         codeEdit = true;
         codePos = 0;
-      } else if (id === 'swatches') mSel = 1;
+      } else if (id === 'swatches') mSel = 2;
+      else if (id === 'nameIn') $('nameIn').focus();
       else $(id).click();
     }
     if (pressed.includes(1) && mode === 'lobby') { $('leaveLobby').click(); return; }
