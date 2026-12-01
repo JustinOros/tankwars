@@ -39,7 +39,7 @@ Xbox gamepad: left stick moves, right stick aims, A, LB, RB or RT fires, LT or L
 
 ## Light cycle
 
-A man on foot carries a baton on his back. Press Q (Y on a gamepad, the BIKE button on touch) to turn it into a light cycle. It runs at tank turbo speed for 20 seconds, then folds back into the baton and recharges for 30 seconds. You can park it early with Q or F whenever you like, and it remembers the battery time you have left for next time, with no cooldown. It fires no bullets. It always lays a glowing light wall behind it that lasts 6 seconds. Grunts, scouts and artillery tanks die on contact, heavy and boss tanks take heavy damage, flyers are unaffected, and enemy shells are blocked by the wall. Teammates pass through it. One enemy hit destroys the bike but not the man. The bike cannot pick up perks or board tanks.
+A man on foot carries a baton on his back. Press Q (Y on a gamepad, the BIKE button on touch) to turn it into a light cycle. It runs a quarter faster than a tank on turbo for 20 seconds, then folds back into the baton and recharges for 30 seconds. You can park it early with Q or F whenever you like, and it remembers the battery time you have left for next time, with no cooldown. It fires no bullets. It always lays a glowing light wall behind it that lasts 6 seconds. Grunts, scouts and artillery tanks die on contact, heavy and boss tanks take heavy damage, flyers are unaffected, and enemy shells are blocked by the wall. Teammates pass through it. One enemy hit destroys the bike but not the man. The bike cannot pick up perks or board tanks.
 
 ## Settings
 
