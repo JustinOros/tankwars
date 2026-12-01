@@ -149,7 +149,6 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
 <div id="aimZone"></div>
 <button id="footBtn">EXIT</button>
-<button id="runBtn">RUN</button>
 <button id="fireBtn">FIRE</button>
 </div>
 
@@ -1853,7 +1852,6 @@ if (isTouch) {
   };
   hold($('fireBtn'), 'fire');
   $('footBtn').addEventListener('touchstart', e => { e.preventDefault(); requestFoot(); }, { passive: false });
-  hold($('runBtn'), 'run');
 }
 
 let specIdx = 0, rosterHeld = false, lastRoster = '';
@@ -1905,7 +1903,7 @@ function localUpdate(dt, t) {
   }
   const l = Math.hypot(f, s);
   if (l > 1) { f /= l; s /= l; }
-  const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || input.run || pad.run;
+  const run = isTouch ? true : keys.has('ShiftLeft') || keys.has('ShiftRight') || input.run || pad.run;
   const sp = p.foot ? C.SPEED : C.SPEED * (run ? C.SPRINT * (p.nitroRem > 0 ? 2 : 1) : 1);
   if (l > 0.01) {
     const fv = fwd(p.yaw), rv = [Math.cos(p.yaw), -Math.sin(p.yaw)];
