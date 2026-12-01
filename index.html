@@ -589,8 +589,8 @@ let isHost = false, myId = 0, peer = null, conn = null, G = null, lobbyCode = ''
 let started = false;
 const conns = new Map();
 const me = () => V.players.get(myId);
-const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', COLORS[0]), music: clamp(+store.get('tw_music', '25') || 0, 0, 100), sfx: clamp(+store.get('tw_sfx', '50') || 0, 0, 100), sens: clamp(+store.get('tw_sens', '100') || 100, 25, 300) };
-if (!COLORS.includes(settings.color)) settings.color = COLORS[0];
+const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', ''), music: clamp(+store.get('tw_music', '25') || 0, 0, 100), sfx: clamp(+store.get('tw_sfx', '50') || 0, 0, 100), sens: clamp(+store.get('tw_sens', '100') || 100, 25, 300) };
+if (!COLORS.includes(settings.color)) settings.color = COLORS[Math.floor(Math.random() * COLORS.length)];
 
 function makePlayer(id, name, color) {
   return { id, name, color, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidUntil: 0, tripleUntil: 0, shieldUntil: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0 };
