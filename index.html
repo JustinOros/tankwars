@@ -886,8 +886,19 @@ function flash() {
 let joinOpen = false;
 let settingsSel = 0, padHold = 0, pauseSel = 0, pauseHold = 0;
 let paused = false, padMode = false, settingsOpen = false, lastPause = false, lowPlayed = false;
-function fail(msg) { leaveToMenu(msg); }
-function leaveToMenu(msg) {
+let reconn = null;
+function fail(msg) { if (reconn) startReconnect(msg); else leaveToMenu(msg); }
+function startReconnect(why) {
+  const code = lobbyCode;
+  const tries = reconn ? reconn.tries : 0;
+  if (!code || tries >= 8) { reconn = null; leaveToMenu((why || 'Disconnected') + '. Could not reconnect'); return; }
+  reconn = { code, tries: tries + 1 };
+  leaveToMenu('Connection lost. Reconnecting... (' + (tries + 1) + '/8)', true);
+  lobbyCode = code;
+  setTimeout(() => { if (reconn && reconn.code === code && mode === 'menu') joinLobby(code, true); }, 2000);
+}
+function leaveToMenu(msg, keepReconn) {
+  if (!keepReconn) reconn = null;
   paused = false;
   lastPause = false;
   Aud.setHold(false);
@@ -931,6 +942,10 @@ function setJoinView(on) {
   if (on && !padMode) $('codeIn').focus();
 }
 const joinParam = new URLSearchParams(location.search).get('join');
+if (!joinParam) {
+  const lastJoin = (store.get('tw_last', '') || '').split(':');
+  if (lastJoin[0] && /^[A-Z]{4}$/.test(lastJoin[0]) && Date.now() - (+lastJoin[1] || 0) < 600000) $('codeIn').value = lastJoin[0];
+}
 if (joinParam) { $('codeIn').value = joinParam.toUpperCase().slice(0, 4); setJoinView(true); }
 
 function getName() {
@@ -938,6 +953,7 @@ function getName() {
   if (!n) n = autoName();
   settings.name = n;
   store.set('tw_name', n);
+  store.set('tw_color', settings.color);
   return n;
 }
 
@@ -993,6 +1009,7 @@ function showLobby() {
 }
 
 function hostLobby() {
+  reconn = null;
   isHost = true; myId = 0;
   resetState();
   const p0 = makePlayer(0, getName(), settings.color);
@@ -1065,10 +1082,12 @@ function onHostMsg(c, m) {
   }
 }
 
-function joinLobby(code) {
+function joinLobby(code, auto) {
+  if (!auto) reconn = null;
+  lobbyCode = code;
   isHost = false;
   resetState();
-  ui.status('Connecting...');
+  ui.status(reconn ? 'Reconnecting... (' + reconn.tries + '/8)' : 'Connecting...');
   getName();
   let done = false;
   peer = new Peer();
@@ -1077,8 +1096,8 @@ function joinLobby(code) {
     conn = peer.connect(PREFIX + code, { serialization: 'json', reliable: true });
     conn.on('open', () => { done = true; clearTimeout(timer); conn.send({ t: 'join', name: settings.name, color: settings.color }); });
     conn.on('data', onClientMsg);
-    conn.on('close', () => { if (mode !== 'menu') leaveToMenu('Disconnected from host'); });
-    conn.on('error', () => { if (mode !== 'menu') leaveToMenu('Connection error'); });
+    conn.on('close', () => { if (mode !== 'menu') startReconnect('Disconnected from host'); });
+    conn.on('error', () => { if (mode !== 'menu') startReconnect('Connection error'); });
   });
   peer.on('error', err => {
     clearTimeout(timer);
@@ -1090,7 +1109,7 @@ function joinLobby(code) {
 
 function onClientMsg(m) {
   if (!m) return;
-  if (m.t === 'welcome') { myId = m.id; }
+  if (m.t === 'welcome') { myId = m.id; reconn = null; store.set('tw_last', lobbyCode + ':' + Date.now()); }
   else if (m.t === 'full') { fail('Lobby is full'); }
   else if (m.t === 'lobby') {
     lobbyCode = m.code;
@@ -2537,6 +2556,13 @@ function closeSettings() {
 $('cogBtn').onclick = openSettings;
 $('settingsDone').onclick = closeSettings;
 $('pauseSettings').onclick = openSettings;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && isTouch && mode === 'game' && !paused) {
+    paused = true;
+    pauseSel = 0;
+    pauseHold = 0;
+  }
+});
 $('pauseResume').onclick = () => { paused = false; padMode = false; tryLock(); };
 function activatePause(i) {
   if (i === 0) { paused = false; return false; }
