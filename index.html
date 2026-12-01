@@ -193,7 +193,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#ffe14a', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
-const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 4, FOOT_CAM_H: 1.5, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 20, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 2.5 };
+const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 4, FOOT_CAM_H: 1.5, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 20, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 2.5, WALL_DRAIN: 1 };
 
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
@@ -787,14 +787,23 @@ function makeWall(color) {
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
   mesh.frustumCulled = false;
   scene.add(mesh);
-  return { mesh, geo, color: new THREE.Color(color) };
+  const lgeo = new THREE.BufferGeometry();
+  lgeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(WALL_MAX * 12), 3));
+  lgeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(WALL_MAX * 12), 3));
+  const lines = new THREE.LineSegments(lgeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  lines.frustumCulled = false;
+  mesh.add(lines);
+  return { mesh, geo, lgeo, lines, color: new THREE.Color(color) };
 }
 function updateWall(q) {
   let w = walls.get(q.id);
   const f = q.wf;
   if (!f || f.length < 6) { if (w) w.mesh.visible = false; return; }
   if (!w) { w = makeWall(q.color); walls.set(q.id, w); }
+  const lp = w.lgeo.attributes.position.array, lc = w.lgeo.attributes.color.array;
+  let li = 0;
   w.mesh.visible = true;
+  w.color.set(q.color);
   const n = Math.min(WALL_MAX, Math.floor(f.length / 3));
   const pos = w.geo.attributes.position.array, col = w.geo.attributes.color.array, idx = w.geo.index.array;
   const c = w.color;
@@ -806,15 +815,29 @@ function updateWall(q) {
     const h = 2.2 * (0.15 + 0.85 * k);
     pos[i * 6] = x; pos[i * 6 + 1] = 0.05; pos[i * 6 + 2] = z;
     pos[i * 6 + 3] = x; pos[i * 6 + 4] = 0.05 + h; pos[i * 6 + 5] = z;
-    const b = 0.6 * k, tp = 0.12 * k;
+    const b = 0.16 * k, tp = 0.03 * k;
     col[i * 6] = c.r * b; col[i * 6 + 1] = c.g * b; col[i * 6 + 2] = c.b * b;
     col[i * 6 + 3] = c.r * tp; col[i * 6 + 4] = c.g * tp; col[i * 6 + 5] = c.b * tp;
     if (i > 0 && !brk) {
       const a = (i - 1) * 2, d = i * 2;
       idx[ni++] = a; idx[ni++] = a + 1; idx[ni++] = d;
       idx[ni++] = a + 1; idx[ni++] = d + 1; idx[ni++] = d;
+      const x0 = pos[a * 3], z0 = pos[a * 3 + 2], yt0 = pos[a * 3 + 4], k0 = clamp(Math.abs(f[(i - 1) * 3 + 2]) / 1.2, 0, 1);
+      const e = 0.95;
+      lp[li * 3] = x0; lp[li * 3 + 1] = 0.05; lp[li * 3 + 2] = z0;
+      lp[li * 3 + 3] = x; lp[li * 3 + 4] = 0.05; lp[li * 3 + 5] = z;
+      lp[li * 3 + 6] = x0; lp[li * 3 + 7] = yt0; lp[li * 3 + 8] = z0;
+      lp[li * 3 + 9] = x; lp[li * 3 + 10] = 0.05 + h; lp[li * 3 + 11] = z;
+      for (let v = 0; v < 4; v++) {
+        const kv = v % 2 === 0 ? k0 : k;
+        lc[li * 3 + v * 3] = c.r * e * kv; lc[li * 3 + v * 3 + 1] = c.g * e * kv; lc[li * 3 + v * 3 + 2] = c.b * e * kv;
+      }
+      li += 4;
     }
   }
+  w.lgeo.attributes.position.needsUpdate = true;
+  w.lgeo.attributes.color.needsUpdate = true;
+  w.lgeo.setDrawRange(0, li);
   w.geo.attributes.position.needsUpdate = true;
   w.geo.attributes.color.needsUpdate = true;
   w.geo.index.needsUpdate = true;
@@ -932,7 +955,7 @@ const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', 
 if (!COLORS.includes(settings.color)) settings.color = COLORS[Math.floor(Math.random() * COLORS.length)];
 
 function makePlayer(id, name, color) {
-  return { id, name, color, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidUntil: 0, tripleUntil: 0, shieldUntil: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, nitroFuel: 0, boost: false, bike: false, bikeUntil: 0, bikeRem: 0, bcd: 0, bcdRem: 0, bw: [], wf: null, hitImm: 0, btT: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0 };
+  return { id, name, color, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidUntil: 0, tripleUntil: 0, shieldUntil: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, nitroFuel: 0, boost: false, bike: false, bikeFuel: 0, wallOn: false, wallGap: true, bikeUntil: 0, bikeRem: 0, bcd: 0, bcdRem: 0, bw: [], wf: null, hitImm: 0, btT: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0 };
 }
 
 const tanks = new Map(), shellMeshes = new Map(), labels = new Map();
@@ -1214,6 +1237,7 @@ function onHostMsg(c, m) {
     if (p.alive && isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) {
       p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP);
       p.boost = !!m.b;
+      p.wallOn = p.bike && !!m.w;
     }
   } else if (m.t === 'fire') {
     if (isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) { p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP); }
@@ -1613,16 +1637,14 @@ function toggleFoot(p, t) {
 function rearOf(p) { const f = fwd(p.yaw); return [p.x - f[0] * 1.0, p.z - f[1] * 1.0]; }
 function startBike(p, t) {
   if (!p.alive || !p.foot || p.ride >= 0 || p.bike || t < p.bcd) return false;
-  p.bike = true; p.bikeUntil = t + C.BIKE_TIME;
-  const r = rearOf(p);
-  p.bw.push({ x: r[0], z: r[1], t, brk: 1 });
+  p.bike = true; p.bikeFuel = C.BIKE_TIME; p.wallOn = false; p.wallGap = true;
   resetDisc(p);
   emit(['bike', p.id, p.x, p.z, 1]);
   return true;
 }
 function endBike(p, t, hit) {
   if (!p.bike) return;
-  p.bike = false; p.bcd = t + C.BIKE_CD;
+  p.bike = false; p.wallOn = false; p.bcd = t + C.BIKE_CD;
   emit(['bike', p.id, p.x, p.z, 0]);
   if (hit) { p.hitImm = t + 1.5; emit(['boom', p.x, p.z, 1, 1.1, p.color]); }
 }
@@ -1636,7 +1658,7 @@ function buildWalls(t) {
   for (const p of V.players.values()) {
     while (p.bw.length && t - p.bw[0].t > C.WALL_LIFE) p.bw.shift();
     const pts = p.bw.slice();
-    if (p.bike && p.alive) { const r = rearOf(p); pts.push({ x: r[0], z: r[1], t }); }
+    if (p.bike && p.alive && p.wallOn) { const r = rearOf(p); pts.push({ x: r[0], z: r[1], t }); }
     if (pts.length < 2) { p.wf = null; continue; }
     const flat = [];
     for (const q of pts) { const rem = Math.max(0.02, C.WALL_LIFE - (t - q.t)); flat.push(r2(q.x), r2(q.z), q.brk ? -rem : rem); }
@@ -1953,13 +1975,23 @@ function hostStep(dt, t) {
     p.cb = p.alive && t - p.lastKill < C.COMBO_WINDOW ? p.combo : 0;
     stepDisc(p, dt, t);
     if (p.bike) {
-      if (!p.alive || !p.foot || p.ride >= 0 || t >= p.bikeUntil) endBike(p, t, false);
+      if (!p.alive || !p.foot || p.ride >= 0) endBike(p, t, false);
       else {
-        const r = rearOf(p), l = p.bw[p.bw.length - 1];
-        if (!l || Math.hypot(r[0] - l.x, r[1] - l.z) >= C.WALL_GAP) p.bw.push({ x: r[0], z: r[1], t });
+        p.wallOn = true;
+        p.bikeFuel -= dt * C.WALL_DRAIN;
+        if (p.bikeFuel <= 0) endBike(p, t, false);
+        else if (p.wallOn) {
+          const r = rearOf(p), l = p.bw[p.bw.length - 1];
+          if (!l || p.wallGap || Math.hypot(r[0] - l.x, r[1] - l.z) >= C.WALL_GAP) {
+            const pt = { x: r[0], z: r[1], t };
+            if (!l || p.wallGap) pt.brk = 1;
+            p.bw.push(pt);
+            p.wallGap = false;
+          }
+        } else p.wallGap = true;
       }
     }
-    p.bikeRem = p.bike ? Math.max(0, p.bikeUntil - t) : 0;
+    p.bikeRem = p.bike ? Math.max(0, p.bikeFuel) : 0;
     p.bcdRem = Math.max(0, p.bcd - t);
     if (p.ride >= 0) {
       const dv = V.players.get(p.ride);
@@ -2273,6 +2305,7 @@ function localUpdate(dt, t) {
   Aud.loop('move', l > 0.01 && !p.foot && p.ride < 0, 0.6);
   Aud.bikeHum(p.bike && p.alive, Math.min(1, l));
   const wantFire = keys.has('Space') || input.mouse || input.fire || pad.fire;
+  p.wallOn = !!(p.bike && p.alive);
   if (p.ride >= 0) {
     if (wantFire && t >= p.nextFire) {
       if (isHost) mgFire(p, t);
@@ -2767,7 +2800,7 @@ function frame() {
     const p = me();
     if (sendAcc >= 1 / C.ST_HZ && conn && conn.open && p && p.alive) {
       sendAcc = 0;
-      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), b: p.boost ? 1 : 0 });
+      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), b: p.boost ? 1 : 0, w: p.wallOn ? 1 : 0 });
     }
   }
   syncVisuals(dt, t);
