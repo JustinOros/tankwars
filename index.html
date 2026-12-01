@@ -1640,7 +1640,7 @@ function mgFire(p, t) {
 function toggleFoot(p, t) {
   if (!p || !p.alive || p.spec) return;
   if (p.ride >= 0) { leaveSeat(p); return; }
-  if (p.bike) { endBike(p, t, false); return; }
+  if (p.bike) { endBike(p, t, false, true); return; }
   if (!p.foot) {
     ejectGunner(p);
     p.foot = true;
@@ -1659,20 +1659,21 @@ function toggleFoot(p, t) {
 function rearOf(p) { const f = fwd(p.yaw); return [p.x - f[0] * 1.0, p.z - f[1] * 1.0]; }
 function startBike(p, t) {
   if (!p.alive || !p.foot || p.ride >= 0 || p.bike || t < p.bcd) return false;
-  p.bike = true; p.bikeFuel = C.BIKE_TIME; p.wallOn = false; p.wallGap = true;
+  p.bike = true; p.bikeFuel = p.bikeFuel > 0 ? p.bikeFuel : C.BIKE_TIME; p.wallOn = false; p.wallGap = true;
   resetDisc(p);
   emit(['bike', p.id, p.x, p.z, 1]);
   return true;
 }
-function endBike(p, t, hit) {
+function endBike(p, t, hit, stow) {
   if (!p.bike) return;
-  p.bike = false; p.wallOn = false; p.bcd = t + C.BIKE_CD;
+  p.bike = false; p.wallOn = false;
+  if (!stow) { p.bcd = t + C.BIKE_CD; p.bikeFuel = 0; }
   emit(['bike', p.id, p.x, p.z, 0]);
   if (hit) { p.hitImm = t + 1.5; emit(['boom', p.x, p.z, 1, 1.1, p.color]); }
 }
 function toggleBike(p, t) {
   if (!p || !p.alive || p.spec) return;
-  if (p.bike) endBike(p, t, false);
+  if (p.bike) endBike(p, t, false, true);
   else startBike(p, t);
 }
 function buildWalls(t) {
@@ -1924,7 +1925,7 @@ function hitPlayer(p, dmg, t, et) {
   if (p.life <= 0) {
     emit(['pdie', p.id, et === undefined ? -1 : et]);
     ejectGunner(p);
-    p.life = 0; p.alive = false; p.foot = false; p.bike = false; p.bcd = t + C.BIKE_CD; p.ds = 0; p.deaths++; p.respawnAt = t + C.RESPAWN; p.rem = C.RESPAWN;
+    p.life = 0; p.alive = false; p.foot = false; p.bike = false; p.bikeFuel = 0; p.bcd = t + C.BIKE_CD; p.ds = 0; p.deaths++; p.respawnAt = t + C.RESPAWN; p.rem = C.RESPAWN;
     p.combo = 0; p.rapidUntil = 0; p.tripleUntil = 0; p.shieldUntil = 0; p.nitroUntil = 0; p.nitroFuel = 0;
     emit(['boom', p.x, p.z, 1, 1.4, p.color]);
   } else emit(['boom', p.x, p.z, 1, 0.5, p.color]);
@@ -1997,7 +1998,7 @@ function hostStep(dt, t) {
     p.cb = p.alive && t - p.lastKill < C.COMBO_WINDOW ? p.combo : 0;
     stepDisc(p, dt, t);
     if (p.bike) {
-      if (!p.alive || !p.foot || p.ride >= 0) endBike(p, t, false);
+      if (!p.alive || !p.foot || p.ride >= 0) endBike(p, t, false, p.alive);
       else {
         p.wallOn = true;
         p.bikeFuel -= dt * C.WALL_DRAIN;
@@ -2013,7 +2014,7 @@ function hostStep(dt, t) {
         } else p.wallGap = true;
       }
     }
-    p.bikeRem = p.bike ? Math.max(0, p.bikeFuel) : 0;
+    p.bikeRem = Math.max(0, p.bikeFuel);
     p.bcdRem = Math.max(0, p.bcd - t);
     if (p.ride >= 0) {
       const dv = V.players.get(p.ride);
@@ -2652,16 +2653,16 @@ function updateHud(dt) {
   let hint = '';
   if (!isTouch && p.alive && !p.spec) {
     if (p.ride >= 0) hint = 'GUNNER: aim and fire the machine gun, F / X to jump out';
-    else if (p.bike) hint = 'LIGHT CYCLE: ' + Math.ceil(p.bikeRem) + ' seconds left, its wall destroys enemies. Q / Y or F / X to stop';
+    else if (p.bike) hint = 'LIGHT CYCLE: ' + Math.ceil(p.bikeRem) + ' seconds left, its wall destroys enemies. Q / Y or F / X to park it';
     else if (p.foot) {
       const nd = Math.hypot(p.x - p.px, p.z - p.pz) < 8 ? null : nearbyDriver(p);
-      hint = nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : 'ON FOOT: ' + (p.bcdRem > 0 ? 'light cycle ready in ' + Math.ceil(p.bcdRem) + ' seconds' : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
+      hint = nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : 'ON FOOT: ' + (p.bcdRem > 0 ? 'light cycle ready in ' + Math.ceil(p.bcdRem) + ' seconds' : p.bikeRem > 0 && p.bikeRem < C.BIKE_TIME - 0.5 ? 'Q / Y for light cycle (' + Math.ceil(p.bikeRem) + ' seconds left)' : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
     } else hint = 'F / X: leave tank';
   }
   $('modeHint').textContent = hint;
   const bb = $('bikeBtn');
   bb.style.display = isTouch && p.alive && !p.spec && p.foot && p.ride < 0 ? '' : 'none';
-  bb.textContent = p.bike ? 'STOP' : p.bcdRem > 0 ? String(p.bcdRem) : 'BIKE';
+  bb.textContent = p.bike ? 'PARK' : p.bcdRem > 0 ? String(p.bcdRem) : 'BIKE';
   bb.style.opacity = !p.bike && p.bcdRem > 0 ? 0.4 : 1;
   $('footBtn').textContent = p.foot && p.ride < 0 ? 'TANK' : 'EXIT';
   $('footBtn').style.display = !p.alive || p.spec || (p.foot && p.ride < 0) ? 'none' : '';
