@@ -1931,9 +1931,9 @@ function syncVisuals(dt, t) {
     m.rotation.y = q.foot ? q.pyaw : q.yaw;
     const ud = m.userData;
     if (q.foot) {
-      for (const mt of ud.mats) if (mt.opacity !== undefined) mt.opacity = 0.3;
-      ud.lineM.color.copy(ud.baseC).multiplyScalar(0.35);
-      ud.glowM.color.copy(ud.baseC).multiplyScalar(0.35);
+      for (const mt of ud.mats) if (mt.opacity !== undefined) mt.opacity = 0.65;
+      ud.lineM.color.copy(ud.baseC).multiplyScalar(0.75);
+      ud.glowM.color.copy(ud.baseC).multiplyScalar(0.7);
       if (ud.halo) ud.halo.visible = false;
       if (q.ride < 0) {
       const rkey = 'r' + q.id;
