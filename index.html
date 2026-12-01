@@ -1576,12 +1576,24 @@ function syncVisuals(dt, t) {
       let lb = labels.get(q.id);
       if (!lb) {
         lb = document.createElement('div');
-        lb.style.cssText = 'position:fixed;z-index:4;pointer-events:none;font:bold 14px ui-monospace,monospace;text-shadow:0 0 6px currentColor,0 0 2px #000;transform:translate(-50%,-100%);white-space:nowrap';
+        lb.style.cssText = 'position:fixed;z-index:4;pointer-events:none;font:bold 15px ui-monospace,monospace;text-shadow:0 0 6px currentColor,0 0 2px #000;transform:translate(-50%,-100%);white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:3px';
+        const nm = document.createElement('div');
+        const bar = document.createElement('div');
+        bar.style.cssText = 'width:64px;height:7px;border:1px solid currentColor;background:#00101acc;box-shadow:0 0 8px currentColor';
+        const fill = document.createElement('div');
+        fill.style.cssText = 'height:100%;width:100%';
+        bar.appendChild(fill);
+        lb.append(nm, bar);
+        lb._nm = nm;
+        lb._fill = fill;
         document.body.appendChild(lb);
         labels.set(q.id, lb);
       }
-      lb.textContent = q.name;
+      lb._nm.textContent = q.name;
       lb.style.color = q.color;
+      const lf = clamp(q.life, 0, 100);
+      lb._fill.style.width = lf + '%';
+      lb._fill.style.background = lf > 50 ? '#3dff7a' : lf > 25 ? '#ffe14a' : '#ff3b3b';
       projV.set(q.x, 3.6, q.z).project(camera);
       const d = Math.hypot(q.x - myPos.x, q.z - myPos.z);
       if (projV.z < 1 && d < 150) {
