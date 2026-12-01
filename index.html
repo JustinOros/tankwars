@@ -1841,8 +1841,9 @@ function menuPad() {
   if (!padMode) return;
   if (settingsOpen) { clearPadSel(); settingsPadStep(gp, pressed, { move: [ax, ay] }); return; }
   if (document.activeElement === $('nameIn')) {
-    if (pressed.includes(0) || pressed.includes(1) || pressed.includes(9)) { $('nameIn').blur(); mSel = 1; }
-    return;
+    if (pressed.includes(0) || pressed.includes(1) || pressed.includes(9)) { $('nameIn').blur(); mSel = 1; return; }
+    if (!pressed.some(i => i >= 12 && i <= 15) && Math.hypot(ax, ay) < 0.6) return;
+    $('nameIn').blur();
   }
   const bp = i => gp.buttons[i] && gp.buttons[i].pressed;
   const dx = (bp(15) ? 1 : 0) - (bp(14) ? 1 : 0) || (Math.abs(ax) > 0.6 ? Math.sign(ax) : 0);
