@@ -152,7 +152,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 
 <div id="settings" class="hidden">
 <h2>SETTINGS</h2>
-<div class="srow"><label>Music volume <span id="musicVal">50%</span></label><input id="musicIn" type="range" min="0" max="100" step="1"></div>
+<div class="srow"><label>Music volume <span id="musicVal">25%</span></label><input id="musicIn" type="range" min="0" max="100" step="1"></div>
 <div class="srow"><label>Sound effects volume <span id="sfxVal">50%</span></label><input id="sfxIn" type="range" min="0" max="100" step="1"></div>
 <div class="srow"><label>Aim sensitivity <span id="sensVal">100%</span></label><input id="sensIn" type="range" min="25" max="300" step="5"></div>
 <div id="settingsHint"></div>
@@ -589,7 +589,7 @@ let isHost = false, myId = 0, peer = null, conn = null, G = null, lobbyCode = ''
 let started = false;
 const conns = new Map();
 const me = () => V.players.get(myId);
-const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', COLORS[0]), music: clamp(+store.get('tw_music', '50') || 0, 0, 100), sfx: clamp(+store.get('tw_sfx', '50') || 0, 0, 100), sens: clamp(+store.get('tw_sens', '100') || 100, 25, 300) };
+const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', COLORS[0]), music: clamp(+store.get('tw_music', '25') || 0, 0, 100), sfx: clamp(+store.get('tw_sfx', '50') || 0, 0, 100), sens: clamp(+store.get('tw_sens', '100') || 100, 25, 300) };
 if (!COLORS.includes(settings.color)) settings.color = COLORS[0];
 
 function makePlayer(id, name, color) {
