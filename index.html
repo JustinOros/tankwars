@@ -1477,6 +1477,28 @@ function placeNear(p, c) {
   p.x = x; p.z = z; p.yaw = c.yaw; p.pitch = 0;
 }
 
+function placeOutsideHorde(p) {
+  const ground = [...V.enemies.values()].filter(e => !e.fly);
+  if (!ground.length) return false;
+  let cx = 0, cz = 0;
+  for (const e of ground) { cx += e.x; cz += e.z; }
+  cx /= ground.length; cz /= ground.length;
+  let hr = 0;
+  for (const e of ground) hr = Math.max(hr, Math.hypot(e.x - cx, e.z - cz));
+  for (let i = 0; i < 60; i++) {
+    const a = rand(0, 2 * PI), r = hr + rand(25, 50) + i * 0.5;
+    const nx = cx + Math.cos(a) * r, nz = cz + Math.sin(a) * r;
+    if (obsHit(nx, nz, 4)) continue;
+    let ok = true;
+    for (const o of V.players.values()) if (o !== p && o.alive && Math.hypot(o.x - nx, o.z - nz) < C.RADIUS * 1.5) ok = false;
+    for (const o of ground) if (Math.hypot(o.x - nx, o.z - nz) < 22) ok = false;
+    if (!ok) continue;
+    p.x = nx; p.z = nz; p.yaw = headingTo(cx - nx, cz - nz); p.pitch = 0;
+    return true;
+  }
+  return false;
+}
+
 function pickType(w) {
   const wts = [['grunt', 10]];
   if (w >= 2) wts.push(['scout', 3]);
@@ -1558,7 +1580,7 @@ function startGameHost() {
 function respawnPlayer(p, t) {
   const others = [...V.players.values()].filter(q => q.alive && q !== p);
   if (others.length) {
-    placeNear(p, others[Math.floor(Math.random() * others.length)]);
+    if (!placeOutsideHorde(p)) placeNear(p, others[Math.floor(Math.random() * others.length)]);
     revive(p);
   } else {
     V.enemies.clear(); V.shells.clear(); V.pickups.clear();
