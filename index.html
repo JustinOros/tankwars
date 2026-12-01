@@ -1859,7 +1859,7 @@ function localUpdate(dt, t) {
     else if (!blocked(p, p.x + mx, p.z)) p.x += mx;
     else if (!blocked(p, p.x, p.z + mz)) p.z += mz;
   }
-  Aud.loop('move', l > 0.01, 0.6);
+  Aud.loop('move', l > 0.01 && !p.foot && p.ride < 0, 0.6);
   const wantFire = keys.has('Space') || input.mouse || input.fire || pad.fire;
   if (p.ride >= 0) {
     if (wantFire && t >= p.nextFire) {
