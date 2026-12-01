@@ -47,6 +47,11 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #wave{top:32px;left:50%;transform:translateX(-50%);color:#e8ffff}
 #combo{top:64px;left:50%;transform:translateX(-50%);color:#ffb000;font-size:18px;text-shadow:0 0 10px #ffb000}
 #radar{position:absolute;top:48px;right:10px;width:170px;height:170px}
+#feed{position:absolute;top:226px;right:10px;width:230px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:13px;pointer-events:none}
+#feed div{padding:2px 8px;background:#00101acc;border-right:4px solid #fff;color:#e8ffff;text-shadow:0 0 6px #000;transition:opacity .5s;max-width:100%;text-align:right}
+#dmgLayer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#dmgLayer span{position:absolute;left:0;top:0;font-weight:bold;font-size:18px;text-shadow:0 0 6px #000,0 0 10px currentColor;will-change:transform}
+@media (pointer:coarse){#feed{font-size:11px;width:180px;top:196px}#dmgLayer span{font-size:14px}}
 #board{position:absolute;top:66px;left:16px;font-size:14px;line-height:1.5;text-shadow:0 0 6px #000;min-width:176px}
 #board .me{color:#fff}
 #codeBar{position:absolute;top:6px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-size:14px;color:#8fd7e6;z-index:10;pointer-events:auto;text-shadow:0 0 6px #00e5ff}
@@ -132,6 +137,8 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="enemies" class="hud-t">Enemies: 0</div>
 <canvas id="radar" width="170" height="170"></canvas>
 <div id="board"></div>
+<div id="feed"></div>
+<div id="dmgLayer"></div>
 <div id="cross"></div>
 <div id="banner"></div>
 <div id="rotateMsg">TURN YOUR PHONE SIDEWAYS</div>
@@ -1157,14 +1164,24 @@ function vol(x, z) {
 function handleEvent(e) {
   const k = e[0];
   if (k === 'swap') { const sq = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.35, sq ? sq.color : undefined); Aud.tone(260, 0.18, 'sawtooth', 0.1 * vol(e[2], e[3]), 760); }
-  else if (k === 'mg') { if (e[3] !== myId) Aud.tone(1100, 0.04, 'square', 0.03 * vol(e[1], e[2]), 700); }
-  else if (k === 'dthrow') Aud.tone(1500, 0.12, 'sine', 0.09 * vol(e[1], e[2]), 500);
+  else if (k === 'mg') { if (e[3] !== myId) Aud.tone(240, 0.045, 'square', 0.05 * vol(e[1], e[2]), 110); }
+  else if (k === 'dthrow') { const dv = vol(e[1], e[2]); Aud.tone(350, 0.24, 'triangle', 0.16 * dv, 1500); setTimeout(() => Aud.tone(500, 0.2, 'sine', 0.07 * dv, 900), 60); }
+  else if (k === 'zap') { const zv = vol(e[1], e[2]); Aud.tone(1500, 0.32, 'sawtooth', 0.09 * zv, 200); setTimeout(() => Aud.tone(300, 0.3, 'square', 0.06 * zv, 90), 40); }
+  else if (k === 'kill') {
+    const kp = V.players.get(e[1]);
+    feedAdd((kp ? kp.name : 'Someone') + ' destroyed ' + (e[2] === 'boss' ? 'the BOSS' : 'a ' + e[2]), kp ? kp.color : '#ff9a3d');
+  }
+  else if (k === 'pdie') {
+    const dp = V.players.get(e[1]);
+    feedAdd((dp ? dp.name : 'Someone') + ' was destroyed' + (e[2] >= 0 ? ' by a ' + ETYPE_IDS[e[2]] : ''), dp ? dp.color : '#ff9a3d');
+  }
+  else if (k === 'dmg') { const op = V.players.get(e[5]); addDmg(e[1], e[2], e[3], e[4], op ? op.color : '#ffffff'); }
   else if (k === 'cannon') { if (e[3] !== myId) Aud.play('cannon', vol(e[1], e[2])); }
   else if (k === 'boom') { spawnBoom(e[1], e[2], e[3], e[4], e[5]); Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
   else if (k === 'spark') { spawnBoom(e[1], e[2], 0, 0.3, e[3]); }
   else if (k === 'shield') { spawnBoom(e[2], e[3], 1, 0.3, (V.players.get(e[1]) || {}).color); if (e[1] === myId) Aud.tone(900, 0.12, 'sine', 0.15, 400); }
   else if (k === 'warn') { const wp = me(); if (e[1] === myId && wp && !wp.foot) Aud.play('warn', 1); }
-  else if (k === 'hit') { if (e[1] === myId) flash(); }
+  else if (k === 'hit') { if (e[1] === myId) { flash(); shake = Math.max(shake, 0.9); } }
   else if (k === 'pick') {
     if (e[1] === myId) { Aud.tone(500, 0.18, 'square', 0.12, 1100); toast(PU[e[2]].label, PU[e[2]].color); }
   }
@@ -1180,6 +1197,45 @@ function handleEvent(e) {
     banner(s, C.WAVE_DELAY * 1000 - 400);
     showStats(e[4] || []);
     Aud.tone(600, 0.3, 'triangle', 0.15, 1200);
+  }
+}
+let shake = 0;
+const feedLines = [];
+function feedAdd(text, color) {
+  const box = $('feed');
+  if (!box) return;
+  const d = document.createElement('div');
+  d.textContent = text;
+  d.style.borderRightColor = color || '#fff';
+  box.appendChild(d);
+  feedLines.push(d);
+  const maxLines = isTouch ? 3 : 5;
+  while (feedLines.length > maxLines) { const o = feedLines.shift(); o.remove(); }
+  setTimeout(() => { d.style.opacity = 0; }, 5000);
+  setTimeout(() => { d.remove(); const i = feedLines.indexOf(d); if (i >= 0) feedLines.splice(i, 1); }, 5600);
+}
+const dmgNums = [];
+function addDmg(x, y, z, amt, color) {
+  if (mode !== 'game') return;
+  const layer = $('dmgLayer');
+  if (!layer) return;
+  while (dmgNums.length > 30) { const o = dmgNums.shift(); o.el.remove(); }
+  const el = document.createElement('span');
+  el.textContent = amt;
+  el.style.color = color;
+  layer.appendChild(el);
+  dmgNums.push({ el, x: x + rand(-1, 1), y, z: z + rand(-1, 1), age: 0 });
+}
+function updateDmg(dt) {
+  const w = innerWidth, h = innerHeight;
+  for (let i = dmgNums.length - 1; i >= 0; i--) {
+    const n = dmgNums[i];
+    n.age += dt;
+    if (n.age > 0.9) { n.el.remove(); dmgNums.splice(i, 1); continue; }
+    projV.set(n.x, n.y + n.age * 3, n.z).project(camera);
+    if (projV.z >= 1) { n.el.style.opacity = 0; continue; }
+    n.el.style.opacity = Math.min(1, (0.9 - n.age) * 2.5);
+    n.el.style.transform = 'translate(' + ((projV.x * 0.5 + 0.5) * w - 8).toFixed(0) + 'px,' + ((-projV.y * 0.5 + 0.5) * h - 8).toFixed(0) + 'px)';
   }
 }
 function emit(e) { G.ev.push(e); handleEvent(e); }
@@ -1427,6 +1483,7 @@ function stepDisc(p, dt, t) {
     if (segDist(e.x, e.z, ox, oz, p.dx, p.dz) < r) {
       p.dhit.add(e.id);
       e.hp--;
+      emit(['dmg', p.dx, p.dy, p.dz, 10, p.id]);
       if (e.hp <= 0) killEnemy(e, p, t); else emit(['spark', p.dx, p.dz]);
       if (p.ds === 1) p.ds = 2;
       break;
@@ -1456,7 +1513,7 @@ function enemyFire(e, T) {
     const id = G.nextSid++;
     V.shells.set(id, { id, x: e.x + f[0] * 3.2 * e.sc, y: C.SHELL_Y, z: e.z + f[1] * 3.2 * e.sc, vx: f[0] * T.sv, vy: 0, vz: f[1] * T.sv, life: C.SHELL_LIFE, own: -1, et: T.id, dmg: T.dmg });
   }
-  emit(['cannon', e.x, e.z, -1]);
+  emit([e.type === 'flyer' ? 'zap' : 'cannon', e.x, e.z, -1]);
 }
 
 function moveEnemy(e, dist) {
@@ -1561,6 +1618,7 @@ function dropPickup(x, z, force) {
 function killEnemy(e, sp, t) {
   V.enemies.delete(e.id);
   emit(['boom', e.x, e.z, 0, e.sc]);
+  emit(['kill', sp ? sp.id : -1, e.type]);
   if (sp) {
     sp.combo = t - sp.lastKill < C.COMBO_WINDOW ? sp.combo + 1 : 1;
     sp.lastKill = t;
@@ -1573,11 +1631,12 @@ function killEnemy(e, sp, t) {
   } else if (Math.random() < C.DROP) dropPickup(e.x, e.z);
 }
 
-function hitPlayer(p, dmg, t) {
+function hitPlayer(p, dmg, t, et) {
   if (p.shieldUntil > t) { emit(['shield', p.id, p.x, p.z]); return; }
   p.life -= p.foot ? 1000 : dmg;
   emit(['hit', p.id]);
   if (p.life <= 0) {
+    emit(['pdie', p.id, et === undefined ? -1 : et]);
     ejectGunner(p);
     p.life = 0; p.alive = false; p.foot = false; p.ds = 0; p.deaths++; p.respawnAt = t + C.RESPAWN; p.rem = C.RESPAWN;
     p.combo = 0; p.rapidUntil = 0; p.tripleUntil = 0; p.shieldUntil = 0; p.nitroUntil = 0;
@@ -1604,6 +1663,7 @@ function updateShells(dt, t) {
           if (segDist(e.x, e.z, ox, oz, s.x, s.z) < (ETYPES[e.type].hit || C.HIT_R * e.sc)) {
             gone = true;
             e.hp -= (s.pw || 1);
+            emit(['dmg', s.x, clamp(s.y, 1, 14), s.z, Math.round((s.pw || 1) * 10), s.own]);
             if (e.hp <= 0.001) killEnemy(e, V.players.get(s.own), t);
             else emit(['spark', s.x, s.z]);
             break;
@@ -1612,7 +1672,7 @@ function updateShells(dt, t) {
       } else if (s.y <= 4) {
         for (const p of V.players.values()) {
           if (p.ride >= 0) continue;
-          if (p.alive && segDist(p.x, p.z, ox, oz, s.x, s.z) < (p.foot ? C.RUN_HIT : C.HIT_R)) { gone = true; hitPlayer(p, s.dmg, t); break; }
+          if (p.alive && segDist(p.x, p.z, ox, oz, s.x, s.z) < (p.foot ? C.RUN_HIT : C.HIT_R)) { gone = true; hitPlayer(p, s.dmg, t, s.et); break; }
         }
       }
     }
@@ -1948,7 +2008,7 @@ function localUpdate(dt, t) {
         p.nextFire = t + C.MG_CD;
         if (conn && conn.open) conn.send({ t: 'fire', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch) });
       }
-      Aud.tone(1100, 0.04, 'square', 0.05, 700);
+      Aud.tone(240, 0.045, 'square', 0.07, 110);
     }
   } else if (p.foot) {
     if (wantFire && p.ds === 0 && t >= p.nextFire) {
@@ -1965,6 +2025,7 @@ function localUpdate(dt, t) {
       shot = true;
     }
     if (shot) {
+      shake = Math.max(shake, 0.35);
       Aud.play('cannon', 1);
       setTimeout(() => Aud.play('reload', 0.8), 500);
     }
@@ -2161,6 +2222,12 @@ function syncVisuals(dt, t) {
   const fc = cp.foot && cp.ride < 0;
   const cd = fc ? C.FOOT_CAM_DIST : C.CAM_DIST, ch = fc ? C.FOOT_CAM_H : C.CAM_H;
   camera.position.set(cp.x - f[0] * cd, ch, cp.z - f[1] * cd);
+  if (shake > 0.01) {
+    camera.position.x += (Math.random() - 0.5) * shake * 0.9;
+    camera.position.y += (Math.random() - 0.5) * shake * 0.9;
+    camera.position.z += (Math.random() - 0.5) * shake * 0.9;
+    shake *= Math.exp(-dt * 9);
+  } else shake = 0;
   const pitch = cp.alive ? cp.pitch : 0;
   camera.lookAt(cp.x + f[0] * 60, (fc ? 1.3 : C.SHELL_Y) + Math.tan(pitch) * 60, cp.z + f[1] * 60);
   camera.getWorldPosition(camPos);
@@ -2417,6 +2484,7 @@ function frame() {
   syncVisuals(dt, t);
   if (composer && bloomOn) composer.render(); else renderer.render(scene, camera);
   drawRadar(dt);
+  updateDmg(dt);
   updateHud(dt);
 }
 requestAnimationFrame(frame);
