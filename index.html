@@ -2246,7 +2246,7 @@ function updateHud(dt) {
   }
   $('modeHint').textContent = hint;
   $('footBtn').textContent = p.foot && p.ride < 0 ? 'TANK' : 'EXIT';
-  $('footBtn').style.display = p.foot && p.ride < 0 ? 'none' : '';
+  $('footBtn').style.display = !p.alive || p.spec || (p.foot && p.ride < 0) ? 'none' : '';
   const dead = $('dead');
   dead.classList.toggle('hidden', p.alive);
   if (!p.alive) {
