@@ -1955,6 +1955,7 @@ function syncVisuals(dt, t) {
         dm.position.z += (q.dz - dm.position.z) * kk;
         dm.position.y += (q.dy - dm.position.y) * kk;
         dm.rotation.y += dt * 20;
+        dm.scale.setScalar(1 - 0.65 * Math.min(1, Math.hypot(dm.position.x - q.x, dm.position.z - q.z) / 95));
       }
     } else {
       const riders = [];
