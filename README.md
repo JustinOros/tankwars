@@ -15,7 +15,7 @@ Players spawn together in a tight cluster. Wave N has N x 5 enemy tanks, plus 40
 
 ## Enemies, pickups and cover
 
-Enemy types: grunts, fast scouts, heavy tanks (3 hits), long range artillery, and a boss every 5th wave. Destroyed enemies sometimes drop pickups: health, rapid fire, triple shot, shield and nitrous (doubles your turbo speed for 15 seconds). Rocks and pillars block shells and tanks. Kill enemies quickly in a row to build a combo score multiplier, and the top gunner of each wave is shown when it is cleared.
+Enemy types: grunts, fast scouts, heavy tanks (3 hits), long range artillery, slow flying gunships (one on wave 1, two on wave 2, and so on) that take several hits and shoot back, and a boss every 5th wave. Destroyed enemies sometimes drop pickups: health, rapid fire, triple shot, shield and nitrous (doubles your turbo speed for 15 seconds). Rocks and pillars block shells and tanks. Kill enemies quickly in a row to build a combo score multiplier, and the top gunner of each wave is shown when it is cleared.
 
 ## Death and respawn
 
