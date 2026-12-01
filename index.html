@@ -1493,7 +1493,7 @@ function stepDisc(p, dt, t) {
     const hd = Math.max(0.5, Math.hypot(p.x - p.dx, p.z - p.dz));
     p.dy += (1.1 - p.dy) * Math.min(1, sp * dt / hd);
   }
-  if (p.ds === 1 && p.dy < 0.3) { p.ds = 2; emit(['spark', p.dx, p.dz]); return; }
+  if (p.ds === 1 && p.dy < 0.3) { p.ds = 2; emit(['spark', p.dx, p.dz, 0x00e5ff]); return; }
   const dob = p.ds === 1 ? obsHit(p.dx, p.dz, 0.4) : null;
   if (dob && p.dy < dob.h) { p.ds = 2; emit(['spark', p.dx, p.dz, dob.c]); return; }
   for (const e of V.enemies.values()) {
@@ -1504,7 +1504,7 @@ function stepDisc(p, dt, t) {
       p.dhit.add(e.id);
       e.hp--;
       emit(['dmg', p.dx, p.dy, p.dz, 10, p.id]);
-      if (e.hp <= 0) killEnemy(e, p, t); else emit(['spark', p.dx, p.dz]);
+      if (e.hp <= 0) killEnemy(e, p, t); else emit(['spark', p.dx, p.dz, p.color]);
       if (p.ds === 1) p.ds = 2;
       break;
     }
