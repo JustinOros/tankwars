@@ -445,57 +445,84 @@ function buildRunner(color) {
   const inner = new THREE.Group();
   inner.scale.setScalar(C.FOOT_SCALE);
   g.add(inner);
-  const bodyM = new THREE.MeshLambertMaterial({ color: bodyColor });
-  const lineM = new THREE.LineBasicMaterial({ color });
+  const bodyM = new THREE.MeshLambertMaterial({ color: 0x0a1624 });
   const glowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.8) });
   const bx = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-  const put = (parent, geo, x, y, z) => {
-    const m = new THREE.Mesh(geo, bodyM);
-    m.position.set(x, y, z);
-    parent.add(m);
-    const e = new THREE.LineSegments(edgesOf(geo), lineM);
-    e.position.set(x, y, z);
-    parent.add(e);
-  };
-  const glow = (parent, geo, x, y, z) => {
-    const m = new THREE.Mesh(geo, glowM);
-    m.position.set(x, y, z);
-    parent.add(m);
-  };
-  const torso = new THREE.Group();
-  torso.position.y = 1.55;
-  inner.add(torso);
-  put(torso, bx(0.95, 1.0, 0.5), 0, 0, 0);
-  put(torso, bx(1.15, 0.22, 0.56), 0, 0.42, 0);
-  glow(torso, bx(0.09, 0.62, 0.05), 0, 0.08, -0.28);
+  const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 12);
+  const solid = (parent, geo, x, y, z) => { const m = new THREE.Mesh(geo, bodyM); m.position.set(x, y, z); parent.add(m); return m; };
+  const lit = (parent, geo, x, y, z) => { const m = new THREE.Mesh(geo, glowM); m.position.set(x, y, z); parent.add(m); return m; };
+  const ring = (parent, r, x, y, z, t) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, t || 0.022, 6, 20), glowM); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); parent.add(m); return m; };
+  const hipY = 1.72;
+  const pelvis = new THREE.Group();
+  pelvis.position.y = hipY;
+  inner.add(pelvis);
+  solid(pelvis, bx(0.74, 0.28, 0.44), 0, 0, 0);
+  lit(pelvis, bx(0.78, 0.06, 0.48), 0, 0.09, 0);
+  const legs = [];
+  const knees = [];
   for (const sx of [-1, 1]) {
-    glow(torso, bx(0.34, 0.07, 0.05), sx * 0.24, 0.25, -0.28);
-    glow(torso, bx(0.07, 0.3, 0.05), sx * 0.4, -0.05, -0.28);
+    const hip = new THREE.Group();
+    hip.position.set(sx * 0.2, -0.08, 0);
+    solid(hip, cap(0.16, 0.46), 0, -0.4, 0);
+    lit(hip, bx(0.05, 0.56, 0.04), 0, -0.4, -0.165);
+    const knee = new THREE.Group();
+    knee.position.y = -0.8;
+    ring(knee, 0.15, 0, 0, 0).rotation.x = 0;
+    solid(knee, cap(0.13, 0.46), 0, -0.38, 0);
+    lit(knee, bx(0.04, 0.5, 0.04), 0, -0.38, -0.135);
+    solid(knee, bx(0.28, 0.16, 0.54), 0, -0.84, -0.09);
+    lit(knee, bx(0.3, 0.04, 0.56), 0, -0.9, -0.09);
+    hip.add(knee);
+    pelvis.add(hip);
+    legs.push(hip);
+    knees.push(knee);
   }
-  glow(torso, bx(1.0, 0.09, 0.55), 0, -0.42, 0);
+  const torso = new THREE.Group();
+  torso.position.y = hipY + 0.14;
+  inner.add(torso);
+  solid(torso, bx(0.62, 0.42, 0.38), 0, 0.2, 0);
+  solid(torso, bx(0.96, 0.62, 0.46), 0, 0.72, 0);
+  lit(torso, bx(0.06, 0.5, 0.04), 0, 0.72, -0.25);
+  for (const sx of [-1, 1]) {
+    lit(torso, bx(0.3, 0.05, 0.04), sx * 0.2, 0.86, -0.25).rotation.z = sx * -0.45;
+    lit(torso, bx(0.05, 0.3, 0.04), sx * 0.3, 0.38, -0.2);
+    solid(torso, new THREE.SphereGeometry(0.19, 14, 10), sx * 0.58, 0.9, 0);
+    const r = ring(torso, 0.2, sx * 0.58, 0.9, 0, 0.026);
+    r.rotation.x = 0; r.rotation.y = Math.PI / 2;
+  }
+  solid(torso, new THREE.CylinderGeometry(0.1, 0.12, 0.2, 10), 0, 1.12, 0);
   const head = new THREE.Group();
-  head.position.y = 0.95;
+  head.position.y = 1.4;
   torso.add(head);
-  put(head, bx(0.58, 0.58, 0.58), 0, 0, 0);
-  glow(head, bx(0.46, 0.13, 0.05), 0, 0.04, -0.3);
-  glow(head, bx(0.06, 0.16, 0.5), 0, 0.36, 0);
-  const limb = (parent, w, h, d, x, y) => {
-    const piv = new THREE.Group();
-    piv.position.set(x, y, 0);
-    put(piv, bx(w, h, d), 0, -h / 2, 0);
-    glow(piv, bx(w * 0.3, h * 0.7, d + 0.04), 0, -h / 2, 0);
-    parent.add(piv);
-    return piv;
-  };
-  const armL = limb(torso, 0.3, 1.0, 0.32, -0.72, 0.42);
-  const armR = limb(torso, 0.3, 1.0, 0.32, 0.72, 0.42);
-  const legL = limb(inner, 0.38, 1.05, 0.4, -0.27, 1.05);
-  const legR = limb(inner, 0.38, 1.05, 0.4, 0.27, 1.05);
+  solid(head, new THREE.SphereGeometry(0.27, 18, 14), 0, 0, 0).scale.set(0.92, 1.1, 1.0);
+  lit(head, bx(0.34, 0.07, 0.05), 0, 0.03, -0.265);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.014, 6, 24), glowM);
+  rim.position.set(0, 0.02, 0);
+  rim.scale.set(0.92, 1.1, 1);
+  head.add(rim);
+  const arms = [];
+  for (const sx of [-1, 1]) {
+    const sh = new THREE.Group();
+    sh.position.set(sx * 0.6, 0.9, 0);
+    solid(sh, cap(0.1, 0.4), 0, -0.3, 0);
+    lit(sh, bx(0.035, 0.4, 0.035), sx * 0.09, -0.3, 0);
+    const el = new THREE.Group();
+    el.position.y = -0.62;
+    el.rotation.x = 0.7;
+    ring(el, 0.1, 0, 0, 0).rotation.x = 0;
+    solid(el, cap(0.085, 0.34), 0, -0.28, 0);
+    lit(el, bx(0.03, 0.36, 0.03), sx * 0.08, -0.28, 0);
+    solid(el, new THREE.SphereGeometry(0.1, 10, 8), 0, -0.62, 0);
+    ring(el, 0.09, 0, -0.5, 0);
+    sh.add(el);
+    torso.add(sh);
+    arms.push(sh);
+  }
   const back = makeDisc(color, 0.6);
   back.rotation.x = PI / 2;
-  back.position.set(0, 0, 0.42);
+  back.position.set(0, 0.7, 0.3);
   torso.add(back);
-  g.userData = { armL, armR, legL, legR, back, lx: 0, lz: 0, ph: 0, amp: 0, init: false };
+  g.userData = { armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], kneeL: knees[0], kneeR: knees[1], back, lx: 0, lz: 0, ph: 0, amp: 0, init: false };
   return g;
 }
 function buildMG(color) {
@@ -525,6 +552,8 @@ function animateRunner(rm, q) {
   const sw = Math.sin(u.ph) * 0.75 * u.amp;
   u.legL.rotation.x = sw;
   u.legR.rotation.x = -sw;
+  u.kneeL.rotation.x = -(sw > 0 ? 0.25 + sw * 0.9 : 0.1);
+  u.kneeR.rotation.x = -(-sw > 0 ? 0.25 - sw * 0.9 : 0.1);
   u.armL.rotation.x = -sw;
   u.armR.rotation.x = sw;
 }
