@@ -283,6 +283,26 @@ const Aud = {
     o.start();
     o.stop(t0 + d);
   },
+  bikeHum(on, sp) {
+    if (!this.ctx) return;
+    let b = this.bikeNodes;
+    if (!b) {
+      const c = this.ctx;
+      const o1 = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), g2 = c.createGain();
+      o1.type = 'sawtooth'; o2.type = 'sine';
+      f.type = 'lowpass'; f.frequency.value = 800;
+      g.gain.value = 0; g2.gain.value = 0.6;
+      o1.connect(f); o2.connect(g2); g2.connect(f); f.connect(g); g.connect(this.sfxGain);
+      o1.start(); o2.start();
+      b = this.bikeNodes = { o1, o2, f, g };
+    }
+    const t = this.ctx.currentTime;
+    const fr = 95 + sp * 190;
+    b.o1.frequency.setTargetAtTime(fr, t, 0.09);
+    b.o2.frequency.setTargetAtTime(fr * 2.01, t, 0.09);
+    b.f.frequency.setTargetAtTime(500 + sp * 2200, t, 0.1);
+    b.g.gain.setTargetAtTime(on ? 0.05 + sp * 0.08 : 0, t, 0.12);
+  },
   loop(k, on, vol = 1) {
     const w = this.want[k];
     if (w && w.on === on && w.vol === vol) return;
@@ -1652,7 +1672,7 @@ function updateWalls(t) {
         emit(['dmg', e.x, 3, e.z, 15, w.p.id]);
         if (e.hp <= 0.001) killEnemy(e, w.p, t);
         else emit(['spark', e.x, e.z, w.p.color]);
-      } else killEnemy(e, w.p, t);
+      } else { emit(['zap', e.x, e.z]); killEnemy(e, w.p, t); }
     }
   }
 }
@@ -2197,8 +2217,8 @@ function localUpdate(dt, t) {
   if (!p) return;
   const pad = pollPad();
   rosterHeld = keys.has('Tab') || !!pad.roster;
-  if (mode !== 'game') return;
-  if (paused || settingsOpen) { input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); return; }
+  if (mode !== 'game') { Aud.bikeHum(false, 0); return; }
+  if (paused || settingsOpen) { input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); Aud.bikeHum(false, 0); return; }
   if (isTouch && p.alive && !p.spec && p.foot && !p.bike && p.ride < 0 && t - p.ftT > 1.5 && Math.hypot(p.x - p.px, p.z - p.pz) >= 8) {
     for (const d of V.players.values()) {
       if (d !== p && d.alive && !d.foot && !d.spec && d.ride < 0 && Math.hypot(d.x - p.x, d.z - p.z) < C.ENTER_R) { requestFoot(); break; }
@@ -2216,7 +2236,7 @@ function localUpdate(dt, t) {
   const lowNow = p.alive && p.life <= 25 && p.life > 0;
   if (lowNow && !lowPlayed) Aud.play('alarm', 0.8);
   lowPlayed = lowNow;
-  if (!p.alive) { Aud.loop('move', false, 0.6); return; }
+  if (!p.alive) { Aud.loop('move', false, 0.6); Aud.bikeHum(false, 0); return; }
   const sens = settings.sens / 100;
   p.yaw -= dxm * 0.1 * DEG * sens;
   p.pitch = clamp(p.pitch - dym * 0.1 * DEG * sens, -C.PITCH_DN, C.PITCH_UP);
@@ -2245,7 +2265,8 @@ function localUpdate(dt, t) {
     else if (!blocked(p, p.x + mx, p.z)) p.x += mx;
     else if (!blocked(p, p.x, p.z + mz)) p.z += mz;
   }
-  Aud.loop('move', l > 0.01 && ((!p.foot && p.ride < 0) || p.bike), 0.6);
+  Aud.loop('move', l > 0.01 && !p.foot && p.ride < 0, 0.6);
+  Aud.bikeHum(p.bike && p.alive, Math.min(1, l));
   const wantFire = keys.has('Space') || input.mouse || input.fire || pad.fire;
   if (p.ride >= 0) {
     if (wantFire && t >= p.nextFire) {
