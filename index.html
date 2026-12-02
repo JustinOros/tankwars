@@ -4517,6 +4517,35 @@ function soloFreeze() {
   for (const q of V.players.values()) if (q.id !== myId && !q.spec) return false;
   return true;
 }
+const smokeP = [], smokeAcc = new Map();
+function updateSmoke(dt) {
+  for (const q of V.players.values()) {
+    const on = mode === 'game' && q.alive && !q.spec && !q.foot && !q.bike && q.ride < 0 && q.life > 0 && q.life <= 25;
+    if (!on) { smokeAcc.delete(q.id); continue; }
+    let a = (smokeAcc.get(q.id) || 0) + dt * (5 + (25 - q.life) * 0.2);
+    while (a >= 1 && smokeP.length < 160) {
+      a -= 1;
+      const f = fwd(q.yaw);
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: getHaloTex(), color: new THREE.Color(q.color).multiplyScalar(0.42), transparent: true, opacity: 0, depthWrite: false }));
+      const rx = (Math.random() - 0.5) * 1.4, rz = (Math.random() - 0.5) * 1.4;
+      spr.position.set(q.x - f[0] * 0.8 + rx, 2.3 + (q.y || 0), q.z - f[1] * 0.8 + rz);
+      spr.scale.setScalar(1.2);
+      scene.add(spr);
+      smokeP.push({ spr, age: 0, life: 1.6 + Math.random() * 1.1, vx: (Math.random() - 0.5) * 2 + 1.4, vz: (Math.random() - 0.5) * 2, vy: 2 + Math.random() * 1.2, s0: 0.8 + Math.random() * 0.5 });
+    }
+    smokeAcc.set(q.id, a);
+  }
+  for (let i = smokeP.length - 1; i >= 0; i--) {
+    const m = smokeP[i];
+    m.age += dt;
+    const k = m.age / m.life;
+    if (k >= 1) { scene.remove(m.spr); m.spr.material.dispose(); smokeP.splice(i, 1); continue; }
+    m.spr.position.x += m.vx * dt; m.spr.position.y += m.vy * dt; m.spr.position.z += m.vz * dt;
+    m.vy *= 1 - dt * 0.35;
+    m.spr.scale.setScalar(m.s0 + k * 4.2);
+    m.spr.material.opacity = (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85) * 0.36;
+  }
+}
 function frame() {
   requestAnimationFrame(frame);
   const frz = soloFreeze();
@@ -4558,6 +4587,7 @@ function frame() {
     }
   }
   syncVisuals(dt, t);
+  updateSmoke(dt);
   tronUpdate(dt, t);
   if (composer && bloomOn) composer.render(); else renderer.render(scene, camera);
   drawRadar(dt);
