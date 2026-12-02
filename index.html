@@ -3679,7 +3679,7 @@ function pollPad() {
   res.run = onFt ? b(10) : (b(6) || b(10));
   res.block = onFt && b(6);
   res.gren = !!(mp && mp.alive && mp.ride >= 0 && b(6));
-  res.jump = onFt && b(0);
+  res.jump = !!(mp && mp.alive && mp.foot && mp.ride < 0 && b(0));
   res.crouch = onFt && b(1);
   res.roster = b(8);
   const pressed = [];
@@ -3810,6 +3810,10 @@ function localUpdate(dt, t) {
   if (onFoot && !p.fair && !p.crouch && (keys.has('Space') || pad.jump) && t - (p.jT || 0) > 0.3) {
     p.fair = true; p.vy = 6.3; p.jT = t; p.y = (p.y || 0) + 0.02;
     Aud.tone(320, 0.07, 'sine', 0.09, 560);
+  }
+  if (p.bike && p.alive && p.ride < 0 && !p.air && bikeMounted(p) && !introActive(p) && (keys.has('Space') || pad.jump) && t - (p.jT || 0) > 0.5) {
+    p.air = true; p.hop = true; p.vy = 17; p.jT = t; p.gvy = 0; p.onBox = false; p.y = (p.y || 0) + 0.02;
+    Aud.tone(260, 0.09, 'sine', 0.1, 520);
   }
   const xm = p.bike ? 'bike' : p.foot ? 'foot' : '';
   if (xm !== xhMode) { xhMode = xm; crossEl.className = xm; }
