@@ -1451,7 +1451,7 @@ function handleEvent(e) {
   else if (k === 'cannon') { if (e[3] !== myId) { const cv = vol(e[1], e[2]); if (e[3] >= 0) Aud.cannon(cv); else Aud.enemyShot(e[4] === undefined ? 0 : e[4], cv); } }
   else if (k === 'boom') { spawnBoom(e[1], e[2], e[3], e[4], e[5]); Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
   else if (k === 'spark') { spawnBoom(e[1], e[2], 0, 0.3, e[3]); }
-  else if (k === 'shield') { spawnBoom(e[2], e[3], 1, 0.3, (V.players.get(e[1]) || {}).color); if (e[1] === myId) Aud.tone(900, 0.12, 'sine', 0.15, 400); }
+  else if (k === 'shield') { const shp = V.players.get(e[1]); if (shp) shp.shT = now(); spawnBoom(e[2], e[3], 1, 0.3, (V.players.get(e[1]) || {}).color); if (e[1] === myId) Aud.tone(900, 0.12, 'sine', 0.15, 400); }
   else if (k === 'warn') { const wp = me(); if (e[1] === myId && wp && !wp.foot) Aud.play('warn', 1); }
   else if (k === 'hit') { if (e[1] === myId) { flash(); shake = Math.max(shake, 0.9); } }
   else if (k === 'pick') {
@@ -2459,6 +2459,41 @@ function smoothClient(dt) {
   for (const s of V.shells.values()) { s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; }
 }
 
+const shieldIco = new THREE.IcosahedronGeometry(1, 2);
+const shieldEdges = new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(1, 1));
+const SHIELD_BLUE = new THREE.Color('#6f9bff');
+function updateShield(q, seen, t) {
+  const key = 'sh' + q.id;
+  let g = tanks.get(key);
+  const on = q.alive && q.shieldRem > 0 && q.ride < 0 && !q.spec;
+  if (!g) {
+    if (!on) return;
+    g = new THREE.Group();
+    const col = new THREE.Color(q.color).lerp(SHIELD_BLUE, 0.5);
+    const fill = new THREE.Mesh(shieldIco, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const lines = new THREE.LineSegments(shieldEdges, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+    g.add(fill); g.add(lines);
+    g.userData = { fill, lines };
+    scene.add(g);
+    tanks.set(key, g);
+  }
+  seen.add(key);
+  g.visible = on;
+  if (!on) return;
+  const frac = clamp(q.shieldRem / C.SHIELD_HP, 0, 1);
+  const flash = Math.max(0, 1 - (t - (q.shT || -9)) / 0.3);
+  const ud = g.userData;
+  ud.fill.material.opacity = 0.07 + 0.1 * frac + 0.3 * flash;
+  ud.lines.material.opacity = 0.25 + 0.3 * frac + 0.45 * flash;
+  const breathe = 1 + 0.02 * Math.sin(t * 4 + q.id);
+  let r = 3.4, h = 1.3, sy = 0.78, sz = 1.3;
+  if (q.foot && q.bike) { r = 1.4; h = 0.6; sy = 0.8; sz = 1.3; }
+  else if (q.foot) { r = 0.75; h = 0.5; sy = 1; sz = 1; }
+  g.position.set(q.x, h, q.z);
+  g.rotation.y = q.yaw;
+  g.scale.set(r * breathe, r * sy * breathe, r * sz * breathe);
+}
+
 const projV = new THREE.Vector3();
 function syncVisuals(dt, t) {
   const p = me();
@@ -2471,6 +2506,7 @@ function syncVisuals(dt, t) {
     let m = tanks.get(key);
     updateTrail(q, t);
     updateWall(q);
+    updateShield(q, seen, t);
     if (!q.alive) { if (m) m.visible = false; const lb = labels.get(q.id); if (lb) lb.style.display = 'none'; continue; }
     if (!m) { m = buildTank(q.color, 1, true); scene.add(m); tanks.set(key, m); }
     m.visible = !(q.id === myId && hideSelf);
