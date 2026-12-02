@@ -1442,7 +1442,7 @@ function startMaterialize(m, color, sc, fly) {
 }
 let bikeFP = false, fpMesh = null, camFov = 60;
 function toggleBikeView() { bikeFP = !bikeFP; toast(bikeFP ? 'First person view' : 'Third person view', '#7df9ff'); }
-let farP = 0, gridReset = false, waveMax = 0, lastWaveSeen = -1, gridP = 0, gridDone = false, gridMode = +store.get('tw_grid', '1');
+let farP = 0, gridReset = false, waveMax = 0, lastWaveSeen = -1, gridP = 0, gridDone = false, gridMode = 1;
 const GRID_W = { boss: 5, heavy: 2, arty: 1.5 };
 const badC = new THREE.Color(1, 0.12, 0.08), goodG = new THREE.Color(0.2, 1, 0.4), goodC = new THREE.Color(0, 0.78, 1), tmpC = new THREE.Color();
 const ePos = [];
@@ -3167,7 +3167,6 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF') requestFoot();
   if (e.code === 'KeyQ') requestBike();
   if (e.code === 'KeyM') Aud.toggleMute();
-  if (e.code === 'KeyG') { gridMode = gridMode ? 0 : 1; store.set('tw_grid', String(gridMode)); toast(gridMode ? 'Grid progress: on' : 'Grid progress: off', '#7df9ff'); }
   if (e.code === 'KeyB') { bloomOn = !bloomOn; store.set('tw_bloom', bloomOn ? '1' : '0'); }
   if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
   if (e.code !== 'Tab' && !e.repeat) requestRespawn();

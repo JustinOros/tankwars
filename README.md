@@ -39,7 +39,6 @@ When your tank is destroyed a 10 second countdown runs. When it ends, press any 
 | Space or left click | Fire (1.5 second reload) |
 | V | Hide or show your tank |
 | B | Toggle glow effects |
-| G | Turn the red to blue grid progress effect on or off |
 | M | Mute |
 | F | Leave or enter a tank (X on a gamepad) |
 | Q | Light cycle while on foot (Y on a gamepad, BIKE button on touch) |
