@@ -57,7 +57,7 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #feed div{padding:2px 8px;background:#00101acc;border-right:4px solid #fff;color:#e8ffff;text-shadow:0 0 6px #000;transition:opacity .5s;white-space:nowrap;text-align:right}
 #dmgLayer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #dmgLayer span{position:absolute;left:0;top:0;font-weight:bold;font-size:18px;text-shadow:0 0 6px #000,0 0 10px currentColor;will-change:transform}
-@media (pointer:coarse){#jamHud{top:226px!important;bottom:auto!important;right:10px!important;font-size:12px!important;padding:8px 12px!important;pointer-events:auto!important;touch-action:none}#feed{font-size:11px;top:196px}#dmgLayer span{font-size:14px}}
+@media (pointer:coarse){#jamHud{display:none!important}#feed{font-size:11px;top:196px}#dmgLayer span{font-size:14px}}
 #board{position:absolute;top:66px;left:16px;font-size:14px;line-height:1.5;text-shadow:0 0 6px #000;min-width:176px}
 #board .me{color:#fff}
 #codeBar{position:absolute;top:6px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-size:14px;color:#8fd7e6;z-index:10;pointer-events:auto;text-shadow:0 0 6px #00e5ff}
@@ -116,6 +116,7 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #fireBtn{right:22px;bottom:30px}
 #footBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #00e5ffaa;background:#b24dff55;color:#fff;font-size:13px;width:64px;height:64px;padding:0;right:198px;bottom:20px}
 #bikeBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #00e5ffaa;background:#00e5ff44;color:#fff;font-size:13px;width:64px;height:64px;padding:0;right:198px;bottom:20px}
+#flareBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #ff9a3daa;background:#ff9a3d44;color:#fff;font-size:12px;line-height:1.2;width:64px;height:64px;padding:0;right:198px;bottom:94px}
 #jamHud{position:absolute;right:24px;bottom:26px;display:none;font-size:14px;color:#ff9a3d;padding:4px 10px;border:1px solid currentColor;background:#00101acc;text-shadow:0 0 8px currentColor;box-shadow:0 0 10px currentColor}
 #modeHint{position:absolute;left:76px;bottom:24px;font-size:13px;color:#8fd7e6;opacity:.85;text-shadow:0 0 6px #000}
 #runBtn{right:122px;bottom:20px;width:64px;height:64px;background:#00a8ff55;font-size:13px}
@@ -187,6 +188,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="aimZone"></div>
 <button id="footBtn">EXIT</button>
 <button id="bikeBtn" style="display:none">BIKE</button>
+<button id="flareBtn" style="display:none">FLARE</button>
 <button id="fireBtn">FIRE</button>
 </div>
 
@@ -3646,7 +3648,7 @@ if (isTouch) {
     el.addEventListener('touchcancel', () => { input[key] = false; });
   };
   hold($('fireBtn'), 'fire');
-  $('jamHud').addEventListener('touchstart', e => { e.preventDefault(); requestFlare(); }, { passive: false });
+  $('flareBtn').addEventListener('touchstart', e => { e.preventDefault(); requestFlare(); }, { passive: false });
   $('footBtn').addEventListener('touchstart', e => { e.preventDefault(); requestFoot(); }, { passive: false });
   $('bikeBtn').addEventListener('touchstart', e => { e.preventDefault(); requestBike(); }, { passive: false });
 }
@@ -4368,6 +4370,14 @@ function updateHud(dt) {
     $('bikeTxt').textContent = btTxt;
     $('bikeTxt').style.display = p.bike ? 'none' : '';
     $('bikeBar').style.width = clamp(btFrac, 0, 1) * 100 + '%';
+  }
+  const fb = $('flareBtn');
+  const fOn = isTouch && p.alive && !p.spec && !p.foot && !p.bike && p.ride < 0 && (p.flares | 0) > 0;
+  fb.style.display = fOn ? '' : 'none';
+  if (fOn) {
+    const fl = (p.flUntil || 0) - now();
+    fb.innerHTML = 'FLARE<br>' + (p.flares | 0);
+    fb.style.opacity = fl > 0 ? 0.4 : 1;
   }
   const bb = $('bikeBtn');
   bb.style.display = isTouch && p.alive && !p.spec && p.foot && p.ride < 0 ? '' : 'none';
