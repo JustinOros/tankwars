@@ -1922,7 +1922,7 @@ function stepElev(p, dt) {
     return;
   }
   if (p.bike && p.air) {
-    p.vy -= C.GRAV * (p.hop ? 2 : 0.6) * dt;
+    p.vy -= C.GRAV * (p.hop ? 1.4 : 0.6) * dt;
     p.y += p.vy * dt;
     if (p.y <= g) {
       const hard = -p.vy;
@@ -1944,7 +1944,7 @@ function stepElev(p, dt) {
     else if ((p.pgv || 0) > 4 && ng < p.pgv * 0.25) {
       p.air = true;
       p.hop = true;
-      p.vy = Math.min(p.pgv * 1.4, 16);
+      p.vy = Math.min(p.pgv * 1.6, 18);
       p.pgv = 0;
       p.gvy = 0;
       p.y += p.vy * dt;
