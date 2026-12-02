@@ -747,7 +747,6 @@ scene.add(towers);
 const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.7, 420, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
 beam.position.set(0, 210, 0);
 beam.frustumCulled = false;
-scene.add(beam);
 
 const hullGeo = new THREE.BoxGeometry(2.6, 0.9, 4.2);
 const trackGeo = new THREE.BoxGeometry(0.8, 0.9, 4.6);
