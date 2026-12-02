@@ -963,7 +963,16 @@ function makeDisc(color, r) {
   rim.rotation.x = PI / 2;
   g.add(rim);
   g.add(new THREE.Mesh(new THREE.RingGeometry(r * 0.2, r * 0.92, 36).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x07131f, side: THREE.DoubleSide })));
-  const inner = new THREE.Mesh(new THREE.TorusGeometry(r * 0.55, 0.03, 6, 28), new THREE.MeshBasicMaterial({ color }));
+  const ig = new THREE.TorusGeometry(r * 0.55, 0.03, 6, 192);
+  const ipos = ig.attributes.position, icol = new Float32Array(ipos.count * 3), lit = new THREE.Color(1, 1, 1), dim = new THREE.Color(0.18, 0.18, 0.18);
+  for (let i = 0; i < ipos.count; i++) {
+    const ph = ((Math.atan2(ipos.getY(i), ipos.getX(i)) / (2 * PI) + 1) % 1) * 12 % 1;
+    const k = clamp(Math.min(ph, 2 / 3 - ph) * 24, 0, 1) * (ph < 2 / 3 ? 1 : 0);
+    const cc = dim.clone().lerp(lit, k);
+    icol[i * 3] = cc.r; icol[i * 3 + 1] = cc.g; icol[i * 3 + 2] = cc.b;
+  }
+  ig.setAttribute('color', new THREE.BufferAttribute(icol, 3));
+  const inner = new THREE.Mesh(ig, new THREE.MeshBasicMaterial({ color, vertexColors: true }));
   inner.rotation.x = PI / 2;
   inner.position.y = 0.03;
   g.add(inner);
