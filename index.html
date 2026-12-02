@@ -2610,7 +2610,7 @@ function killEnemy(e, sp, t) {
 }
 
 function hitPlayer(p, dmg, t, et) {
-  if (p.shieldHp > 0) {
+  if (p.shieldHp > 0 && !p.foot && !p.bike) {
     emit(['shield', p.id, p.x, p.z]);
     const ab = Math.min(dmg, p.shieldHp);
     p.shieldHp -= ab;
@@ -3116,7 +3116,7 @@ const SHIELD_BLUE = new THREE.Color('#6f9bff');
 function updateShield(q, seen, t) {
   const key = 'sh' + q.id;
   let g = tanks.get(key);
-  const on = q.alive && q.shieldRem > 0 && q.ride < 0 && !q.spec;
+  const on = q.alive && q.shieldRem > 0 && q.ride < 0 && !q.spec && !q.foot;
   if (!g) {
     if (!on) return;
     g = new THREE.Group();
