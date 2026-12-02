@@ -2739,10 +2739,16 @@ function tryRespawn(p, t) {
 }
 
 function resetDisc(p) { p.ds = 0; p.dhit = null; }
-function nearbyDriver(p) {
+function tankFull(d) {
+  let n = 0;
+  for (const g of V.players.values()) if (g.ride === d.id && g.alive) n++;
+  return n >= 3;
+}
+function nearbyDriver(p, any) {
   let best = null, bd = C.BOARD_R;
   for (const d of V.players.values()) {
     if (d === p || !d.alive || d.foot || d.spec || d.ride >= 0) continue;
+    if (!any && tankFull(d)) continue;
     const dd = Math.hypot(d.x - p.x, d.z - p.z);
     if (dd < bd) { bd = dd; best = d; }
   }
@@ -4319,7 +4325,8 @@ function updateHud(dt) {
     else if (p.bike) hint = 'LIGHT CYCLE: its wall destroys enemies. Q / Y or F / X to park it';
     else if (p.foot) {
       const nd = Math.hypot(p.x - p.px, p.z - p.pz) < 8 ? null : nearbyDriver(p);
-      hint = nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : 'ON FOOT: ' + (p.bikeLost ? (lostLeft > 0 ? 'light cycle destroyed until the next wave' : 'walk into your tank / F / X') : p.bcdRem > 0 ? 'light cycle ready in ' + Math.ceil(p.bcdRem) + ' seconds' : p.bikeRem > 0 && p.bikeRem < C.BIKE_TIME - 0.5 ? 'Q / Y for light cycle (' + Math.ceil(p.bikeRem) + ' seconds left)' : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
+      const fd = !nd && !(Math.hypot(p.x - p.px, p.z - p.pz) < 8) ? nearbyDriver(p, true) : null;
+      hint = nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : fd ? fd.name + "'s tank is full (4 players max)" : 'ON FOOT: ' + (p.bikeLost ? (lostLeft > 0 ? 'light cycle destroyed until the next wave' : 'walk into your tank / F / X') : p.bcdRem > 0 ? 'light cycle ready in ' + Math.ceil(p.bcdRem) + ' seconds' : p.bikeRem > 0 && p.bikeRem < C.BIKE_TIME - 0.5 ? 'Q / Y for light cycle (' + Math.ceil(p.bikeRem) + ' seconds left)' : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
     } else hint = 'F / X: leave tank';
   }
   $('modeHint').textContent = hint;
