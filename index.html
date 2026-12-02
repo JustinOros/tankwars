@@ -114,6 +114,7 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #fireBtn{right:22px;bottom:30px}
 #footBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #00e5ffaa;background:#b24dff55;color:#fff;font-size:13px;width:64px;height:64px;padding:0;right:198px;bottom:20px}
 #bikeBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #00e5ffaa;background:#00e5ff44;color:#fff;font-size:13px;width:64px;height:64px;padding:0;right:198px;bottom:20px}
+#jamHud{position:absolute;right:24px;bottom:26px;display:none;font-size:14px;color:#ff9a3d;padding:4px 10px;border:1px solid currentColor;background:#00101acc;text-shadow:0 0 8px currentColor;box-shadow:0 0 10px currentColor}
 #modeHint{position:absolute;left:76px;bottom:24px;font-size:13px;color:#8fd7e6;opacity:.85;text-shadow:0 0 6px #000}
 #runBtn{right:122px;bottom:20px;width:64px;height:64px;background:#00a8ff55;font-size:13px}
 .cog{position:fixed;left:12px;bottom:12px;z-index:25;width:44px;height:44px;padding:0;font-size:24px;line-height:1;border-radius:50%;display:flex;align-items:center;justify-content:center}
@@ -167,6 +168,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="stats" class="hidden"></div>
 <div id="roster" class="hidden"></div>
 <div id="modeHint"></div>
+<div id="jamHud"></div>
 <div id="codeBar"><span>CODE</span><span id="hudCode">----</span><button id="hudCopy" title="Copy invite link"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
 <div id="toast"></div>
 <div id="pus"></div>
@@ -1909,7 +1911,7 @@ const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', 
 if (!COLORS.includes(settings.color)) settings.color = COLORS[Math.floor(Math.random() * COLORS.length)];
 
 function makePlayer(id, name, color) {
-  return { id, name, color, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidShots: 0, tripleShots: 0, shieldUntil: 0, shieldHp: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, homeShots: 0, homeRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, nitroFuel: 0, boost: false, bike: false, bikeFuel: 0, wallOn: false, wallGap: true, bikeUntil: 0, bikeRem: 0, bcd: 0, bcdRem: 0, bw: [], wf: null, hitImm: 0, btT: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0, y: 0, vy: 0, gvy: 0, air: false, ping: 0 };
+  return { id, name, color, flares: 3, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidShots: 0, tripleShots: 0, shieldUntil: 0, shieldHp: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, homeShots: 0, homeRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, nitroFuel: 0, boost: false, bike: false, bikeFuel: 0, wallOn: false, wallGap: true, bikeUntil: 0, bikeRem: 0, bcd: 0, bcdRem: 0, bw: [], wf: null, hitImm: 0, btT: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0, y: 0, vy: 0, gvy: 0, air: false, ping: 0 };
 }
 
 const tanks = new Map(), shellMeshes = new Map(), labels = new Map(), grRings = new Map();
@@ -2209,6 +2211,9 @@ function onHostMsg(c, m) {
   } else if (m.t === 'fire') {
     if (isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) { p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP); }
     hostFire(p, now());
+  } else if (m.t === 'flare') {
+    if (isFinite(m.x) && isFinite(m.z)) { p.x = m.x; p.z = m.z; }
+    hostFlare(p, now());
   } else if (m.t === 'respawn') {
     tryRespawn(p, now());
   } else if (m.t === 'foot') {
@@ -2310,6 +2315,7 @@ function applySnap(m) {
     p.alive = !!a[5]; p.life = a[6]; p.kills = a[7]; p.rem = a[8];
     p.score = a[10]; p.cb = a[11]; p.rapidRem = a[12]; p.tripleRem = a[13]; p.shieldRem = a[14]; p.spec = !!a[15]; p.nitroRem = a[16] || 0; p.homeRem = a[31] || 0; if (id !== myId) { p.ping = a[32] || 0; p.blk = !!(a[33] & 1); p.crouch = !!(a[33] & 2); }
     p.bikeLost = !!a[34];
+    if (a[35] !== undefined) p.flares = a[35];
     p.foot = !!a[17]; p.px = a[18] || 0; p.pz = a[19] || 0; p.pyaw = a[20] || 0; p.ds = a[21] || 0; p.dx = a[22] || 0; p.dz = a[23] || 0;
     p.ride = a[24] === undefined ? -1 : a[24]; p.gun = a[25] === undefined ? -1 : a[25]; p.dy = a[26] === undefined ? 1.1 : a[26];
     p.bike = !!a[27]; p.bikeRem = a[28] || 0; p.bcdRem = a[29] || 0;
@@ -2384,6 +2390,8 @@ function handleEvent(e) {
   else if (k === 'cannon') { if (e[3] !== myId) { const cv = vol(e[1], e[2]); if (e[3] >= 0) Aud.cannon(cv); else Aud.enemyShot(e[4] === undefined ? 0 : e[4], cv); } }
   else if (k === 'boom') { spawnBoom(e[1], e[2], e[3], e[4], e[5]); floorRipple(e[1], e[2], -clamp(e[4] || 1, 0.4, 1.2)); Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
   else if (k === 'spark') { spawnBoom(e[1], e[2], 0, 0.3, e[3]); }
+  else if (k === 'flarel') { launchFlareFx(e[2], e[3]); const fv = vol(e[2], e[3]); Aud.fx('sawtooth', 240, 1100, 0.7, 0.14 * fv); Aud.fxNoise(0.6, 0.12 * fv, 'bandpass', 1200, 3000, 1); }
+  else if (k === 'flare') { popFlareFx(e[1], e[2]); const fv = vol(e[1], e[2]); Aud.fxNoise(0.9, 0.3 * fv, 'highpass', 2500, 7000, 1); Aud.fx('sine', 900, 260, 0.5, 0.2 * fv); }
   else if (k === 'blk') {
     const bp = V.players.get(e[1]);
     spawnBoom(e[2], e[4], 0, 0.25, 0xffffff);
@@ -2547,7 +2555,8 @@ function pickType(w) {
 }
 
 function spawnWave() {
-  for (const q of V.players.values()) q.bikeLost = false;
+  for (const q of V.players.values()) { q.bikeLost = false; q.flares = 3; }
+  G.flares = []; G.flareQ = [];
   for (const p of [...V.players.values()].filter(q => q.spec)) {
     const o = [...V.players.values()].filter(q => q.alive && !q.spec && q !== p);
     if (o.length) { placeNear(p, o[Math.floor(Math.random() * o.length)]); revive(p); }
@@ -2965,10 +2974,11 @@ function rocketBlast(x, z, t) {
 function updateEnemies(dt) {
   const al = [...V.players.values()].filter(p => p.alive);
   const last = V.enemies.size === 1;
+  const tnow = now();
   for (const e of V.enemies.values()) {
     const T = ETYPES[e.type];
     let best = null, bd = 1e9;
-    for (const p of al) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (d < bd) { bd = d; best = p; } }
+    for (const p of al) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (d > 8 && isJammed(p, tnow)) continue; if (d < bd) { bd = d; best = p; } }
     e.cd -= dt;
     if (e.type === 'boss') bossRockets(e, dt, best, bd);
     if (e.detourT > 0) e.detourT -= dt;
@@ -3159,7 +3169,32 @@ function updatePickups(dt, t) {
   }
 }
 
+function isJammed(p, t) {
+  if (!G || !G.flares) return false;
+  for (const f of G.flares) if (t >= f.t0 && t < f.until && Math.hypot(p.x - f.x, p.z - f.z) < f.r) return true;
+  return false;
+}
+function hostFlare(p, t) {
+  if (!p.alive || p.spec || p.foot || p.bike || p.ride >= 0 || (p.flares || 0) <= 0 || t - (p.flHost || 0) < 0.8) return;
+  p.flHost = t;
+  p.flares--;
+  if (!G.flareQ) G.flareQ = [];
+  G.flareQ.push({ x: p.x, z: p.z, pop: t + 0.9 });
+  emit(['flarel', p.id, p.x, p.z]);
+}
 function hostStep(dt, t) {
+  if (G.flareQ && G.flareQ.length) {
+    for (let i = G.flareQ.length - 1; i >= 0; i--) {
+      const f = G.flareQ[i];
+      if (t >= f.pop) {
+        G.flareQ.splice(i, 1);
+        if (!G.flares) G.flares = [];
+        G.flares.push({ x: f.x, z: f.z, t0: f.pop, until: f.pop + 10, r: 20 });
+        emit(['flare', f.x, f.z]);
+      }
+    }
+  }
+  if (G.flares && G.flares.length) G.flares = G.flares.filter(f => t < f.until);
   for (const p of V.players.values()) {
     if (!p.alive) p.rem = Math.max(0, p.respawnAt - t);
     p.rapidRem = p.rapidShots;
@@ -3221,7 +3256,7 @@ function hostStep(dt, t) {
 
 function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
-  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0]);
+  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0)]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type]);
@@ -3267,6 +3302,16 @@ function requestFoot() {
   p.ftT = t;
   if (isHost) toggleFoot(p, t);
   else if (conn && conn.open) conn.send({ t: 'foot' });
+}
+function requestFlare() {
+  const p = me();
+  if (mode !== 'game' || paused || settingsOpen || lastPause || !p || !p.alive || p.spec || p.foot || p.bike || p.ride >= 0) return;
+  const t = now();
+  if (t - (p.flT || 0) < 1) return;
+  p.flT = t;
+  if ((p.flares || 0) <= 0) { toast('No flares left this wave', '#ff9a3d'); return; }
+  if (isHost) hostFlare(p, t);
+  else if (conn && conn.open) conn.send({ t: 'flare', x: r2(p.x), z: r2(p.z) });
 }
 function requestBike() {
   const p = me();
@@ -3316,7 +3361,7 @@ canvas.addEventListener('mousedown', e => {
   padMode = false;
   if (!locked()) { tryLock(); requestRespawn(); return; }
   if (e.button === 0) input.mouse = true;
-  if (e.button === 2) input.rmb = true;
+  if (e.button === 2) { input.rmb = true; requestFlare(); }
   requestRespawn();
 });
 addEventListener('mouseup', e => { if (e.button === 0) input.mouse = false; if (e.button === 2) input.rmb = false; });
@@ -3393,6 +3438,7 @@ function pollPad() {
     } else if (i === 2) { requestFoot(); requestRespawn(); }
     else if (i === 3) requestBike();
     else if (i === 13) toggleBikeView();
+    else if (i === 1) { requestFlare(); requestRespawn(); }
     else if (i !== 8) requestRespawn();
   }
   return res;
@@ -3612,6 +3658,111 @@ function updateShield(q, seen, t) {
 }
 
 const projV = new THREE.Vector3();
+const flareFx = [];
+const FLARE_H = 26, FLARE_R = 20, FLARE_N = 90, FLARE_T = 10;
+function launchFlareFx(x, z) {
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: getHaloTex(), color: 0xffd9a0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  spr.scale.setScalar(1.8);
+  spr.position.set(x, 2.6, z);
+  scene.add(spr);
+  const lg = new THREE.BufferGeometry();
+  lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+  const line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xff9a40, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+  line.frustumCulled = false;
+  scene.add(line);
+  flareFx.push({ k: 'l', t: 0, x, z, spr, line, lg });
+}
+function popFlareFx(x, z) {
+  const n = FLARE_N;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 1.5, map: getHaloTex(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  pts.frustumCulled = false;
+  scene.add(pts);
+  const tg = new THREE.BufferGeometry();
+  tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+  tg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+  const trails = new THREE.LineSegments(tg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  trails.frustumCulled = false;
+  scene.add(trails);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(FLARE_R - 0.5, FLARE_R, 72).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff7a30, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  ring.position.set(x, 0.12, z);
+  scene.add(ring);
+  const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: getHaloTex(), color: 0xffe0b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  fl.position.set(x, FLARE_H, z);
+  fl.scale.setScalar(4);
+  scene.add(fl);
+  const fp = [];
+  for (let i = 0; i < n; i++) fp.push({ a: Math.random() * 6.283, r: FLARE_R * Math.sqrt(Math.random()), d: Math.random() * 3.2, v: 2.6 + Math.random() * 0.8, ph: Math.random() * 6.283, w: Math.random() });
+  flareFx.push({ k: 'c', t: 0, x, z, pts, trails, ring, fl, fp, geo, tg });
+}
+function updateFlareFx(dt) {
+  for (let i = flareFx.length - 1; i >= 0; i--) {
+    const f = flareFx[i];
+    f.t += dt;
+    if (f.k === 'l') {
+      const k = Math.min(1, f.t / 0.9), y = 2.6 + (FLARE_H - 2.6) * (1 - (1 - k) * (1 - k));
+      f.spr.position.set(f.x, y, f.z);
+      const pa = f.lg.attributes.position.array;
+      pa[0] = f.x; pa[1] = y; pa[2] = f.z; pa[3] = f.x; pa[4] = Math.max(1, y - 3.2); pa[5] = f.z;
+      f.lg.attributes.position.needsUpdate = true;
+      if (f.t >= 0.9) { scene.remove(f.spr, f.line); f.spr.material.dispose(); f.line.material.dispose(); f.lg.dispose(); flareFx.splice(i, 1); }
+      continue;
+    }
+    const TT = FLARE_T + 3.2;
+    if (f.t >= TT) {
+      scene.remove(f.pts, f.trails, f.ring, f.fl);
+      f.pts.material.dispose(); f.trails.material.dispose(); f.ring.material.dispose(); f.ring.geometry.dispose(); f.fl.material.dispose(); f.geo.dispose(); f.tg.dispose();
+      flareFx.splice(i, 1);
+      continue;
+    }
+    const fade = clamp((TT - f.t) / 1.5, 0, 1);
+    const pa = f.geo.attributes.position.array, ca = f.geo.attributes.color.array, ta = f.tg.attributes.position.array, tc = f.tg.attributes.color.array;
+    for (let j = 0; j < f.fp.length; j++) {
+      const q = f.fp[j], kk = f.t - q.d;
+      let x = f.x, y = -50, z = f.z, br = 0;
+      if (kk >= 0) {
+        y = FLARE_H - kk * q.v;
+        br = 1;
+        if (y < 0.25) { const lt = kk - (FLARE_H - 0.25) / q.v; y = 0.25; br = Math.max(0, 1 - lt / 0.6); }
+        br *= (0.8 + 0.2 * Math.sin(kk * 38 + q.ph * 9)) * fade;
+        x = f.x + Math.cos(q.a) * q.r + Math.sin(kk * 1.4 + q.ph) * 0.9;
+        z = f.z + Math.sin(q.a) * q.r + Math.cos(kk * 1.2 + q.ph) * 0.9;
+      }
+      const r = 2.4 * br, g = (0.45 + 0.4 * q.w) * 2.4 * br, b = (0.12 + 0.5 * q.w * q.w * q.w) * 2.4 * br;
+      pa[j * 3] = x; pa[j * 3 + 1] = y; pa[j * 3 + 2] = z;
+      ca[j * 3] = r; ca[j * 3 + 1] = g; ca[j * 3 + 2] = b;
+      const tl = br > 0 && y > 0.3 ? 2.6 : 0.2;
+      ta[j * 6] = x; ta[j * 6 + 1] = y; ta[j * 6 + 2] = z;
+      ta[j * 6 + 3] = x; ta[j * 6 + 4] = y + tl; ta[j * 6 + 5] = z;
+      tc[j * 6] = r * 0.6; tc[j * 6 + 1] = g * 0.6; tc[j * 6 + 2] = b * 0.6;
+      tc[j * 6 + 3] = 0; tc[j * 6 + 4] = 0; tc[j * 6 + 5] = 0;
+    }
+    f.geo.attributes.position.needsUpdate = true; f.geo.attributes.color.needsUpdate = true;
+    f.tg.attributes.position.needsUpdate = true; f.tg.attributes.color.needsUpdate = true;
+    const ek = Math.min(1, f.t / 0.5);
+    f.ring.scale.setScalar(0.2 + 0.8 * (1 - (1 - ek) * (1 - ek)));
+    f.ring.material.opacity = (0.2 + 0.1 * Math.sin(f.t * 3)) * fade;
+    const fo = Math.max(0, 1 - f.t / 0.5);
+    f.fl.visible = fo > 0;
+    f.fl.material.opacity = fo;
+    f.fl.scale.setScalar(4 + f.t * 40);
+  }
+}
+function jamLeft(x, z) {
+  for (const f of flareFx) if (f.k === 'c' && f.t > 0 && f.t < FLARE_T && Math.hypot(x - f.x, z - f.z) < FLARE_R) return FLARE_T - f.t;
+  return 0;
+}
+function updateJamHud(p) {
+  const el = $('jamHud');
+  if (!el) return;
+  if (!p || !p.alive || p.spec || p.foot || p.bike || p.ride >= 0 || mode !== 'game') { el.style.display = 'none'; return; }
+  const jl = jamLeft(p.x, p.z);
+  el.style.display = 'block';
+  el.textContent = 'RADAR JAMMING FLARES: ' + (p.flares | 0) + (jl > 0 ? '   JAMMED ' + Math.ceil(jl) + ' seconds' : '');
+  el.style.color = jl > 0 ? '#7dff9a' : '#ff9a3d';
+}
 function syncVisuals(dt, t) {
   const p = me();
   if (!p) return;
@@ -3849,6 +4000,7 @@ function syncVisuals(dt, t) {
   }
   for (const [id, m] of [...pickMeshes.entries()]) if (!ps.has(id)) { scene.remove(m); pickMeshes.delete(id); }
   updateFx(dt);
+  updateFlareFx(dt);
   const cp = camTarget() || p;
   let yaw = cp.yaw;
   if (!cp.alive) { deadOrbit += dt * 0.35; yaw = cp.yaw + deadOrbit; } else deadOrbit = 0;
@@ -4002,6 +4154,7 @@ function updateHud(dt) {
     } else hint = 'F / X: leave tank';
   }
   $('modeHint').textContent = hint;
+  updateJamHud(p);
   $('modeHint').style.opacity = p.bikeLost && p.foot && p.ride < 0 && !p.bike && lostLeft > 0 ? lostFade : '';
   let btTxt = '', btFrac = 0, btCol = p.color;
   if (!isTouch && p.alive && !p.spec) {
