@@ -116,6 +116,8 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #fireBtn{right:22px;bottom:30px}
 #footBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #00e5ffaa;background:#b24dff55;color:#fff;font-size:13px;width:64px;height:64px;padding:0;right:198px;bottom:20px}
 #bikeBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #00e5ffaa;background:#00e5ff44;color:#fff;font-size:13px;width:64px;height:64px;padding:0;right:198px;bottom:20px}
+#shieldBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #00e5ffaa;background:#00a8ff55;color:#fff;font-size:11px;letter-spacing:1px;width:64px;height:64px;padding:0;right:32px;bottom:124px}
+#shieldBtn.on{background:#00e5ff99;box-shadow:0 0 16px #00e5ff}
 #flareBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #ff9a3daa;background:#ff9a3d44;color:#fff;font-size:12px;line-height:1.2;width:64px;height:64px;padding:0;right:198px;bottom:94px}
 #jamHud{position:absolute;right:24px;bottom:26px;display:none;font-size:14px;color:#ff9a3d;padding:4px 10px;border:1px solid currentColor;background:#00101acc;text-shadow:0 0 8px currentColor;box-shadow:0 0 10px currentColor}
 #modeHint{position:absolute;left:76px;bottom:24px;font-size:13px;color:#8fd7e6;opacity:.85;text-shadow:0 0 6px #000}
@@ -189,6 +191,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <button id="footBtn">EXIT</button>
 <button id="bikeBtn" style="display:none">BIKE</button>
 <button id="flareBtn" style="display:none">FLARE</button>
+<button id="shieldBtn" style="display:none">SHIELD</button>
 <button id="fireBtn">FIRE</button>
 </div>
 
@@ -3441,7 +3444,7 @@ function enterGame() {
 const keys = new Set();
 let xhMode = '', crCam = 0, lostAt = 0;
 const crossEl = $('cross');
-const input = { dx: 0, dy: 0, mouse: false, rmb: false, joy: [0, 0], aim: [0, 0], fire: false, run: false };
+const input = { dx: 0, dy: 0, mouse: false, rmb: false, blk: false, joy: [0, 0], aim: [0, 0], fire: false, run: false };
 let hideSelf = false;
 const canvas = $('c');
 function tryLock() { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
@@ -3648,6 +3651,7 @@ if (isTouch) {
     el.addEventListener('touchcancel', () => { input[key] = false; });
   };
   hold($('fireBtn'), 'fire');
+  hold($('shieldBtn'), 'blk');
   $('flareBtn').addEventListener('touchstart', e => { e.preventDefault(); requestFlare(); }, { passive: false });
   $('footBtn').addEventListener('touchstart', e => { e.preventDefault(); requestFoot(); }, { passive: false });
   $('bikeBtn').addEventListener('touchstart', e => { e.preventDefault(); requestBike(); }, { passive: false });
@@ -3685,7 +3689,7 @@ function localUpdate(dt, t) {
   lowPlayed = lowNow;
   if (!p.alive) { p.blk = false; p.crouch = false; Aud.loop('move', false, 0.6); Aud.bikeHum(false, 0); return; }
   const onFoot = p.foot && !p.bike && p.ride < 0;
-  p.blk = !!(onFoot && !p.fair && p.ds === 0 && (input.rmb || pad.block));
+  p.blk = !!(onFoot && !p.fair && p.ds === 0 && (input.rmb || input.blk || pad.block));
   p.crouch = !!(onFoot && !p.fair && (keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight') || pad.crouch));
   if (onFoot && !p.fair && !p.crouch && (keys.has('Space') || pad.jump) && t - (p.jT || 0) > 0.3) {
     p.fair = true; p.vy = 6.3; p.jT = t; p.y = (p.y || 0) + 0.02;
@@ -4371,6 +4375,9 @@ function updateHud(dt) {
     $('bikeTxt').style.display = p.bike ? 'none' : '';
     $('bikeBar').style.width = clamp(btFrac, 0, 1) * 100 + '%';
   }
+  const sb2 = $('shieldBtn');
+  sb2.style.display = isTouch && p.alive && !p.spec && p.foot && !p.bike && p.ride < 0 ? '' : 'none';
+  sb2.classList.toggle('on', !!p.blk);
   const fb = $('flareBtn');
   const fOn = isTouch && p.alive && !p.spec && !p.foot && !p.bike && p.ride < 0 && (p.flares | 0) > 0;
   fb.style.display = fOn ? '' : 'none';
