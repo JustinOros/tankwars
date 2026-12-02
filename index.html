@@ -200,7 +200,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#c6ff3d', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
-const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 4, FOOT_CAM_H: 1.5, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 2.5, WALL_DRAIN: 1, RAPID_SHOTS: 20, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 80, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, FOOT_SLOPE: 0.38 };
+const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 4, FOOT_CAM_H: 1.5, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 2.5, WALL_DRAIN: 1, RAPID_SHOTS: 20, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 80, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
 
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
@@ -1069,7 +1069,7 @@ function updateTrail(q, t, key, color, wd, ty) {
   if (q.alive && !q.foot) {
     const last = pts[pts.length - 1];
     if (last && Math.hypot(q.x - last.x, q.z - last.z) > 12) pts.length = 0;
-    if (!pts.length || Math.hypot(q.x - pts[pts.length - 1].x, q.z - pts[pts.length - 1].z) > 0.7) { pts.push({ x: q.x, z: q.z, t }); if (pts.length > TRAIL_N) pts.shift(); }
+    if (!pts.length || Math.hypot(q.x - pts[pts.length - 1].x, q.z - pts[pts.length - 1].z) > 0.7) { pts.push({ x: q.x, z: q.z, t, y: q.y || 0 }); if (pts.length > TRAIL_N) pts.shift(); }
   }
   while (pts.length && t - pts[0].t > TRAIL_LIFE) pts.shift();
   const n = pts.length;
@@ -1081,7 +1081,8 @@ function updateTrail(q, t, key, color, wd, ty) {
     const l = Math.hypot(dx, dz) || 1;
     dx /= l; dz /= l;
     const w = wd || 0.28;
-    pos.set([p.x - dz * w, yy, p.z + dx * w, p.x + dz * w, yy, p.z - dx * w], i * 6);
+    const py = yy + (p.y || 0);
+    pos.set([p.x - dz * w, py, p.z + dx * w, p.x + dz * w, py, p.z - dx * w], i * 6);
     const k = clamp(1 - (t - p.t) / TRAIL_LIFE, 0, 1) * 0.9;
     col.set([tr.color.r * k, tr.color.g * k, tr.color.b * k, tr.color.r * k, tr.color.g * k, tr.color.b * k], i * 6);
   }
@@ -1461,8 +1462,14 @@ function boxHit(x, z, r) {
   return null;
 }
 function stepElev(p, dt) {
-  if (!p.alive || (!p.bike && !p.foot) || p.ride >= 0) { p.y = 0; p.air = false; p.vy = 0; p.gvy = 0; return; }
+  if (!p.alive || p.ride >= 0) { p.y = 0; p.air = false; p.vy = 0; p.gvy = 0; return; }
   const g = groundY(p.x, p.z);
+  if (!p.bike && !p.foot) {
+    if (g >= p.y) { p.y = g; p.vy = 0; }
+    else { p.vy = Math.min(0, p.vy) - C.GRAV * dt; p.y = Math.max(g, p.y + p.vy * dt); if (p.y <= g) p.vy = 0; }
+    p.air = false; p.gvy = 0;
+    return;
+  }
   if (p.bike && p.air) {
     p.vy -= C.GRAV * dt;
     p.y += p.vy * dt;
@@ -1882,7 +1889,7 @@ function dropGhosts() {
 function ghostShell(p, t) {
   const f = fwd(p.yaw);
   const id = --ghostN;
-  V.shells.set(id, { id, x: p.x + f[0] * 3.2, y: C.SHELL_Y, z: p.z + f[1] * 3.2, vx: f[0] * C.SHELL_V, vy: Math.tan(p.pitch) * C.SHELL_V, vz: f[1] * C.SHELL_V, own: myId, et: -1, mg: 0, hm: 0, ghost: t });
+  V.shells.set(id, { id, x: p.x + f[0] * 3.2, y: C.SHELL_Y + (p.y || 0), z: p.z + f[1] * 3.2, vx: f[0] * C.SHELL_V, vy: Math.tan(p.pitch) * C.SHELL_V, vz: f[1] * C.SHELL_V, own: myId, et: -1, mg: 0, hm: 0, ghost: t });
 }
 function applySnap(m) {
   if (m.sq !== undefined) {
@@ -2049,6 +2056,15 @@ function blocked(self, nx, nz) {
     const run = Math.hypot(nx - self.x, nz - self.z);
     if (groundY(nx, nz) - (self.y || 0) > run * (self.bike ? C.BIKE_SLOPE : C.FOOT_SLOPE) + 0.002) return true;
     return false;
+  }
+  if (self.name !== undefined) {
+    if (boxHit(nx, nz, C.TANK_R * ss)) return true;
+    const run = Math.hypot(nx - self.x, nz - self.z);
+    if (run > 1e-4) {
+      const ux = (nx - self.x) / run, uz = (nz - self.z) / run, la = C.TANK_R * ss * 0.8;
+      if (groundY(nx + ux * la, nz + uz * la) - (self.y || 0) > 1.7) return true;
+    }
+    return groundY(nx, nz) - (self.y || 0) > run * C.TANK_SLOPE + 0.002;
   }
   if (obsHit(nx, nz, C.TANK_R * ss)) return true;
   return false;
@@ -2240,7 +2256,7 @@ function mgFire(p, t) {
   const yaw = p.yaw + rand(-0.02, 0.02);
   const f = fwd(yaw);
   const id = G.nextSid++;
-  V.shells.set(id, { id, x: d.x + f[0] * 2.4 - f[1] * ((p.id % 5) - 2) * 0.35, y: C.SHELL_Y + 0.9, z: d.z + f[1] * 2.4 + f[0] * ((p.id % 5) - 2) * 0.35, vx: f[0] * C.MG_SPEED, vy: Math.tan(p.pitch) * C.MG_SPEED, vz: f[1] * C.MG_SPEED, life: C.MG_LIFE, own: p.id, et: -1, dmg: 0, pw: C.MG_PW, mg: 1 });
+  V.shells.set(id, { id, x: d.x + f[0] * 2.4 - f[1] * ((p.id % 5) - 2) * 0.35, y: C.SHELL_Y + 0.9 + (d.y || 0), z: d.z + f[1] * 2.4 + f[0] * ((p.id % 5) - 2) * 0.35, vx: f[0] * C.MG_SPEED, vy: Math.tan(p.pitch) * C.MG_SPEED, vz: f[1] * C.MG_SPEED, life: C.MG_LIFE, own: p.id, et: -1, dmg: 0, pw: C.MG_PW, mg: 1 });
   emit(['mg', d.x, d.z, p.id]);
   return true;
 }
@@ -2391,7 +2407,7 @@ function hostFire(p, t) {
   for (const o of offs) {
     const f = fwd(p.yaw + o);
     const id = G.nextSid++;
-    V.shells.set(id, { id, x: p.x + f[0] * 3.2, y: C.SHELL_Y, z: p.z + f[1] * 3.2, vx: f[0] * C.SHELL_V, vy: Math.tan(p.pitch) * C.SHELL_V, vz: f[1] * C.SHELL_V, life: C.SHELL_LIFE, own: p.id, et: -1, dmg: 0, hm: p.homeShots > 0 ? 1 : 0 });
+    V.shells.set(id, { id, x: p.x + f[0] * 3.2, y: C.SHELL_Y + (p.y || 0), z: p.z + f[1] * 3.2, vx: f[0] * C.SHELL_V, vy: Math.tan(p.pitch) * C.SHELL_V, vz: f[1] * C.SHELL_V, life: C.SHELL_LIFE, own: p.id, et: -1, dmg: 0, hm: p.homeShots > 0 ? 1 : 0 });
   }
   if (p.rapidShots > 0) p.rapidShots--;
   if (p.tripleShots > 0) p.tripleShots--;
@@ -2467,7 +2483,7 @@ function bossRockets(e, dt, best, bd) {
 function rocketBlast(x, z, t) {
   emit(['boom', x, z, 0, 2.2]);
   for (const p of V.players.values()) {
-    if (!p.alive || p.ride >= 0 || (p.y || 0) > 4) continue;
+    if (!p.alive || p.ride >= 0 || ((p.foot || p.bike) && (p.y || 0) > 4)) continue;
     if (Math.hypot(p.x - x, p.z - z) > C.GR_BLAST) continue;
     if (p.bike) { hitPlayer(p, 1000, t, 4); if (p.alive) { p.hitImm = 0; hitPlayer(p, 1000, t, 4); } }
     else hitPlayer(p, p.foot ? 1000 : 25, t, 4);
@@ -3083,7 +3099,7 @@ function updateShield(q, seen, t) {
   let r = 3.4, h = 1.3, sy = 0.78, sz = 1.3;
   if (q.foot && q.bike) { r = 1.4; h = 0.6; sy = 0.8; sz = 1.3; }
   else if (q.foot) { r = 0.75; h = 0.5; sy = 1; sz = 1; }
-  g.position.set(q.x, h + (q.foot ? q.y || 0 : 0), q.z);
+  g.position.set(q.x, h + (q.y || 0), q.z);
   g.rotation.y = q.yaw;
   g.scale.set(r * breathe, r * sy * breathe, r * sz * breathe);
 }
@@ -3107,8 +3123,11 @@ function syncVisuals(dt, t) {
     if (!m) { m = buildTank(q.color, 1, true); scene.add(m); tanks.set(key, m); }
     if (m.userData.wasAlive !== true) { m.userData.wasAlive = true; m.position.set(q.foot ? q.px : q.x, 0, q.foot ? q.pz : q.z); if (!q.foot) { startMaterialize(m, q.color, 1, false); floorRipple(q.x, q.z, 0.8); } }
     m.visible = !(q.id === myId && hideSelf);
-    m.position.set(q.foot ? q.px : q.x, 0, q.foot ? q.pz : q.z);
-    m.rotation.y = q.foot ? q.pyaw : q.yaw;
+    const tx0 = q.foot ? q.px : q.x, tz0 = q.foot ? q.pz : q.z, tyw = q.foot ? q.pyaw : q.yaw;
+    m.position.set(tx0, q.foot ? groundY(tx0, tz0) : q.y || 0, tz0);
+    m.rotation.order = 'YXZ';
+    m.rotation.y = tyw;
+    { const ff = fwd(tyw), tl = Math.atan2(groundY(tx0 + ff[0] * 2.1, tz0 + ff[1] * 2.1) - groundY(tx0 - ff[0] * 2.1, tz0 - ff[1] * 2.1), 4.2); m.rotation.x += (tl - m.rotation.x) * Math.min(1, dt * 10); }
     const ud = m.userData;
     if (q.foot) {
       for (const mt of ud.mats) if (mt.opacity !== undefined) mt.opacity = 0.65;
@@ -3168,7 +3187,7 @@ function syncVisuals(dt, t) {
         if (!mg) { mg = buildMG(gq.color); scene.add(mg); tanks.set(mkey, mg); }
         const rad = riders.length > 1 ? 0.95 : 0, a = k * Math.PI * 2 / riders.length;
         const ox = Math.cos(a) * rad, oz = Math.sin(a) * rad;
-        mg.position.set(q.x + ox * Math.cos(q.yaw) + oz * Math.sin(q.yaw), 2.55, q.z - ox * Math.sin(q.yaw) + oz * Math.cos(q.yaw));
+        mg.position.set(q.x + ox * Math.cos(q.yaw) + oz * Math.sin(q.yaw), 2.55 + (q.y || 0), q.z - ox * Math.sin(q.yaw) + oz * Math.cos(q.yaw));
         mg.rotation.y = gq.yaw;
         mg.userData.piv.rotation.x = gq.pitch;
       });
@@ -3308,7 +3327,7 @@ function syncVisuals(dt, t) {
   const fc = cp.foot && cp.ride < 0;
   const bk = fc && cp.bike;
   const cd = bk ? 8 : fc ? C.FOOT_CAM_DIST : C.CAM_DIST, ch = bk ? 3.2 : fc ? C.FOOT_CAM_H : C.CAM_H;
-  const cy = fc ? cp.y || 0 : 0;
+  const cy = cp.alive ? cp.y || 0 : 0;
   const cx = cp.x - f[0] * cd, cz = cp.z - f[1] * cd;
   camera.position.set(cx, Math.max(ch + cy, groundY(cx, cz) + 1), cz);
   if (shake > 0.01) {
@@ -3318,7 +3337,7 @@ function syncVisuals(dt, t) {
     shake *= Math.exp(-dt * 9);
   } else shake = 0;
   const pitch = cp.alive ? cp.pitch : 0;
-  camera.lookAt(cp.x + f[0] * 60, (fc ? 1.3 + cy : C.SHELL_Y) + Math.tan(pitch) * 60, cp.z + f[1] * 60);
+  camera.lookAt(cp.x + f[0] * 60, (fc ? 1.3 : C.SHELL_Y) + cy + Math.tan(pitch) * 60, cp.z + f[1] * 60);
   camera.getWorldPosition(camPos);
   light.position.set(camPos.x + 20, camPos.y + 40, camPos.z + 20);
   light.target.position.copy(camPos);
