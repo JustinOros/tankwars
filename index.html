@@ -215,7 +215,8 @@ const PI = Math.PI, DEG = PI / 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
 const normA = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
-const now = () => performance.now() / 1000;
+let pauseOff = 0, pauseAt = 0;
+const now = () => (pauseAt || performance.now() / 1000) - pauseOff;
 const fwd = y => [-Math.sin(y), -Math.cos(y)];
 const headingTo = (dx, dz) => Math.atan2(-dx, -dz);
 const r2 = v => Math.round(v * 100) / 100;
@@ -4376,8 +4377,16 @@ function updateMusic() {
   Aud.setTrack(tr);
 }
 
+function soloFreeze() {
+  if (!isHost || mode !== 'game' || !(lastPause || settingsOpen)) return false;
+  for (const q of V.players.values()) if (q.id !== myId && !q.spec) return false;
+  return true;
+}
 function frame() {
   requestAnimationFrame(frame);
+  const frz = soloFreeze();
+  if (frz && !pauseAt) pauseAt = performance.now() / 1000;
+  else if (!frz && pauseAt) { pauseOff += performance.now() / 1000 - pauseAt; pauseAt = 0; }
   const t = now();
   const dt = Math.min(0.1, t - last);
   last = t;
@@ -4385,8 +4394,8 @@ function frame() {
   localUpdate(dt, t);
   updateMusic();
   if (isHost) {
-    hostStep(dt, t);
-    G.snapAcc += dt;
+    if (!frz) hostStep(dt, t);
+    G.snapAcc += frz ? 1 / 60 : dt;
     if (G.snapAcc >= 1 / C.SNAP_HZ) { G.snapAcc = 0; sendSnap(); }
   } else {
     smoothClient(dt);

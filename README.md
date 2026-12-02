@@ -46,7 +46,7 @@ When your tank is destroyed a 10 second countdown runs. When it ends, press any 
 | Q | Light cycle while on foot (Y on a gamepad, BIKE button on touch) |
 | F5 | Switch the light cycle between third person (default) and first person (Down on the D-pad) |
 
-Xbox gamepad, in a tank: left stick moves, right stick aims, A, LB, RB or RT fires, LT or L3 sprints, START pauses. On foot: A jumps, B crouches, RT throws the disc, LT raises the disc shield, X enters or leaves the tank, Y is the light cycle. Touch: left side joystick, drag the right side to aim, FIRE and RUN buttons.
+Xbox gamepad, in a tank: left stick moves, right stick aims, A, LB, RB or RT fires, LT or L3 sprints, START pauses. On foot: A jumps, B crouches, RT throws the disc, LT raises the disc shield, X enters or leaves the tank, Y is the light cycle. Touch: left side joystick, drag the right side to aim, FIRE and RUN buttons. When you are the only active player (spectators do not count) and you are the host, the pause screen and settings freeze the whole game, enemies included.
 
 ## Light cycle
 
