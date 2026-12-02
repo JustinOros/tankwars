@@ -2461,12 +2461,12 @@ function handleEvent(e) {
   else if (k === 'kill') {
     if (e[1] === myId) { hitMarker(true); Aud.crunch(1); rumble(160, 0.7, 0.8); }
     const kp = V.players.get(e[1]);
-    feedAdd((kp ? kp.name : 'Someone') + ' destroyed ' + (e[2] === 'boss' ? 'the BOSS' : 'a ' + e[2]), kp ? kp.color : '#ff9a3d');
+    if (!isTouch) feedAdd((kp ? kp.name : 'Someone') + ' destroyed ' + (e[2] === 'boss' ? 'the BOSS' : 'a ' + e[2]), kp ? kp.color : '#ff9a3d');
   }
   else if (k === 'pdie') {
     if (e[1] === myId) rumble(750, 1, 1);
     const dp = V.players.get(e[1]);
-    feedAdd((dp ? dp.name : 'Someone') + ' was destroyed' + (e[2] >= 0 ? ' by a ' + ETYPE_IDS[e[2]] : ''), dp ? dp.color : '#ff9a3d');
+    if (!isTouch) feedAdd((dp ? dp.name : 'Someone') + ' was destroyed' + (e[2] >= 0 ? ' by a ' + ETYPE_IDS[e[2]] : ''), dp ? dp.color : '#ff9a3d');
   }
   else if (k === 'dmg') { const op = V.players.get(e[5]); addDmg(e[1], e[2], e[3], e[4], op ? op.color : '#ffffff'); hitReact(e, op); }
   else if (k === 'cannon') { if (e[3] !== myId) { const cv = vol(e[1], e[2]); if (e[3] >= 0) Aud.cannon(cv); else Aud.enemyShot(e[4] === undefined ? 0 : e[4], cv); } }
