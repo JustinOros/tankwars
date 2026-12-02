@@ -905,6 +905,16 @@ function buildRunner(color) {
   back.rotation.x = PI / 2;
   back.position.set(0, 0.7, 0.3);
   torso.add(back);
+  const shc = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35);
+  const shield = makeDisc(shc, 0.7);
+  shield.rotation.x = PI / 2;
+  shield.position.set(0.12, 0.85, -0.8);
+  shield.visible = false;
+  torso.add(shield);
+  const shRing = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.04, 8, 40), new THREE.MeshBasicMaterial({ color: shc, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  shRing.position.set(0.12, 0.85, -0.82);
+  shRing.visible = false;
+  torso.add(shRing);
   const hand = makeDisc(color, 0.45);
   hand.position.set(0, -0.78, 0.12);
   hand.visible = false;
@@ -913,7 +923,7 @@ function buildRunner(color) {
   baton.position.set(-0.3, 0.65, 0.3);
   baton.rotation.z = -0.5;
   torso.add(baton);
-  g.userData = { torso, head, elbows, baton, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], kneeL: knees[0], kneeR: knees[1], back, hand, thr: 9, cat: 9, lds: -1, lt: 0, lx: 0, lz: 0, ph: 0, amp: 0, init: false };
+  g.userData = { torso, head, elbows, baton, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], kneeL: knees[0], kneeR: knees[1], back, hand, shield, shRing, blkK: 0, flash: 0, thr: 9, cat: 9, lds: -1, lt: 0, lx: 0, lz: 0, ph: 0, amp: 0, init: false };
   return g;
 }
 function buildMG(color) {
@@ -1026,6 +1036,7 @@ const TP = {
   C: { ty: 0.1, ar: [1.35, 0, 0.25], er: 0.1, al: [0.5, 0, -0.4] }
 };
 const lp = (a, b, k) => a + (b - a) * k;
+TP.S = { ty: -0.25, ar: [1.15, 0, 0.15], er: 1.5, al: [0.95, 0, -0.25], el: 1.3 };
 function applyPose(u, A, B, k) {
   k = k * k * (3 - 2 * k);
   const cur = { ty: 0, ar: [u.armR.rotation.x, 0, 0], er: 0.7, al: [u.armL.rotation.x, 0, 0] };
@@ -1073,7 +1084,24 @@ function animateRunner(rm, q) {
   else if (u.lds !== -1 && u.lds !== 0 && q.ds === 0) { u.cat = 0; u.thr = 9; }
   u.lds = q.ds;
   throwPose(u, tn);
-  u.hand.visible = u.thr < 0.1 || u.cat < 0.22;
+  const bt = q.blk && q.ds === 0 ? 1 : 0;
+  u.blkK += (bt - u.blkK) * Math.min(1, tn * 14);
+  if (u.blkK < 0.01) u.blkK = bt ? u.blkK : 0;
+  if (q.blkT && u.bt !== q.blkT) { u.bt = q.blkT; u.flash = 1; }
+  u.flash = Math.max(0, u.flash - tn * 5);
+  const bk = u.blkK;
+  if (bk > 0.01) {
+    u.torso.rotation.y = lp(u.torso.rotation.y, TP.S.ty, bk);
+    u.armR.rotation.set(lp(u.armR.rotation.x, TP.S.ar[0], bk), 0, lp(u.armR.rotation.z, TP.S.ar[2], bk));
+    u.elbows[1].rotation.x = lp(u.elbows[1].rotation.x, TP.S.er, bk);
+    u.armL.rotation.set(lp(u.armL.rotation.x, TP.S.al[0], bk), 0, lp(u.armL.rotation.z, TP.S.al[2], bk));
+    u.elbows[0].rotation.x = lp(0.7, TP.S.el, bk);
+  } else u.elbows[0].rotation.x = 0.7;
+  u.shield.visible = bk > 0.3;
+  u.shRing.visible = bk > 0.3;
+  u.shield.scale.setScalar(1 + u.flash * 0.25);
+  u.shRing.material.opacity = 0.35 + u.flash * 0.65;
+  u.hand.visible = (u.thr < 0.1 || u.cat < 0.22) && bk < 0.3;
 }
 const TR_STR = 3.6, TR_R = 0.5, TR_P = 2 * TR_STR + 2 * PI * TR_R, TR_N = Math.round(TR_P / 0.3), TR_STEP = TR_P / TR_N;
 const trD = new THREE.Object3D();
@@ -2068,6 +2096,7 @@ function onHostMsg(c, m) {
       p.boost = !!m.b;
       p.wallOn = p.bike && !!m.w;
       if (isFinite(m.y)) p.y = clamp(m.y, 0, 60);
+      p.blk = !!m.k && p.foot && !p.bike && p.ds === 0;
     }
   } else if (m.t === 'fire') {
     if (isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) { p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP); }
@@ -2171,7 +2200,7 @@ function applySnap(m) {
     let p = V.players.get(id);
     if (!p) { p = makePlayer(id, '?', COLORS[id % COLORS.length]); V.players.set(id, p); }
     p.alive = !!a[5]; p.life = a[6]; p.kills = a[7]; p.rem = a[8];
-    p.score = a[10]; p.cb = a[11]; p.rapidRem = a[12]; p.tripleRem = a[13]; p.shieldRem = a[14]; p.spec = !!a[15]; p.nitroRem = a[16] || 0; p.homeRem = a[31] || 0; if (id !== myId) p.ping = a[32] || 0;
+    p.score = a[10]; p.cb = a[11]; p.rapidRem = a[12]; p.tripleRem = a[13]; p.shieldRem = a[14]; p.spec = !!a[15]; p.nitroRem = a[16] || 0; p.homeRem = a[31] || 0; if (id !== myId) { p.ping = a[32] || 0; p.blk = !!a[33]; }
     p.foot = !!a[17]; p.px = a[18] || 0; p.pz = a[19] || 0; p.pyaw = a[20] || 0; p.ds = a[21] || 0; p.dx = a[22] || 0; p.dz = a[23] || 0;
     p.ride = a[24] === undefined ? -1 : a[24]; p.gun = a[25] === undefined ? -1 : a[25]; p.dy = a[26] === undefined ? 1.1 : a[26];
     p.bike = !!a[27]; p.bikeRem = a[28] || 0; p.bcdRem = a[29] || 0;
@@ -2246,6 +2275,15 @@ function handleEvent(e) {
   else if (k === 'cannon') { if (e[3] !== myId) { const cv = vol(e[1], e[2]); if (e[3] >= 0) Aud.cannon(cv); else Aud.enemyShot(e[4] === undefined ? 0 : e[4], cv); } }
   else if (k === 'boom') { spawnBoom(e[1], e[2], e[3], e[4], e[5]); floorRipple(e[1], e[2], -clamp(e[4] || 1, 0.4, 1.2)); Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
   else if (k === 'spark') { spawnBoom(e[1], e[2], 0, 0.3, e[3]); }
+  else if (k === 'blk') {
+    const bp = V.players.get(e[1]);
+    spawnBoom(e[2], e[4], 0, 0.25, 0xffffff);
+    if (bp) bp.blkT = now();
+    const bv = vol(e[2], e[4]);
+    Aud.tone(1500, 0.07, 'square', 0.14 * bv, 700);
+    Aud.tone(2300, 0.05, 'triangle', 0.1 * bv, 1200);
+    if (e[1] === myId) rumble(90, 0.5, 0.9);
+  }
   else if (k === 'shield') { const shp = V.players.get(e[1]); if (shp) shp.shT = now(); if (e[1] === myId) rumble(130, 0.2, 0.5); spawnBoom(e[2], e[3], 1, 0.3, (V.players.get(e[1]) || {}).color); if (e[1] === myId) Aud.tone(900, 0.12, 'sine', 0.15, 400); }
   else if (k === 'warn') { const wp = me(); if (e[1] === myId && wp && !wp.foot && now() - lastWarn >= 10) { lastWarn = now(); Aud.play('warn', 1); } }
   else if (k === 'hit') { if (e[1] === myId) { flash(); shake = Math.max(shake, 0.9); rumble(320, 1, 0.8); } }
@@ -2921,7 +2959,13 @@ function updateShells(dt, t) {
           if (p.ride >= 0) continue;
           const rel = s.y - (p.y || 0);
           if (rel > 4 || (!p.foot && !p.bike && rel < -0.5)) continue;
-          if (p.alive && segDist(p.x, p.z, ox, oz, s.x, s.z) < (p.foot ? C.RUN_HIT : C.HIT_R)) { gone = true; hitPlayer(p, s.dmg, t, s.et); break; }
+          if (p.alive && segDist(p.x, p.z, ox, oz, s.x, s.z) < (p.foot ? C.RUN_HIT : C.HIT_R)) {
+            gone = true;
+            const sl = Math.hypot(s.vx, s.vz) || 1, fv = fwd(p.yaw);
+            if (p.blk && p.foot && !p.bike && p.ds === 0 && s.et !== 4 && s.et !== 5 && fv[0] * (-s.vx / sl) + fv[1] * (-s.vz / sl) >= 0.5) emit(['blk', p.id, s.x, s.y, s.z]);
+            else hitPlayer(p, s.dmg, t, s.et);
+            break;
+          }
         }
       }
     }
@@ -3005,7 +3049,7 @@ function hostStep(dt, t) {
 
 function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
-  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0)]);
+  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), p.blk ? 1 : 0]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0)]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type]);
@@ -3035,7 +3079,7 @@ function enterGame() {
 }
 
 const keys = new Set();
-const input = { dx: 0, dy: 0, mouse: false, joy: [0, 0], aim: [0, 0], fire: false, run: false };
+const input = { dx: 0, dy: 0, mouse: false, rmb: false, joy: [0, 0], aim: [0, 0], fire: false, run: false };
 let hideSelf = false;
 const canvas = $('c');
 function tryLock() { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
@@ -3091,17 +3135,19 @@ addEventListener('keydown', e => {
   if (e.code !== 'Tab' && !e.repeat) requestRespawn();
 });
 addEventListener('keyup', e => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); input.mouse = false; });
+addEventListener('blur', () => { keys.clear(); input.mouse = false; input.rmb = false; });
+addEventListener('contextmenu', e => { if (mode === 'game') e.preventDefault(); });
 document.addEventListener('mousemove', e => { if (locked()) { input.dx += e.movementX; input.dy += e.movementY; } });
 canvas.addEventListener('mousedown', e => {
   if (mode !== 'game' || isTouch) return;
   padMode = false;
   if (!locked()) { tryLock(); requestRespawn(); return; }
   if (e.button === 0) input.mouse = true;
+  if (e.button === 2) input.rmb = true;
   requestRespawn();
 });
-addEventListener('mouseup', e => { if (e.button === 0) input.mouse = false; });
-document.addEventListener('pointerlockchange', () => { input.mouse = false; keys.clear(); });
+addEventListener('mouseup', e => { if (e.button === 0) input.mouse = false; if (e.button === 2) input.rmb = false; });
+document.addEventListener('pointerlockchange', () => { input.mouse = false; input.rmb = false; keys.clear(); });
 $('paused').addEventListener('mousedown', e => { if (e.target.tagName !== 'BUTTON') { paused = false; padMode = false; tryLock(); } });
 $('paused').addEventListener('touchstart', e => { if (e.target.tagName !== 'BUTTON') { paused = false; e.currentTarget.classList.add('hidden'); } });
 
@@ -3130,7 +3176,7 @@ function pollPad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   let gp = null;
   for (const g of pads) if (g && g.connected && g.mapping === 'standard') { gp = g; break; }
-  const res = { move: [0, 0], aim: [0, 0], fire: false, run: false };
+  const res = { move: [0, 0], aim: [0, 0], fire: false, run: false, block: false };
   if (!gp) return res;
   const dz = v => Math.abs(v) < 0.2 ? 0 : v;
   res.move = [dz(gp.axes[0] || 0), dz(gp.axes[1] || 0)];
@@ -3138,6 +3184,7 @@ function pollPad() {
   const b = i => gp.buttons[i] && gp.buttons[i].pressed && gp.buttons[i].value > 0.5;
   res.fire = b(0) || b(4) || b(5) || b(7);
   res.run = b(6) || b(10);
+  res.block = b(1);
   res.roster = b(8);
   const pressed = [];
   gp.buttons.forEach((bt, i) => { if (bt.pressed && !padPrev[i]) pressed.push(i); padPrev[i] = bt.pressed; });
@@ -3243,7 +3290,7 @@ function localUpdate(dt, t) {
   const pad = pollPad();
   rosterHeld = keys.has('Tab') || !!pad.roster;
   if (mode !== 'game') { Aud.bikeHumOff(); return; }
-  if (paused || settingsOpen || lastPause) { input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); Aud.bikeHumOff(); return; }
+  if (paused || settingsOpen || lastPause) { p.blk = false; input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); Aud.bikeHumOff(); return; }
   if (isTouch && p.alive && !p.spec && p.foot && !p.bike && p.ride < 0 && t - p.ftT > 1.5 && Math.hypot(p.x - p.px, p.z - p.pz) >= 8) {
     for (const d of V.players.values()) {
       if (d !== p && d.alive && !d.foot && !d.spec && d.ride < 0 && Math.hypot(d.x - p.x, d.z - p.z) < C.ENTER_R) { requestFoot(); break; }
@@ -3257,7 +3304,8 @@ function localUpdate(dt, t) {
   const lowNow = p.alive && p.life <= 25 && p.life > 0;
   if (lowNow && !lowPlayed) Aud.play('alarm', 0.8);
   lowPlayed = lowNow;
-  if (!p.alive) { Aud.loop('move', false, 0.6); Aud.bikeHum(false, 0); return; }
+  if (!p.alive) { p.blk = false; Aud.loop('move', false, 0.6); Aud.bikeHum(false, 0); return; }
+  p.blk = !!(p.foot && !p.bike && p.ride < 0 && p.ds === 0 && (input.rmb || pad.block));
   const sens = settings.sens / 100;
   p.yaw -= dxm * 0.1 * DEG * sens;
   p.pitch = clamp(p.pitch - dym * 0.1 * DEG * sens, -C.PITCH_DN, C.PITCH_UP);
@@ -3281,7 +3329,7 @@ function localUpdate(dt, t) {
   const boosting = run && l > 0.01 && p.nitroRem > 0 && p.ride < 0 && (p.bike || !p.foot);
   p.boost = boosting;
   const nit = boosting ? 2 : 1;
-  const sp = p.bike ? C.SPEED * C.SPRINT * C.BIKE_MULT * nit : p.foot ? C.SPEED : C.SPEED * (run ? C.SPRINT * nit : 1);
+  const sp = p.bike ? C.SPEED * C.SPRINT * C.BIKE_MULT * nit : p.foot ? C.SPEED * (p.blk ? 0.5 : 1) : C.SPEED * (run ? C.SPRINT * nit : 1);
   if (l > 0.01) {
     const fv = fwd(p.yaw), rv = [Math.cos(p.yaw), -Math.sin(p.yaw)];
     const mx = (fv[0] * f + rv[0] * s) * sp * dt, mz = (fv[1] * f + rv[1] * s) * sp * dt;
@@ -3305,7 +3353,7 @@ function localUpdate(dt, t) {
       rumble(45, 0, 0.3);
     }
   } else if (p.foot) {
-    if (wantFire && !p.bike && p.ds === 0 && t >= p.nextFire) {
+    if (wantFire && !p.bike && !p.blk && p.ds === 0 && t >= p.nextFire) {
       p.nextFire = t + 0.25;
       if (isHost) throwDisc(p);
       else if (conn && conn.open) conn.send({ t: 'fire', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch) });
@@ -3416,7 +3464,7 @@ function syncVisuals(dt, t) {
       rm.position.set(q.x, q.y || 0, q.z);
       rm.rotation.y = q.yaw;
       animateRunner(rm, q);
-      rm.userData.back.visible = q.ds === 0 && rm.userData.cat >= 0.22;
+      rm.userData.back.visible = q.ds === 0 && rm.userData.cat >= 0.22 && rm.userData.blkK < 0.3;
       rm.visible = !q.bike;
       rm.userData.baton.visible = !q.bike && q.bcdRem <= 0;
       if (q.bike) {
