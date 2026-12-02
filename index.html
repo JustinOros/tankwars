@@ -46,7 +46,7 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #enemies{top:12px;right:16px;color:#ff9a3d;text-shadow:0 0 8px #ff7a00,0 0 2px #000}
 #wave{top:32px;left:50%;transform:translateX(-50%);color:#e8ffff}
 #combo{top:64px;left:50%;transform:translateX(-50%);color:#ffb000;font-size:18px;text-shadow:0 0 10px #ffb000}
-#radar{position:absolute;top:48px;right:10px;width:170px;height:170px;border:1px solid #00e5ff66;box-shadow:0 0 14px #00e5ff44,inset 0 0 22px #00e5ff22;animation:rflick 6s infinite}
+#radar{position:absolute;top:48px;right:10px;width:170px;height:170px;border:0;border-radius:50%;box-shadow:0 0 14px #00e5ff44,inset 0 0 22px #00e5ff22;animation:rflick 6s infinite}
 @keyframes rflick{0%,94%,100%{opacity:1}95%{opacity:.75}96%{opacity:1}97%{opacity:.88}98%{opacity:1}}
 #hud::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,#00e5ff0a 0 1px,transparent 1px 3px)}
 #hud::after{content:'';position:absolute;inset:6px;background:linear-gradient(#00e5ffaa,#00e5ffaa) top left/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) top left/2px 26px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) top right/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) top right/2px 26px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom left/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom left/2px 26px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom right/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom right/2px 26px no-repeat;filter:drop-shadow(0 0 4px #00e5ff)}
@@ -73,7 +73,7 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #roster .rp{border-left:6px solid #fff;padding:3px 10px;color:#fff}
 #roster .rp.spec{opacity:.6;font-style:italic}
 #roster .rp.down{opacity:.75}
-#cross{position:absolute;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-50%);border:1px solid #7df9ffaa;border-radius:50%;box-shadow:0 0 8px #00e5ff88}
+#cross{position:absolute;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-50%)}
 #cross:before,#cross:after{content:"";position:absolute;background:#e8ffff;box-shadow:0 0 6px #00e5ff}
 #hitm{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;opacity:0}
 #hitm i{position:absolute;width:9px;height:2px;left:-4.5px;top:-1px;background:#fff;box-shadow:0 0 6px #00e5ff}
