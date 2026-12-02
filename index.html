@@ -691,7 +691,7 @@ void main(){
   if (uM > 0.5) {
     vec3 bad = vec3(dot(col,vec3(0.2,0.5,1.1)), col.g*0.1, col.b*0.1)*0.6;
     vec3 good = col;
-    col = mix(bad, good, smoothstep(0.3,0.8,uP));
+    col = mix(bad, good, uP);
   }
   gl_FragColor = vec4(col,1.0);
   #include <colorspace_fragment>
@@ -1242,7 +1242,7 @@ function startMaterialize(m, color, sc, fly) {
   const nt = now();
   if (nt - lastRez > 0.25) { lastRez = nt; const p = me(); Aud.rez(p ? vol(m.position.x, m.position.z) : 1); }
 }
-let gridReset = false, waveMax = 0, lastWaveSeen = -1, gridP = 0, gridDone = false, gridMode = +store.get('tw_grid', '1');
+let farP = 0, gridReset = false, waveMax = 0, lastWaveSeen = -1, gridP = 0, gridDone = false, gridMode = +store.get('tw_grid', '1');
 const GRID_W = { boss: 5, heavy: 2, arty: 1.5 };
 const badC = new THREE.Color(1, 0.12, 0.08), goodG = new THREE.Color(0.2, 1, 0.4), goodC = new THREE.Color(0, 0.78, 1), tmpC = new THREE.Color();
 const ePos = [];
@@ -1302,8 +1302,9 @@ function tronUpdate(dt, t) {
   gridP += (gt - gridP) * Math.min(1, dt * (gt < gridP ? 4 : 0.9));
   if (gridP > 0.985 && gt >= 1 && !gridDone && gridMode) { gridDone = true; floorRipple(camPos.x, camPos.z, 1.2); Aud.rez(0.8); }
   U.uP.value = gridP; U.uM.value = gridMode;
-  sky.material.uniforms.uP.value = gridP; sky.material.uniforms.uM.value = gridMode;
-  const tp = gridMode ? gridP : 1;
+  farP += ((waveMax > 0 && wsum === 0 ? 1 : 0) - farP) * Math.min(1, dt * 2);
+  sky.material.uniforms.uP.value = farP; sky.material.uniforms.uM.value = gridMode;
+  const tp = gridMode ? farP : 1;
   tmpC.copy(badC).lerp(goodC, tp);
   if (gridMode) { beam.material.color.copy(tmpC); for (const tm of towerMats) tm.color.copy(tmpC); }
   else { beam.material.color.setHex(0x00e5ff); towerMats.forEach((tm, i) => tm.color.setHex(i % 4 === 0 ? 0xff7a00 : 0x00c8ff)); }
@@ -1569,7 +1570,7 @@ function clearScene() {
 function resetState() {
   hideStats();
   V.players.clear(); V.enemies.clear(); V.shells.clear(); V.pickups.clear();
-  V.wave = 1; V.cleared = 0; waveMax = 0; lastWaveSeen = -1; gridReset = false; gridP = 0; gridDone = false;
+  V.wave = 1; V.cleared = 0; waveMax = 0; lastWaveSeen = -1; gridReset = false; gridP = 0; farP = 0; gridDone = false;
   conns.clear();
   started = false;
   G = null;
@@ -3390,7 +3391,9 @@ function syncVisuals(dt, t) {
 
 const radar = $('radar').getContext('2d');
 let radarCause = '';
+let radarRange = 0;
 function drawRadar(dt) {
+  if (!radarRange) radarRange = C.RADAR;
   const rp = me();
   const rOff = !!(rp && rp.foot);
   $('radar').style.visibility = rOff ? 'hidden' : 'visible';
@@ -3438,10 +3441,12 @@ function drawRadar(dt) {
   radar.beginPath(); radar.moveTo(cx, cy); radar.lineTo(cx + Math.cos(radarSweep) * R, cy + Math.sin(radarSweep) * R); radar.stroke();
   radar.shadowBlur = 0;
   const f = fwd(p.yaw), r = [Math.cos(p.yaw), -Math.sin(p.yaw)];
+  const wideR = V.enemies.size === 1;
+  radarRange += (C.RADAR * (wideR ? 2 : 1) - radarRange) * Math.min(1, dt * 4);
   const dot = (o, col, size) => {
     const dx = o.x - p.x, dz = o.z - p.z;
-    if (Math.hypot(dx, dz) > C.RADAR) return;
-    const sx = (dx * r[0] + dz * r[1]) / C.RADAR * R, sy = -(dx * f[0] + dz * f[1]) / C.RADAR * R;
+    if (Math.hypot(dx, dz) > radarRange) return;
+    const sx = (dx * r[0] + dz * r[1]) / radarRange * R, sy = -(dx * f[0] + dz * f[1]) / radarRange * R;
     radar.fillStyle = col;
     radar.beginPath(); radar.arc(cx + sx, cy + sy, size, 0, 2 * PI); radar.fill();
   };
@@ -3450,6 +3455,7 @@ function drawRadar(dt) {
   if (p.foot) dot({ x: p.px, z: p.pz }, p.color, 4.5);
   radar.fillStyle = '#ffffff';
   radar.beginPath(); radar.arc(cx, cy, 3.5, 0, 2 * PI); radar.fill();
+  if (wideR) { radar.fillStyle = '#ffb000'; radar.font = 'bold 11px monospace'; radar.textAlign = 'center'; radar.fillText('2x RANGE', cx, cy + R - 6); }
 }
 
 function updateHud(dt) {
