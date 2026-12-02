@@ -3004,6 +3004,7 @@ function syncVisuals(dt, t) {
 }
 
 const radar = $('radar').getContext('2d');
+let radarJam = false;
 function drawRadar(dt) {
   const rp = me();
   const rOff = !!(rp && rp.foot);
@@ -3020,6 +3021,26 @@ function drawRadar(dt) {
   radar.beginPath(); radar.arc(cx, cy, R / 3, 0, 2 * PI); radar.stroke();
   radar.beginPath(); radar.arc(cx, cy, R * 2 / 3, 0, 2 * PI); radar.stroke();
   radar.beginPath(); radar.moveTo(cx - R, cy); radar.lineTo(cx + R, cy); radar.moveTo(cx, cy - R); radar.lineTo(cx, cy + R); radar.stroke();
+  const jam = !!(rp && rp.alive && p === rp && rp.life <= 25);
+  if (radarJam !== jam) {
+    if (!jam && rp && rp.alive) { toast('RADAR REPAIRED', '#3dff7a'); Aud.tone(660, 0.16, 'square', 0.1, 1100); }
+    radarJam = jam;
+  }
+  if (jam) {
+    for (let i = 0; i < 260; i++) {
+      const a = Math.random() * 2 * PI, d = Math.sqrt(Math.random()) * (R - 4);
+      const g = 90 + Math.floor(Math.random() * 120);
+      radar.fillStyle = 'rgba(' + g + ',' + g + ',' + g + ',0.55)';
+      radar.fillRect(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 2 + Math.random() * 6, 2);
+    }
+    radar.strokeStyle = '#ff5a2d'; radar.lineWidth = 2;
+    radar.beginPath(); radar.arc(cx, cy, R, 0, 2 * PI); radar.stroke();
+    if (Math.sin(performance.now() / 160) > -0.3) {
+      radar.fillStyle = '#ff5a2d'; radar.font = 'bold 13px monospace'; radar.textAlign = 'center';
+      radar.fillText('RADAR DAMAGED', cx, cy + 4);
+    }
+    return;
+  }
   radar.strokeStyle = '#00e5ff'; radar.lineWidth = 2;
   radar.shadowColor = '#00e5ff'; radar.shadowBlur = 8;
   radar.beginPath(); radar.arc(cx, cy, R, 0, 2 * PI); radar.stroke();
