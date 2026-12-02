@@ -1538,7 +1538,7 @@ function clusterSpawn(list, cx, cz) {
   });
 }
 function revive(p) {
-  p.alive = true; p.spec = false; p.foot = false; p.bike = false; p.ds = 0; p.ride = -1; p.gun = -1; p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
+  p.alive = true; p.spec = false; p.foot = false; p.bike = false; p.bcd = 0; p.bikeFuel = 0; p.ds = 0; p.ride = -1; p.gun = -1; p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
   p.rapidUntil = 0; p.tripleUntil = 0; p.shieldUntil = 0; p.shieldHp = 0; p.nitroUntil = 0; p.nitroFuel = 0;
 }
 
@@ -2011,7 +2011,7 @@ function hitPlayer(p, dmg, t, et) {
   if (p.life <= 0) {
     emit(['pdie', p.id, et === undefined ? -1 : et]);
     ejectGunner(p);
-    p.life = 0; p.alive = false; p.foot = false; p.bike = false; p.bikeFuel = 0; p.bcd = t + C.BIKE_CD; p.ds = 0; p.deaths++; p.respawnAt = t + C.RESPAWN; p.rem = C.RESPAWN;
+    p.life = 0; p.alive = false; p.foot = false; p.bike = false; p.ds = 0; p.deaths++; p.respawnAt = t + C.RESPAWN; p.rem = C.RESPAWN;
     p.combo = 0; p.rapidUntil = 0; p.tripleUntil = 0; p.shieldUntil = 0; p.shieldHp = 0; p.nitroUntil = 0; p.nitroFuel = 0;
     emit(['boom', p.x, p.z, 1, 1.4, p.color]);
   } else emit(['boom', p.x, p.z, 1, 0.5, p.color]);
