@@ -3765,7 +3765,7 @@ function localUpdate(dt, t) {
   }
   stepElev(p, dt);
   Aud.loop('move', l > 0.01 && !p.foot && p.ride < 0, 0.6);
-  Aud.bikeHum(p.bike && p.alive, Math.min(1, l));
+  Aud.bikeHum(p.bike && p.alive && bikeMounted(p), Math.min(1, l));
   const onFt = p.foot && !p.bike && p.ride < 0;
   const wantFire = (!onFt && keys.has('Space')) || input.mouse || input.fire || pad.fire;
   p.wallOn = !!(p.bike && p.alive);
@@ -3971,6 +3971,7 @@ let introStamp = 0;
 const introSm = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const introL = (a, b, k) => a + (b - a) * k;
 const introY = new THREE.Vector3(0, 1, 0);
+function bikeMounted(q) { return !q.bkT0 || (now() - q.bkT0) / 0.8 >= 1.28; }
 function introActive(q) { return q.bike && q.bkT0 && q.bkS && (now() - q.bkT0) / 0.8 < 1.42; }
 function introCleanup() {
   for (const [id, fx] of [...introFx.entries()]) {
@@ -4161,7 +4162,7 @@ function syncVisuals(dt, t) {
         for (const wh of bu.wheels) wh.rotation.x -= roll;
         if (q.id !== myId) {
           humSeen.add('p' + q.id);
-          Aud.bikeHum(q.alive, clamp(Math.hypot(bdx, bdz) / Math.max(dt, 0.001) / 25, 0, 1), 'p' + q.id, vol(q.x, q.z));
+          Aud.bikeHum(q.alive && bikeMounted(q), clamp(Math.hypot(bdx, bdz) / Math.max(dt, 0.001) / 25, 0, 1), 'p' + q.id, vol(q.x, q.z));
         }
       }
       if (introActive(q)) introRender(q, rm, tanks.get('k' + q.id), (now() - q.bkT0) / 0.8);
