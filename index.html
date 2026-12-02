@@ -824,7 +824,9 @@ function buildRunner(color) {
   const inner = new THREE.Group();
   inner.scale.setScalar(C.FOOT_SCALE);
   g.add(inner);
-  const bodyM = new THREE.MeshLambertMaterial({ color: 0x0a1624 });
+  const bodyM = new THREE.MeshLambertMaterial({ color: 0x08080a });
+  const gearM = new THREE.MeshLambertMaterial({ color: 0x1c1c20 });
+  const gear = (parent, geo, x, y, z) => { const m = new THREE.Mesh(geo, gearM); m.position.set(x, y, z); parent.add(m); return m; };
   const glowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.8) });
   const bx = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 12);
@@ -836,21 +838,26 @@ function buildRunner(color) {
   pelvis.position.y = hipY;
   inner.add(pelvis);
   solid(pelvis, bx(0.74, 0.28, 0.44), 0, 0, 0);
-  lit(pelvis, bx(0.78, 0.06, 0.48), 0, 0.09, 0);
+  gear(pelvis, bx(0.78, 0.1, 0.48), 0, 0.1, 0);
+  gear(pelvis, bx(0.16, 0.12, 0.05), 0, 0.1, -0.25);
+  for (const sx of [-1, 1]) {
+    lit(pelvis, bx(0.04, 0.2, 0.03), sx * 0.12, -0.08, -0.225).rotation.z = sx * 0.35;
+    lit(pelvis, bx(0.04, 0.2, 0.03), sx * 0.12, -0.08, 0.225).rotation.z = sx * 0.35;
+  }
   const legs = [];
   const knees = [];
   for (const sx of [-1, 1]) {
     const hip = new THREE.Group();
     hip.position.set(sx * 0.2, -0.08, 0);
     solid(hip, cap(0.16, 0.46), 0, -0.4, 0);
-    lit(hip, bx(0.05, 0.56, 0.04), 0, -0.4, -0.165);
+    lit(hip, bx(0.04, 0.6, 0.05), sx * 0.15, -0.4, -0.07);
     const knee = new THREE.Group();
     knee.position.y = -0.8;
-    ring(knee, 0.15, 0, 0, 0).rotation.x = 0;
+    gear(knee, new THREE.SphereGeometry(0.15, 12, 8), 0, 0, -0.05).scale.set(1, 0.9, 0.7);
     solid(knee, cap(0.13, 0.46), 0, -0.38, 0);
-    lit(knee, bx(0.04, 0.5, 0.04), 0, -0.38, -0.135);
+    lit(knee, bx(0.04, 0.34, 0.05), sx * 0.12, -0.28, -0.06);
+    gear(knee, new THREE.CylinderGeometry(0.155, 0.17, 0.42, 12), 0, -0.62, 0);
     solid(knee, bx(0.28, 0.16, 0.54), 0, -0.84, -0.09);
-    lit(knee, bx(0.3, 0.04, 0.56), 0, -0.9, -0.09);
     hip.add(knee);
     pelvis.add(hip);
     legs.push(hip);
@@ -861,28 +868,38 @@ function buildRunner(color) {
   inner.add(torso);
   solid(torso, bx(0.62, 0.42, 0.38), 0, 0.2, 0);
   solid(torso, bx(0.96, 0.62, 0.46), 0, 0.72, 0);
-  lit(torso, bx(0.06, 0.5, 0.04), 0, 0.72, -0.25);
+  lit(torso, bx(0.04, 0.5, 0.03), 0, 0.7, -0.24);
+  gear(torso, bx(0.66, 0.1, 0.4), 0, 0.02, 0);
+  lit(torso, bx(0.04, 0.5, 0.03), 0, 0.7, 0.24);
   for (const sx of [-1, 1]) {
-    lit(torso, bx(0.3, 0.05, 0.04), sx * 0.2, 0.86, -0.25).rotation.z = sx * -0.45;
-    lit(torso, bx(0.05, 0.3, 0.04), sx * 0.3, 0.38, -0.2);
+    lit(torso, bx(0.3, 0.05, 0.03), sx * 0.2, 0.9, -0.24).rotation.z = sx * -0.6;
+    lit(torso, bx(0.05, 0.34, 0.03), sx * 0.34, 0.62, -0.24);
+    lit(torso, bx(0.05, 0.22, 0.03), sx * 0.3, 0.32, -0.2).rotation.z = sx * 0.2;
+    lit(torso, bx(0.3, 0.05, 0.03), sx * 0.2, 0.9, 0.24).rotation.z = sx * -0.6;
+    lit(torso, bx(0.05, 0.34, 0.03), sx * 0.34, 0.62, 0.24);
+    lit(torso, bx(0.34, 0.05, 0.3), sx * 0.52, 1.07, 0).rotation.z = sx * -0.25;
+    lit(torso, bx(0.05, 0.05, 0.4), sx * 0.38, 1.09, 0);
     solid(torso, new THREE.SphereGeometry(0.19, 14, 10), sx * 0.58, 0.9, 0);
-    const r = ring(torso, 0.2, sx * 0.58, 0.9, 0, 0.026);
-    r.rotation.x = 0; r.rotation.y = Math.PI / 2;
   }
   solid(torso, new THREE.CylinderGeometry(0.1, 0.12, 0.2, 10), 0, 1.12, 0);
   const head = new THREE.Group();
   head.position.y = 1.4;
   torso.add(head);
-  const shell = solid(head, new THREE.SphereGeometry(0.3, 20, 16), 0, 0.02, 0.02);
-  shell.scale.set(0.95, 1.0, 1.12);
+  const shell = gear(head, new THREE.SphereGeometry(0.3, 20, 16), 0, 0.02, 0.02);
+  shell.scale.set(1.0, 0.98, 1.18);
+  const chin = gear(head, new THREE.SphereGeometry(0.27, 18, 12), 0, -0.13, -0.17);
+  chin.scale.set(0.95, 0.6, 0.85);
+  const lip = gear(head, new THREE.SphereGeometry(0.3, 16, 8), 0, -0.1, 0.1);
+  lip.scale.set(1.04, 0.3, 1.0);
+  const tail = gear(head, new THREE.SphereGeometry(0.18, 12, 8), 0, 0.0, 0.34);
+  tail.scale.set(0.9, 0.5, 0.7);
+  lit(head, new THREE.BoxGeometry(0.035, 0.025, 0.36), 0, 0.3, 0.06).rotation.x = 0.0;
+  lit(head, new THREE.BoxGeometry(0.03, 0.025, 0.14), 0, 0.14, 0.35).rotation.x = -0.5;
   const visor = new THREE.Mesh(new THREE.SphereGeometry(0.312, 20, 8, Math.PI * 1.5 - 1.15, 2.3, Math.PI * 0.3, Math.PI * 0.3), glowM);
   visor.position.set(0, 0.02, 0.02);
-  visor.scale.set(0.95, 1.0, 1.12);
+  visor.scale.set(1.0, 0.98, 1.18);
   head.add(visor);
-  solid(head, bx(0.4, 0.15, 0.22), 0, -0.2, -0.2);
-  solid(head, bx(0.44, 0.05, 0.2), 0, 0.2, -0.2);
-  solid(head, bx(0.08, 0.1, 0.22), 0, 0.27, 0.12);
-  lit(head, bx(0.5, 0.03, 0.4), 0, -0.2, 0.02);
+  gear(head, new THREE.CylinderGeometry(0.2, 0.24, 0.1, 16), 0, -0.26, 0);
   const arms = [];
   const elbows = [];
   for (const sx of [-1, 1]) {
@@ -893,11 +910,10 @@ function buildRunner(color) {
     const el = new THREE.Group();
     el.position.y = -0.62;
     el.rotation.x = 0.7;
-    ring(el, 0.1, 0, 0, 0).rotation.x = 0;
     solid(el, cap(0.085, 0.34), 0, -0.28, 0);
     lit(el, bx(0.03, 0.36, 0.03), sx * 0.08, -0.28, 0);
     solid(el, new THREE.SphereGeometry(0.1, 10, 8), 0, -0.62, 0);
-    ring(el, 0.09, 0, -0.5, 0);
+    gear(el, new THREE.CylinderGeometry(0.1, 0.1, 0.1, 10), 0, -0.5, 0);
     sh.add(el);
     torso.add(sh);
     arms.push(sh);
