@@ -2577,7 +2577,7 @@ const locked = () => document.pointerLockElement === canvas;
 
 function requestFoot() {
   const p = me();
-  if (mode !== 'game' || paused || settingsOpen || !p || !p.alive || p.spec) return;
+  if (mode !== 'game' || paused || settingsOpen || lastPause || !p || !p.alive || p.spec) return;
   const t = now();
   if (t - p.ftT < 0.5) return;
   p.ftT = t;
@@ -2586,7 +2586,7 @@ function requestFoot() {
 }
 function requestBike() {
   const p = me();
-  if (mode !== 'game' || paused || settingsOpen || !p || !p.alive || p.spec || !p.foot || p.ride >= 0) return;
+  if (mode !== 'game' || paused || settingsOpen || lastPause || !p || !p.alive || p.spec || !p.foot || p.ride >= 0) return;
   const t = now();
   if (t - p.btT < 0.4) return;
   p.btT = t;
@@ -2774,7 +2774,7 @@ function localUpdate(dt, t) {
   const pad = pollPad();
   rosterHeld = keys.has('Tab') || !!pad.roster;
   if (mode !== 'game') { Aud.bikeHumOff(); return; }
-  if (paused || settingsOpen) { input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); Aud.bikeHumOff(); return; }
+  if (paused || settingsOpen || lastPause) { input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); Aud.bikeHumOff(); return; }
   if (isTouch && p.alive && !p.spec && p.foot && !p.bike && p.ride < 0 && t - p.ftT > 1.5 && Math.hypot(p.x - p.px, p.z - p.pz) >= 8) {
     for (const d of V.players.values()) {
       if (d !== p && d.alive && !d.foot && !d.spec && d.ride < 0 && Math.hypot(d.x - p.x, d.z - p.z) < C.ENTER_R) { requestFoot(); break; }
