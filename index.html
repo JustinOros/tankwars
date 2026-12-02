@@ -84,10 +84,13 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #hitm.on{animation:hitm .22s ease-out}
 #hitm.kill i{background:#ff3b3b;box-shadow:0 0 8px #ff3b3b;width:15px}
 @keyframes hitm{0%{opacity:1;transform:scale(calc(1.5*var(--s,1)))}100%{opacity:0;transform:scale(calc(0.85*var(--s,1)))}}
-#cross:before{left:13px;top:-7px;width:4px;height:44px;border-radius:2px;box-shadow:0 0 0 1px #000c,0 0 8px #00e5ff}
-#cross:after{top:13px;left:-7px;height:4px;width:44px;border-radius:2px;box-shadow:0 0 0 1px #000c,0 0 8px #00e5ff}
-#cross{border-width:2px;border-color:#e8ffff;box-shadow:0 0 0 1px #000c,0 0 10px #00e5ff,inset 0 0 0 1px #000c;z-index:5}
-#cross i{position:absolute;left:11px;top:11px;width:8px;height:8px;border-radius:50%;background:#ff3b3b;box-shadow:0 0 0 1px #000c,0 0 8px #ff3b3b}
+#cross:before{left:14px;top:-6px;width:2px;height:42px}
+#cross:after{top:14px;left:-6px;height:2px;width:42px}
+#cross i{display:none;position:absolute;left:12px;top:12px;width:6px;height:6px;border-radius:50%;background:#e8ffff;box-shadow:0 0 6px #00e5ff}
+#cross.foot{border:0;box-shadow:none}
+#cross.foot:before,#cross.foot:after{display:none}
+#cross.foot i{display:block}
+#cross.bike{display:none}
 #rotateMsg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(22px,7vw,44px);font-weight:bold;color:#7df9ff;text-shadow:0 0 18px #00e5ff,0 0 4px #000;background:rgba(0,10,18,0.55);z-index:50;opacity:0;pointer-events:none;transition:opacity .4s}
 #banner{position:absolute;top:20%;left:0;right:0;text-align:center;font-size:clamp(26px,6vw,52px);font-weight:bold;color:#ffb000;text-shadow:0 0 18px #ffb000,0 0 4px #000;opacity:0;transition:opacity .4s;white-space:pre-line;line-height:1.3}
 #toast{position:absolute;bottom:106px;left:0;right:0;text-align:center;font-size:22px;font-weight:bold;opacity:0;transition:opacity .25s;text-shadow:0 0 12px currentColor}
@@ -3097,6 +3100,8 @@ function enterGame() {
 }
 
 const keys = new Set();
+let xhMode = '';
+const crossEl = $('cross');
 const input = { dx: 0, dy: 0, mouse: false, rmb: false, joy: [0, 0], aim: [0, 0], fire: false, run: false };
 let hideSelf = false;
 const canvas = $('c');
@@ -3324,6 +3329,8 @@ function localUpdate(dt, t) {
   lowPlayed = lowNow;
   if (!p.alive) { p.blk = false; Aud.loop('move', false, 0.6); Aud.bikeHum(false, 0); return; }
   p.blk = !!(p.foot && !p.bike && p.ride < 0 && p.ds === 0 && (input.rmb || pad.block));
+  const xm = p.bike ? 'bike' : p.foot ? 'foot' : '';
+  if (xm !== xhMode) { xhMode = xm; crossEl.className = xm; }
   const sens = settings.sens / 100;
   p.yaw -= dxm * 0.1 * DEG * sens;
   p.pitch = clamp(p.pitch - dym * 0.1 * DEG * sens, -C.PITCH_DN, C.PITCH_UP);
