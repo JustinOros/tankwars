@@ -2675,10 +2675,12 @@ function updateDmg(dt) {
 function emit(e) { G.ev.push(e); handleEvent(e); }
 
 const bsz = o => o.foot ? C.FOOT_SCALE : (o.sc || 1);
+const enemyTop = e => (e.y || 0) + 3.4 * (e.sc || 1);
 function blocked(self, nx, nz) {
   const ss = bsz(self);
   const chk = o => {
     if (o === self || o.fly) return false;
+    if (self.bike && o.type !== undefined && (self.y || 0) > enemyTop(o)) return false;
     const rad = C.RADIUS * Math.max(ss, bsz(o));
     const dn = Math.hypot(o.x - nx, o.z - nz);
     if (dn >= rad) return false;
@@ -3494,7 +3496,7 @@ function hostStep(dt, t) {
     }
     if (p.bike && p.alive) {
       for (const e of [...V.enemies.values()]) {
-        if (e.fly) continue;
+        if (e.fly || (p.y || 0) > enemyTop(e)) continue;
         if (Math.hypot(e.x - p.x, e.z - p.z) < C.RADIUS * Math.max(bsz(p), bsz(e)) * 1.2 + 0.4) { crashBike(p, e, t); break; }
       }
     }
