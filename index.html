@@ -193,7 +193,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#c6ff3d', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
-const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 4, FOOT_CAM_H: 1.5, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 20, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 2.5, WALL_DRAIN: 1 };
+const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 4, FOOT_CAM_H: 1.5, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 20, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 2.5, WALL_DRAIN: 1, GRAV: 20, BIKE_SLOPE: 0.85, FOOT_SLOPE: 0.38 };
 
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
@@ -1161,6 +1161,95 @@ function genObstacles(seed) {
     e.position.copy(m.position);
     obsGroup.add(e);
   }
+  const slopeBody = new THREE.MeshLambertMaterial({ color: 0x0a0612, side: THREE.DoubleSide });
+  const place = (hw, hd) => {
+    for (let k = 0; k < 40; k++) {
+      const x = (rng() * 2 - 1) * 270, z = (rng() * 2 - 1) * 270;
+      if (Math.hypot(x, z) < 36) continue;
+      if (obs.every(o => Math.abs(o.x - x) > o.hw + hw + 4 || Math.abs(o.z - z) > o.hd + hd + 4)) return [x, z];
+    }
+    return null;
+  };
+  const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  for (let i = 0; i < 10; i++) {
+    const dir = Math.floor(rng() * 4);
+    const L = 5 + rng() * 2.5, W = 3.5 + rng() * 2;
+    const H = L * 2 * (0.45 + rng() * 0.1);
+    const [ux, uz] = DIRS[dir];
+    const hw = dir % 2 === 0 ? L : W, hd = dir % 2 === 0 ? W : L;
+    const pos = place(hw, hd);
+    if (!pos) continue;
+    const o = { x: pos[0], z: pos[1], hw, hd, h: H, c: 0xffe600, k: 'r', ux, uz, L, H };
+    obs.push(o);
+    const v = [-L, 0, -W, L, 0, -W, L, H, -W, -L, 0, W, L, 0, W, L, H, W];
+    const idx = [0, 1, 2, 3, 5, 4, 1, 4, 5, 1, 5, 2, 0, 2, 5, 0, 5, 3];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(geo, slopeBody));
+    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), new THREE.LineBasicMaterial({ color: 0xffe600 })));
+    g.position.set(o.x, 0, o.z);
+    g.rotation.y = Math.atan2(-uz, ux);
+    obsGroup.add(g);
+  }
+  for (let i = 0; i < 6; i++) {
+    const hw = 12 + rng() * 8, ht = 3 + rng() * 2;
+    const H = (hw - ht) * 0.34;
+    const pos = place(hw, hw);
+    if (!pos) continue;
+    const o = { x: pos[0], z: pos[1], hw, hd: hw, h: H, c: 0xb347ff, k: 'p', ht, H };
+    obs.push(o);
+    const geo = new THREE.CylinderGeometry(ht * Math.SQRT2, hw * Math.SQRT2, H, 4, 1);
+    geo.rotateY(PI / 4);
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(geo, slopeBody));
+    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), new THREE.LineBasicMaterial({ color: 0xb347ff })));
+    g.position.set(o.x, H / 2, o.z);
+    obsGroup.add(g);
+  }
+}
+function slopeH(o, x, z) {
+  const dx = x - o.x, dz = z - o.z;
+  if (Math.abs(dx) > o.hw || Math.abs(dz) > o.hd) return 0;
+  if (o.k === 'r') return o.H * clamp(((dx * o.ux + dz * o.uz) + o.L) / (2 * o.L), 0, 1);
+  return o.H * clamp((o.hw - Math.max(Math.abs(dx), Math.abs(dz))) / (o.hw - o.ht), 0, 1);
+}
+function groundY(x, z) {
+  let g = 0;
+  for (const o of obs) if (o.k) { const h = slopeH(o, x, z); if (h > g) g = h; }
+  return g;
+}
+function boxHit(x, z, r) {
+  for (const o of obs) {
+    if (o.k) continue;
+    const dx = Math.max(Math.abs(x - o.x) - o.hw, 0), dz = Math.max(Math.abs(z - o.z) - o.hd, 0);
+    if (dx * dx + dz * dz < r * r) return o;
+  }
+  return null;
+}
+function stepElev(p, dt) {
+  if (!p.alive || (!p.bike && !p.foot) || p.ride >= 0) { p.y = 0; p.air = false; p.vy = 0; p.gvy = 0; return; }
+  const g = groundY(p.x, p.z);
+  if (p.bike && p.air) {
+    p.vy -= C.GRAV * dt;
+    p.y += p.vy * dt;
+    if (p.y <= g) {
+      const hard = -p.vy;
+      p.y = g; p.air = false; p.vy = 0; p.gvy = 0;
+      if (hard > 6) { shake = Math.max(shake, Math.min(0.7, hard / 25)); Aud.tone(80, 0.15, 'sine', 0.25, 40); rumble(120, 0.5, 0.4); }
+    }
+    return;
+  }
+  if (p.bike && g < p.y - 0.05 && p.gvy > 2) {
+    p.air = true;
+    p.vy = Math.min(p.gvy, 24);
+    p.y += p.vy * dt;
+    return;
+  }
+  p.gvy = dt > 0 ? (g - p.y) / dt : 0;
+  p.y = g;
 }
 function obsHit(x, z, r) {
   for (const o of obs) {
@@ -1180,7 +1269,7 @@ const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', 
 if (!COLORS.includes(settings.color)) settings.color = COLORS[Math.floor(Math.random() * COLORS.length)];
 
 function makePlayer(id, name, color) {
-  return { id, name, color, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidUntil: 0, tripleUntil: 0, shieldUntil: 0, shieldHp: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, nitroFuel: 0, boost: false, bike: false, bikeFuel: 0, wallOn: false, wallGap: true, bikeUntil: 0, bikeRem: 0, bcd: 0, bcdRem: 0, bw: [], wf: null, hitImm: 0, btT: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0 };
+  return { id, name, color, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidUntil: 0, tripleUntil: 0, shieldUntil: 0, shieldHp: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, nitroFuel: 0, boost: false, bike: false, bikeFuel: 0, wallOn: false, wallGap: true, bikeUntil: 0, bikeRem: 0, bcd: 0, bcdRem: 0, bw: [], wf: null, hitImm: 0, btT: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0, y: 0, vy: 0, gvy: 0, air: false };
 }
 
 const tanks = new Map(), shellMeshes = new Map(), labels = new Map();
@@ -1463,6 +1552,7 @@ function onHostMsg(c, m) {
       p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP);
       p.boost = !!m.b;
       p.wallOn = p.bike && !!m.w;
+      if (isFinite(m.y)) p.y = clamp(m.y, 0, 60);
     }
   } else if (m.t === 'fire') {
     if (isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) { p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP); }
@@ -1544,8 +1634,8 @@ function applySnap(m) {
     if (id === myId) {
       if (a[9] !== p.rs) { p.rs = a[9]; p.x = a[1]; p.z = a[2]; p.yaw = a[3]; p.pitch = 0; }
     } else {
-      p.tx = a[1]; p.tz = a[2]; p.tyaw = a[3]; p.pitch = a[4];
-      if (!p.init) { p.x = p.tx; p.z = p.tz; p.yaw = p.tyaw; p.init = true; }
+      p.tx = a[1]; p.tz = a[2]; p.tyaw = a[3]; p.pitch = a[4]; p.tyv = a[30] || 0;
+      if (!p.init) { p.x = p.tx; p.z = p.tz; p.yaw = p.tyaw; p.y = p.tyv; p.init = true; }
     }
   }
   for (const id of [...V.players.keys()]) if (!seen.has(id) && id !== myId) V.players.delete(id);
@@ -1682,6 +1772,12 @@ function blocked(self, nx, nz) {
   };
   for (const e of V.enemies.values()) if (chk(e)) return true;
   for (const p of V.players.values()) if (p.alive && chk(p)) return true;
+  if (self.foot || self.bike) {
+    if (boxHit(nx, nz, C.TANK_R * ss)) return true;
+    const run = Math.hypot(nx - self.x, nz - self.z);
+    if (groundY(nx, nz) - (self.y || 0) > run * (self.bike ? C.BIKE_SLOPE : C.FOOT_SLOPE) + 0.002) return true;
+    return false;
+  }
   if (obsHit(nx, nz, C.TANK_R * ss)) return true;
   return false;
 }
@@ -1696,6 +1792,7 @@ function clusterSpawn(list, cx, cz) {
   });
 }
 function revive(p) {
+  p.y = 0; p.air = false; p.vy = 0; p.gvy = 0;
   p.alive = true; p.spec = false; p.foot = false; p.bike = false; p.bcd = 0; p.bikeFuel = 0; p.ds = 0; p.ride = -1; p.gun = -1; p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
   p.rapidUntil = 0; p.tripleUntil = 0; p.shieldUntil = 0; p.shieldHp = 0; p.nitroUntil = 0; p.nitroFuel = 0;
 }
@@ -1973,7 +2070,7 @@ function throwDisc(p) {
   p.ds = 1;
   p.dx = p.x + f[0] * 1.2; p.dz = p.z + f[1] * 1.2;
   p.dvx = f[0]; p.dvz = f[1]; p.dtm = 0; p.dhit = new Set();
-  p.dy = 1.1; p.dvy = Math.tan(p.pitch) * C.DISC_SPEED;
+  p.dy = 1.1 + (p.y || 0); p.dvy = Math.tan(p.pitch) * C.DISC_SPEED;
   emit(['dthrow', p.x, p.z, p.id]);
   return true;
 }
@@ -1993,14 +2090,14 @@ function stepDisc(p, dt, t) {
   if (p.ds === 1) p.dy = Math.min(16, p.dy + p.dvy * dt);
   else {
     const hd = Math.max(0.5, Math.hypot(p.x - p.dx, p.z - p.dz));
-    p.dy += (1.1 - p.dy) * Math.min(1, sp * dt / hd);
+    p.dy += (1.1 + (p.y || 0) - p.dy) * Math.min(1, sp * dt / hd);
   }
   if (p.ds === 1 && p.dy < 0.3) { p.ds = 2; emit(['spark', p.dx, p.dz, 0x00e5ff]); return; }
   const dob = p.ds === 1 ? obsHit(p.dx, p.dz, 0.4) : null;
-  if (dob && p.dy < dob.h) { p.ds = 2; emit(['spark', p.dx, p.dz, dob.c]); return; }
+  if (dob && p.dy < (dob.k ? slopeH(dob, p.dx, p.dz) : dob.h)) { p.ds = 2; emit(['spark', p.dx, p.dz, dob.c]); return; }
   for (const e of V.enemies.values()) {
     if (p.dhit.has(e.id)) continue;
-    if (ETYPES[e.type].fly ? Math.abs(p.dy - FLY_Y) > 5 : p.dy > 4) continue;
+    if (ETYPES[e.type].fly ? Math.abs(p.dy - FLY_Y) > 5 : p.dy > 4 + (p.y || 0)) continue;
     const r = (ETYPES[e.type].hit || C.HIT_R * e.sc) + 0.8;
     if (segDist(e.x, e.z, ox, oz, p.dx, p.dz) < r) {
       p.dhit.add(e.id);
@@ -2186,7 +2283,7 @@ function updateShells(dt, t) {
       s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h;
       if (s.y < 0) { gone = true; break; }
       const o = obsHit(s.x, s.z, 0.35);
-      if (o && s.y < o.h) { emit(['spark', s.x, s.z, o.c]); gone = true; break; }
+      if (o && s.y < (o.k ? slopeH(o, s.x, s.z) : o.h)) { emit(['spark', s.x, s.z, o.c]); gone = true; break; }
       if (s.y > 13) continue;
       if (s.own >= 0) {
         for (const e of V.enemies.values()) {
@@ -2247,7 +2344,7 @@ function hostStep(dt, t) {
         p.wallOn = true;
         p.bikeFuel -= dt * C.WALL_DRAIN;
         if (p.bikeFuel <= 0) endBike(p, t, false);
-        else if (p.wallOn) {
+        else if (p.wallOn && !(p.y > 0.4)) {
           const r = rearOf(p), l = p.bw[p.bw.length - 1];
           if (!l || p.wallGap || Math.hypot(r[0] - l.x, r[1] - l.z) >= C.WALL_GAP) {
             const pt = { x: r[0], z: r[1], t };
@@ -2286,7 +2383,7 @@ function hostStep(dt, t) {
 
 function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
-  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem)]);
+  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0)]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type]);
@@ -2568,6 +2665,7 @@ function localUpdate(dt, t) {
     else if (!blocked(p, p.x + mx, p.z)) p.x += mx;
     else if (!blocked(p, p.x, p.z + mz)) p.z += mz;
   }
+  stepElev(p, dt);
   Aud.loop('move', l > 0.01 && !p.foot && p.ride < 0, 0.6);
   Aud.bikeHum(p.bike && p.alive, Math.min(1, l));
   const wantFire = keys.has('Space') || input.mouse || input.fire || pad.fire;
@@ -2609,7 +2707,7 @@ function smoothClient(dt) {
   const k = Math.min(1, dt * 14);
   for (const p of V.players.values()) {
     if (p.id === myId || p.tx === undefined) continue;
-    p.x += (p.tx - p.x) * k; p.z += (p.tz - p.z) * k; p.yaw += normA(p.tyaw - p.yaw) * k;
+    p.x += (p.tx - p.x) * k; p.z += (p.tz - p.z) * k; p.yaw += normA(p.tyaw - p.yaw) * k; p.y += ((p.tyv || 0) - p.y) * k;
   }
   for (const e of V.enemies.values()) {
     if (e.nx === undefined) continue;
@@ -2649,7 +2747,7 @@ function updateShield(q, seen, t) {
   let r = 3.4, h = 1.3, sy = 0.78, sz = 1.3;
   if (q.foot && q.bike) { r = 1.4; h = 0.6; sy = 0.8; sz = 1.3; }
   else if (q.foot) { r = 0.75; h = 0.5; sy = 1; sz = 1; }
-  g.position.set(q.x, h, q.z);
+  g.position.set(q.x, h + (q.foot ? q.y || 0 : 0), q.z);
   g.rotation.y = q.yaw;
   g.scale.set(r * breathe, r * sy * breathe, r * sz * breathe);
 }
@@ -2684,7 +2782,7 @@ function syncVisuals(dt, t) {
       seen.add(rkey);
       let rm = tanks.get(rkey);
       if (!rm) { rm = buildRunner(q.color); scene.add(rm); tanks.set(rkey, rm); }
-      rm.position.set(q.x, 0, q.z);
+      rm.position.set(q.x, q.y || 0, q.z);
       rm.rotation.y = q.yaw;
       animateRunner(rm, q);
       rm.userData.back.visible = q.ds === 0;
@@ -2694,7 +2792,7 @@ function syncVisuals(dt, t) {
         seen.add('k' + q.id);
         let bm = tanks.get('k' + q.id);
         if (!bm) { bm = buildBike(q.color); scene.add(bm); tanks.set('k' + q.id, bm); }
-        bm.position.set(q.x, 0, q.z);
+        bm.position.set(q.x, q.y || 0, q.z);
         bm.rotation.y = q.yaw;
         const bu = bm.userData;
         if (bu.lx === null) { bu.lx = q.x; bu.lz = q.z; }
@@ -2855,7 +2953,9 @@ function syncVisuals(dt, t) {
   const fc = cp.foot && cp.ride < 0;
   const bk = fc && cp.bike;
   const cd = bk ? 8 : fc ? C.FOOT_CAM_DIST : C.CAM_DIST, ch = bk ? 3.2 : fc ? C.FOOT_CAM_H : C.CAM_H;
-  camera.position.set(cp.x - f[0] * cd, ch, cp.z - f[1] * cd);
+  const cy = fc ? cp.y || 0 : 0;
+  const cx = cp.x - f[0] * cd, cz = cp.z - f[1] * cd;
+  camera.position.set(cx, Math.max(ch + cy, groundY(cx, cz) + 1), cz);
   if (shake > 0.01) {
     camera.position.x += (Math.random() - 0.5) * shake * 0.9;
     camera.position.y += (Math.random() - 0.5) * shake * 0.9;
@@ -2863,7 +2963,7 @@ function syncVisuals(dt, t) {
     shake *= Math.exp(-dt * 9);
   } else shake = 0;
   const pitch = cp.alive ? cp.pitch : 0;
-  camera.lookAt(cp.x + f[0] * 60, (fc ? 1.3 : C.SHELL_Y) + Math.tan(pitch) * 60, cp.z + f[1] * 60);
+  camera.lookAt(cp.x + f[0] * 60, (fc ? 1.3 + cy : C.SHELL_Y) + Math.tan(pitch) * 60, cp.z + f[1] * 60);
   camera.getWorldPosition(camPos);
   light.position.set(camPos.x + 20, camPos.y + 40, camPos.z + 20);
   light.target.position.copy(camPos);
@@ -3125,7 +3225,7 @@ function frame() {
     const p = me();
     if (sendAcc >= 1 / C.ST_HZ && conn && conn.open && p && p.alive) {
       sendAcc = 0;
-      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), b: p.boost ? 1 : 0, w: p.wallOn ? 1 : 0 });
+      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), b: p.boost ? 1 : 0, w: p.wallOn ? 1 : 0, y: r2(p.y || 0) });
     }
   }
   syncVisuals(dt, t);
