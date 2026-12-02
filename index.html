@@ -678,7 +678,7 @@ void main(){
   float front = 0.0;
   if (uM > 0.5) {
     float dc = length(vW.xz);
-    float edge = uP*540.0;
+    float edge = uP*540.0 + max(0.0,uP-0.9)*2700.0;
     float kb = smoothstep(edge-25.0, edge+25.0, dc);
     vec3 gMin = cMin;
     vec3 gMaj = cMaj;
@@ -1488,7 +1488,7 @@ function tronUpdate(dt, t) {
   farP += ((waveMax > 0 && wsum === 0 ? 1 : 0) - farP) * Math.min(1, dt * 2);
   sky.material.uniforms.uP.value = farP; sky.material.uniforms.uM.value = gridMode;
   const tp = gridMode ? farP : 1;
-  const gEdge = gridP * 540, gDone = gridP > 0.98;
+  const gEdge = gridP * 540 + Math.max(0, gridP - 0.9) * 2700, gDone = gridP > 0.98;
   const gk = d => gDone ? 1 : 1 - clamp((d - (gEdge - 25)) / 50, 0, 1);
   if (gridMode) {
     beam.material.color.copy(badC).lerp(goodC, gk(0));
