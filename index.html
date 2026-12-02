@@ -3593,7 +3593,7 @@ function updateHud(dt) {
   let hint = '';
   if (!isTouch && p.alive && !p.spec) {
     if (p.ride >= 0) hint = 'GUNNER: aim and fire the machine gun, F / X to jump out';
-    else if (p.bike) hint = 'LIGHT CYCLE: ' + Math.ceil(p.bikeRem) + ' seconds left, its wall destroys enemies. Q / Y or F / X to park it';
+    else if (p.bike) hint = 'LIGHT CYCLE: its wall destroys enemies. Q / Y or F / X to park it';
     else if (p.foot) {
       const nd = Math.hypot(p.x - p.px, p.z - p.pz) < 8 ? null : nearbyDriver(p);
       hint = nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : 'ON FOOT: ' + (p.bcdRem > 0 ? 'light cycle ready in ' + Math.ceil(p.bcdRem) + ' seconds' : p.bikeRem > 0 && p.bikeRem < C.BIKE_TIME - 0.5 ? 'Q / Y for light cycle (' + Math.ceil(p.bikeRem) + ' seconds left)' : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
@@ -3602,7 +3602,7 @@ function updateHud(dt) {
   $('modeHint').textContent = hint;
   let btTxt = '', btFrac = 0, btCol = p.color;
   if (!isTouch && p.alive && !p.spec) {
-    if (p.bike) { btTxt = 'LIGHT CYCLE: ' + Math.ceil(p.bikeRem) + ' seconds left'; btFrac = p.bikeRem / C.BIKE_TIME; }
+    if (p.bike) { btTxt = ' '; btFrac = p.bikeRem / C.BIKE_TIME; }
     else if (p.foot && p.ride < 0) {
       if (p.bcdRem > 0) { btTxt = 'LIGHT CYCLE ready in ' + Math.ceil(p.bcdRem) + ' seconds'; btFrac = 1 - p.bcdRem / C.BIKE_CD; btCol = '#ff7a00'; }
       else if (p.bikeRem > 0 && p.bikeRem < C.BIKE_TIME - 0.5) { btTxt = 'LIGHT CYCLE parked: ' + Math.ceil(p.bikeRem) + ' seconds left'; btFrac = p.bikeRem / C.BIKE_TIME; }
@@ -3613,6 +3613,7 @@ function updateHud(dt) {
   if (btTxt) {
     btEl.style.color = btCol;
     $('bikeTxt').textContent = btTxt;
+    $('bikeTxt').style.display = p.bike ? 'none' : '';
     $('bikeBar').style.width = clamp(btFrac, 0, 1) * 100 + '%';
   }
   const bb = $('bikeBtn');
