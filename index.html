@@ -1299,8 +1299,12 @@ function tronUpdate(dt, t) {
   farP += ((waveMax > 0 && wsum === 0 ? 1 : 0) - farP) * Math.min(1, dt * 2);
   sky.material.uniforms.uP.value = farP; sky.material.uniforms.uM.value = gridMode;
   const tp = gridMode ? farP : 1;
-  tmpC.copy(badC).lerp(goodC, tp);
-  if (gridMode) { beam.material.color.copy(tmpC); for (const tm of towerMats) tm.color.copy(tmpC); }
+  const gEdge = gridP * 540, gDone = gridP > 0.98;
+  const gk = d => gDone ? 1 : 1 - clamp((d - (gEdge - 25)) / 50, 0, 1);
+  if (gridMode) {
+    beam.material.color.copy(badC).lerp(goodC, gk(0));
+    for (const tw of towers.children) tw.material.color.copy(badC).lerp(goodC, gk(Math.hypot(towers.position.x + tw.position.x, towers.position.z + tw.position.z)));
+  }
   else { beam.material.color.setHex(0x00e5ff); towerMats.forEach((tm, i) => tm.color.setHex(i % 4 === 0 ? 0xff7a00 : 0x00c8ff)); }
   if (circ) {
     circ.lines.material.color.setScalar(0.55 + 0.45 * Math.sin(t * 2.1));
