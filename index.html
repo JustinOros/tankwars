@@ -2700,10 +2700,9 @@ function updateWalls(t) {
       if (!touched) continue;
       if (e.type === 'boss') {
         e.wallT = t + 0.4;
-        e.hp -= 1.5;
+        e.hp = Math.max(1, e.hp - 1.5);
         emit(['dmg', e.x, 3, e.z, 15, w.p.id, Math.max(0, e.hp / e.maxhp), 2, e.id]);
-        if (e.hp <= 0.001) killEnemy(e, w.p, t);
-        else emit(['spark', e.x, e.z, w.p.color]);
+        emit(['spark', e.x, e.z, w.p.color]);
       } else { emit(['zap', e.x, e.z]); killEnemy(e, w.p, t); }
     }
   }
