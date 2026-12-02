@@ -196,7 +196,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#c6ff3d', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
-const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 4, FOOT_CAM_H: 1.5, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 20, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 2.5, WALL_DRAIN: 1, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, BIKE_SLOPE: 0.85, FOOT_SLOPE: 0.38 };
+const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 4, FOOT_CAM_H: 1.5, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 20, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 2.5, WALL_DRAIN: 1, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 80, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, FOOT_SLOPE: 0.38 };
 
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
@@ -1074,6 +1074,8 @@ function updateWall(q) {
 }
 
 const shellGeo = new THREE.BoxGeometry(0.22, 0.22, 2.6);
+const grDir = new THREE.Vector3(), grZ = new THREE.Vector3(0, 0, 1);
+const grRingGeo = new THREE.RingGeometry(C.GR_BLAST - 0.6, C.GR_BLAST, 40).rotateX(-PI / 2);
 const shellMats = new Map();
 const shellMatFor = c => { let m = shellMats.get(c); if (!m) { m = new THREE.MeshBasicMaterial({ color: c }); shellMats.set(c, m); } return m; };
 
@@ -1276,10 +1278,12 @@ function makePlayer(id, name, color) {
   return { id, name, color, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidUntil: 0, tripleUntil: 0, shieldUntil: 0, shieldHp: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, homeUntil: 0, homeRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, nitroFuel: 0, boost: false, bike: false, bikeFuel: 0, wallOn: false, wallGap: true, bikeUntil: 0, bikeRem: 0, bcd: 0, bcdRem: 0, bw: [], wf: null, hitImm: 0, btT: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0, y: 0, vy: 0, gvy: 0, air: false };
 }
 
-const tanks = new Map(), shellMeshes = new Map(), labels = new Map();
+const tanks = new Map(), shellMeshes = new Map(), labels = new Map(), grRings = new Map();
 function clearScene() {
   for (const m of tanks.values()) scene.remove(m);
   for (const m of shellMeshes.values()) scene.remove(m);
+  for (const m of grRings.values()) scene.remove(m);
+  grRings.clear();
   for (const m of pickMeshes.values()) scene.remove(m);
   for (const f of fx) { for (const p of f.parts) scene.remove(p.m); scene.remove(f.ring); }
   for (const t of trails.values()) { scene.remove(t.mesh); t.geo.dispose(); t.mesh.material.dispose(); }
@@ -1659,7 +1663,7 @@ function applySnap(m) {
     let s = V.shells.get(a[0]);
     if (!s) { s = { id: a[0], x: a[1], y: a[2], z: a[3] }; V.shells.set(a[0], s); }
     else { s.x += (a[1] - s.x) * 0.5; s.y = a[2]; s.z += (a[3] - s.z) * 0.5; }
-    s.vx = a[4]; s.vy = a[5]; s.vz = a[6]; s.own = a[7]; s.et = a[8]; s.mg = a[9] || 0; s.hm = a[10] || 0;
+    s.vx = a[4]; s.vy = a[5]; s.vz = a[6]; s.own = a[7]; s.et = a[8]; s.mg = a[9] || 0; s.hm = a[10] || 0; s.gr = a[11] || 0; s.tx = a[12] || 0; s.tz = a[13] || 0;
   }
   for (const id of [...V.shells.keys()]) if (!ss.has(id)) V.shells.delete(id);
   const ps = new Set();
@@ -2178,6 +2182,31 @@ function updateFlyer(e, T, dt, best, bd, last) {
   e.x += f[0] * T.speed * dt;
   e.z += f[1] * T.speed * dt;
 }
+function bossRockets(e, dt, best, bd) {
+  if (e.grT === undefined) e.grT = rand(15, 40);
+  e.grT -= dt;
+  if (e.grT > 0 || !best || bd >= C.GR_RANGE) return;
+  e.grT = rand(50, 70);
+  for (let i = 0; i < 3; i++) {
+    const a = Math.random() * 2 * PI, r = Math.sqrt(Math.random()) * C.GR_SCATTER;
+    const tx = best.x + Math.cos(a) * r, tz = best.z + Math.sin(a) * r;
+    const T = clamp(Math.hypot(tx - e.x, tz - e.z) / 30, 1.6, 2.6) + i * 0.15;
+    const y0 = 5;
+    const id = G.nextSid++;
+    V.shells.set(id, { id, x: e.x, y: y0, z: e.z, vx: (tx - e.x) / T, vy: (C.GR_G * T * T / 2 - y0) / T, vz: (tz - e.z) / T, life: T + 2, own: -1, et: 4, dmg: 0, gr: 1, tx, tz });
+  }
+  emit(['cannon', e.x, e.z, -1, 4]);
+}
+function rocketBlast(x, z, t) {
+  emit(['boom', x, z, 0, 2.2]);
+  for (const p of V.players.values()) {
+    if (!p.alive || p.ride >= 0 || (p.y || 0) > 4) continue;
+    if (Math.hypot(p.x - x, p.z - z) > C.GR_BLAST) continue;
+    if (p.bike) { hitPlayer(p, 1000, t, 4); if (p.alive) { p.hitImm = 0; hitPlayer(p, 1000, t, 4); } }
+    else hitPlayer(p, p.foot ? 1000 : 25, t, 4);
+  }
+}
+
 function updateEnemies(dt) {
   const al = [...V.players.values()].filter(p => p.alive);
   const last = V.enemies.size === 1;
@@ -2186,6 +2215,7 @@ function updateEnemies(dt) {
     let best = null, bd = 1e9;
     for (const p of al) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (d < bd) { bd = d; best = p; } }
     e.cd -= dt;
+    if (e.type === 'boss') bossRockets(e, dt, best, bd);
     if (e.detourT > 0) e.detourT -= dt;
     if (best && (bd < T.detect || last)) {
       if (e.state !== 'hunt') { e.state = 'hunt'; if (!e.warned) { e.warned = true; emit(['warn', best.id]); } }
@@ -2278,6 +2308,13 @@ function hitPlayer(p, dmg, t, et) {
 
 function updateShells(dt, t) {
   for (const [id, s] of [...V.shells.entries()]) {
+    if (s.gr) {
+      s.vy -= C.GR_G * dt;
+      s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+      s.life -= dt;
+      if (s.y <= 0.3 || s.life <= 0) { rocketBlast(s.x, s.z, t); V.shells.delete(id); }
+      continue;
+    }
     const sp = Math.hypot(s.vx, s.vz);
     const steps = Math.max(1, Math.ceil(sp * dt / 1.5));
     const h = dt / steps;
@@ -2413,7 +2450,7 @@ function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
   for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem)]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp]);
-  for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0]);
+  for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0)]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type]);
   const bw = [];
   for (const p of V.players.values()) if (p.wf) bw.push([p.id, p.wf]);
@@ -2941,18 +2978,31 @@ function syncVisuals(dt, t) {
     let m = shellMeshes.get(s.id);
     if (!m) {
       const ow = V.players.get(s.own);
-      const col = s.hm ? '#ff7a1a' : s.own >= 0 ? (ow ? ow.color : '#7df9ff') : ETYPES[ETYPE_IDS[s.et] || 'grunt'].color;
+      const col = s.gr ? '#ff4d2e' : s.hm ? '#ff7a1a' : s.own >= 0 ? (ow ? ow.color : '#7df9ff') : ETYPES[ETYPE_IDS[s.et] || 'grunt'].color;
       m = new THREE.Mesh(shellGeo, shellMatFor(col));
       if (s.own < 0 && s.et === 3) m.scale.set(2.2, 2.2, 1.2);
       if (s.own < 0 && s.et === 5) m.scale.set(3.2, 3.2, 1.8);
       if (s.mg) m.scale.set(0.45, 0.45, 0.5);
+      if (s.gr) m.scale.set(2.4, 2.4, 1.5);
       scene.add(m);
       shellMeshes.set(s.id, m);
     }
     m.position.set(s.x, s.y, s.z);
-    m.rotation.y = Math.atan2(s.vx, s.vz);
+    if (s.gr) {
+      grDir.set(s.vx, s.vy, s.vz).normalize();
+      m.quaternion.setFromUnitVectors(grZ, grDir);
+      let rg = grRings.get(s.id);
+      if (!rg) {
+        rg = new THREE.Mesh(grRingGeo, new THREE.MeshBasicMaterial({ color: 0xff4d2e, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+        rg.position.set(s.tx, 0.15, s.tz);
+        scene.add(rg);
+        grRings.set(s.id, rg);
+      }
+      rg.material.opacity = 0.45 + 0.3 * Math.sin(t * 14);
+    } else m.rotation.y = Math.atan2(s.vx, s.vz);
   }
   for (const [id, m] of [...shellMeshes.entries()]) if (!ss.has(id)) { scene.remove(m); shellMeshes.delete(id); }
+  for (const [id, rg] of [...grRings.entries()]) if (!ss.has(id)) { scene.remove(rg); grRings.delete(id); }
   const ps = new Set();
   for (const k of V.pickups.values()) {
     ps.add(k.id);
