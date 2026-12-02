@@ -3518,7 +3518,13 @@ function syncVisuals(dt, t) {
     updateShield(q, seen, t);
     if (!q.alive) { if (m) { m.visible = false; m.userData.wasAlive = false; } const lb = labels.get(q.id); if (lb) lb.style.display = 'none'; continue; }
     if (!m) { m = buildTank(q.color, 1, true); scene.add(m); tanks.set(key, m); }
-    if (m.userData.wasAlive !== true) { m.userData.wasAlive = true; m.position.set(q.foot ? q.px : q.x, 0, q.foot ? q.pz : q.z); if (!q.foot) { startMaterialize(m, q.color, 1, false); floorRipple(q.x, q.z, 0.8); } }
+    if (m.userData.wasAlive !== true) {
+      m.userData.wasAlive = true;
+      for (let zi = mzList.length - 1; zi >= 0; zi--) if (mzList[zi].m === m) { const zz = mzList[zi]; for (const mt of zz.mats) { mt.clippingPlanes = null; mt.needsUpdate = true; } scene.remove(zz.ring); zz.rm.dispose(); mzList.splice(zi, 1); }
+      for (const mt of m.userData.mats) { if (mt.opacity !== undefined) mt.opacity = 1; mt.clippingPlanes = null; }
+      m.visible = true;
+      if (m.userData.trk) m.userData.trk.lx = null;
+      m.position.set(q.foot ? q.px : q.x, 0, q.foot ? q.pz : q.z); if (!q.foot) { startMaterialize(m, q.color, 1, false); floorRipple(q.x, q.z, 0.8); } }
     m.visible = !(q.id === myId && hideSelf);
     const tx0 = q.foot ? q.px : q.x, tz0 = q.foot ? q.pz : q.z, tyw = q.foot ? q.pyaw : q.yaw;
     m.position.set(tx0, q.foot ? groundY(tx0, tz0) : q.y || 0, tz0);
