@@ -1460,6 +1460,7 @@ function updateWall(q) {
 }
 
 const shellGeo = new THREE.BoxGeometry(0.22, 0.22, 2.6);
+const grTrails = new Map(), GTR_N = 80, GTR_LIFE = 0.9;
 const grDir = new THREE.Vector3(), grZ = new THREE.Vector3(0, 0, 1);
 const grRingGeo = new THREE.RingGeometry(C.GR_BLAST - 0.6, C.GR_BLAST, 40).rotateX(-PI / 2);
 const shellMats = new Map();
@@ -2253,6 +2254,9 @@ function onHostMsg(c, m) {
   } else if (m.t === 'fire') {
     if (isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) { p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP); }
     hostFire(p, now());
+  } else if (m.t === 'gren') {
+    if (isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) { p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP); }
+    if (p.ride >= 0) hostGrenade(p, now());
   } else if (m.t === 'flare') {
     if (isFinite(m.x) && isFinite(m.z)) { p.x = m.x; p.z = m.z; }
     hostFlare(p, now());
@@ -2385,7 +2389,7 @@ function applySnap(m) {
     let s = V.shells.get(a[0]);
     if (!s) { s = { id: a[0], x: a[1], y: a[2], z: a[3] }; V.shells.set(a[0], s); if (a[7] === myId) dropGhosts(); }
     else { s.x += (a[1] - s.x) * 0.5; s.y = a[2]; s.z += (a[3] - s.z) * 0.5; }
-    s.vx = a[4]; s.vy = a[5]; s.vz = a[6]; s.own = a[7]; s.et = a[8]; s.mg = a[9] || 0; s.hm = a[10] || 0; s.gr = a[11] || 0; s.tx = a[12] || 0; s.tz = a[13] || 0;
+    s.vx = a[4]; s.vy = a[5]; s.vz = a[6]; s.own = a[7]; s.et = a[8]; s.mg = a[9] || 0; s.hm = a[10] || 0; s.gr = a[11] || 0; s.tx = a[12] || 0; s.tz = a[13] || 0; s.pg = a[14] || 0;
   }
   const gn = now();
   for (const [id, sh] of [...V.shells.entries()]) if (!ss.has(id) && !(sh.ghost && gn - sh.ghost < 0.4)) V.shells.delete(id);
@@ -2414,6 +2418,7 @@ function handleEvent(e) {
   const k = e[0];
   if (k === 'swap') { const sq = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.35, sq ? sq.color : undefined); Aud.tone(260, 0.18, 'sawtooth', 0.1 * vol(e[2], e[3]), 760); }
   else if (k === 'bike') { if (e[1] === myId && e[4]) rumble(220, 0.4, 0.3); const bv = vol(e[2], e[3]); const bs = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.5, bs ? bs.color : undefined); if (e[4]) Aud.tone(180, 0.35, 'sawtooth', 0.12 * bv, 900); else Aud.tone(700, 0.3, 'sawtooth', 0.1 * bv, 120); }
+  else if (k === 'gl') { const gv = vol(e[1], e[2]); Aud.fx('square', 160, 55, 0.22, 0.2 * gv); Aud.fxNoise(0.18, 0.12 * gv, 'lowpass', 900, 300, 1); if (e[3] === myId) rumble(90, 0.4, 0.5); }
   else if (k === 'mg') { if (e[3] !== myId) Aud.tone(240, 0.045, 'square', 0.05 * vol(e[1], e[2]), 110); }
   else if (k === 'dthrow') { const dv = vol(e[1], e[2]); Aud.tone(350, 0.24, 'triangle', 0.16 * dv, 1500); setTimeout(() => Aud.tone(500, 0.2, 'sine', 0.07 * dv, 900), 60); }
   else if (k === 'zap') { const zv = vol(e[1], e[2]); Aud.tone(1500, 0.32, 'sawtooth', 0.09 * zv, 200); setTimeout(() => Aud.tone(300, 0.3, 'square', 0.06 * zv, 90), 40); }
@@ -2741,6 +2746,41 @@ function mgFire(p, t) {
   V.shells.set(id, { id, x: d.x + f[0] * 2.4 - f[1] * ((p.id % 5) - 2) * 0.35, y: C.SHELL_Y + 0.9 + (d.y || 0), z: d.z + f[1] * 2.4 + f[0] * ((p.id % 5) - 2) * 0.35, vx: f[0] * C.MG_SPEED, vy: Math.tan(p.pitch) * C.MG_SPEED, vz: f[1] * C.MG_SPEED, life: C.MG_LIFE, own: p.id, et: -1, dmg: 0, pw: C.MG_PW, mg: 1 });
   emit(['mg', d.x, d.z, p.id]);
   return true;
+}
+function hostGrenade(p, t) {
+  const d = V.players.get(p.ride);
+  if (!d || !d.alive || !p.alive || t < (p.gT || 0) - 0.05) return false;
+  p.gT = t + 2;
+  const f = fwd(p.yaw);
+  let best = null, ba = 0.16;
+  for (const e of V.enemies.values()) {
+    if (e.fly) continue;
+    const dx = e.x - d.x, dz = e.z - d.z, dist = Math.hypot(dx, dz);
+    if (dist < 8 || dist > 95) continue;
+    const a = Math.abs(normA(Math.atan2(dx, dz) - p.yaw));
+    if (a < ba) { ba = a; best = e; }
+  }
+  const x0 = d.x + f[0] * 2.4, z0 = d.z + f[1] * 2.4, y0 = 2.8 + (d.y || 0);
+  let tx, tz;
+  if (best) { tx = best.x; tz = best.z; }
+  else { const rg = clamp(35 + p.pitch * 60, 12, 90); tx = d.x + f[0] * rg; tz = d.z + f[1] * rg; }
+  const T = clamp(Math.hypot(tx - x0, tz - z0) / 32, 0.9, 2.3);
+  const id = G.nextSid++;
+  V.shells.set(id, { id, x: x0, y: y0, z: z0, vx: (tx - x0) / T, vy: (C.GR_G * T * T / 2 - y0) / T, vz: (tz - z0) / T, life: T + 2, own: p.id, et: 0, dmg: 0, gr: 1, pg: 1, tx, tz });
+  emit(['gl', x0, z0, p.id]);
+  return true;
+}
+function grenBlast(s, t) {
+  const ow = V.players.get(s.own);
+  emit(['boom', s.x, s.z, 0, 1.9, ow ? ow.color : undefined]);
+  for (const e of [...V.enemies.values()]) {
+    const near = e.fly ? Math.hypot(e.x - s.x, FLY_Y - s.y, e.z - s.z) < 7 : Math.hypot(e.x - s.x, e.z - s.z) < 8;
+    if (!near) continue;
+    const dm = e.type === 'boss' ? 3 : e.type === 'flyer' ? 3 : e.type === 'heavy' ? 2 : 99;
+    e.hp -= dm;
+    emit(['dmg', e.x, e.fly ? FLY_Y : 2, e.z, Math.min(dm, 9) * 10, s.own, Math.max(0, e.hp / e.maxhp), 0, e.id]);
+    if (e.hp <= 0.001) killEnemy(e, ow, t);
+  }
 }
 function toggleFoot(p, t) {
   if (!p || !p.alive || p.spec) return;
@@ -3123,6 +3163,13 @@ function updateShells(dt, t) {
       s.vy -= C.GR_G * dt;
       s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
       s.life -= dt;
+      if (s.pg) {
+        let hit = s.y <= 0.3 || s.life <= 0;
+        if (!hit && s.vy < 0 && s.y < 3) for (const e of V.enemies.values()) if (!e.fly && Math.hypot(e.x - s.x, e.z - s.z) < 2.2) { hit = true; break; }
+        if (!hit) for (const e of V.enemies.values()) if (e.fly && Math.hypot(e.x - s.x, FLY_Y - s.y, e.z - s.z) < 3.5) { hit = true; break; }
+        if (hit) { s.y = Math.max(s.y, 0.3); grenBlast(s, t); V.shells.delete(id); }
+        continue;
+      }
       if (s.y <= 0.3 || s.life <= 0) { rocketBlast(s.x, s.z, t); V.shells.delete(id); }
       continue;
     }
@@ -3300,7 +3347,7 @@ function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
   for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp]);
-  for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0)]);
+  for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0), s.pg ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type]);
   const bw = [];
   for (const p of V.players.values()) if (p.wf) bw.push([p.id, p.wf]);
@@ -3447,6 +3494,7 @@ function pollPad() {
   res.fire = onFt ? b(7) : (b(0) || b(4) || b(5) || b(7));
   res.run = onFt ? b(10) : (b(6) || b(10));
   res.block = onFt && b(6);
+  res.gren = !!(mp && mp.alive && mp.ride >= 0 && b(6));
   res.jump = onFt && b(0);
   res.crouch = onFt && b(1);
   res.roster = b(8);
@@ -3626,6 +3674,13 @@ function localUpdate(dt, t) {
       Aud.tone(240, 0.045, 'square', 0.07, 110);
       rumble(45, 0, 0.3);
     }
+    if ((input.rmb || pad.gren) && t >= (p.gT || 0)) {
+      if (isHost) hostGrenade(p, t);
+      else {
+        p.gT = t + 2;
+        if (conn && conn.open) conn.send({ t: 'gren', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch) });
+      }
+    }
   } else if (p.foot) {
     if (wantFire && !p.bike && !p.blk && p.ds === 0 && t >= p.nextFire) {
       p.nextFire = t + 0.25;
@@ -3661,7 +3716,7 @@ function smoothClient(dt) {
     e.x += (e.nx - e.x) * k; e.z += (e.nz - e.z) * k;
     e.yaw += normA(e.nyaw - e.yaw) * k; e.ty += normA(e.nty - e.ty) * k;
   }
-  for (const s of V.shells.values()) { s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; }
+  for (const s of V.shells.values()) { if (s.gr) s.vy -= C.GR_G * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; }
 }
 
 const shieldIco = new THREE.IcosahedronGeometry(1, 2);
@@ -3995,12 +4050,13 @@ function syncVisuals(dt, t) {
     let m = shellMeshes.get(s.id);
     if (!m) {
       const ow = V.players.get(s.own);
-      const col = s.gr ? '#ff4d2e' : s.hm ? '#ff7a1a' : s.own >= 0 ? (ow ? ow.color : '#7df9ff') : ETYPES[ETYPE_IDS[s.et] || 'grunt'].color;
+      const col = s.pg ? (ow ? ow.color : '#7df9ff') : s.gr ? '#ff4d2e' : s.hm ? '#ff7a1a' : s.own >= 0 ? (ow ? ow.color : '#7df9ff') : ETYPES[ETYPE_IDS[s.et] || 'grunt'].color;
       m = new THREE.Mesh(shellGeo, shellMatFor(col));
       if (s.own < 0 && s.et === 3) m.scale.set(2.2, 2.2, 1.2);
       if (s.own < 0 && s.et === 5) m.scale.set(3.2, 3.2, 1.8);
       if (s.mg) m.scale.set(0.45, 0.45, 0.5);
-      if (s.gr) m.scale.set(2.4, 2.4, 1.5);
+      if (s.pg) m.scale.set(2.6, 2.6, 1.3);
+      else if (s.gr) m.scale.set(2.4, 2.4, 1.5);
       scene.add(m);
       shellMeshes.set(s.id, m);
     }
@@ -4010,15 +4066,46 @@ function syncVisuals(dt, t) {
       m.quaternion.setFromUnitVectors(grZ, grDir);
       let rg = grRings.get(s.id);
       if (!rg) {
-        rg = new THREE.Mesh(grRingGeo, new THREE.MeshBasicMaterial({ color: 0xff4d2e, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+        const pgo = s.pg ? V.players.get(s.own) : null;
+        rg = new THREE.Mesh(grRingGeo, new THREE.MeshBasicMaterial({ color: pgo ? new THREE.Color(pgo.color) : 0xff4d2e, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
         rg.position.set(s.tx, 0.15, s.tz);
         scene.add(rg);
         grRings.set(s.id, rg);
       }
       rg.material.opacity = 0.45 + 0.3 * Math.sin(t * 14);
+      if (s.pg) {
+        let tr = grTrails.get(s.id);
+        if (!tr) {
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(GTR_N * 3), 3));
+          geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(GTR_N * 3), 3));
+          const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+          line.frustumCulled = false;
+          scene.add(line);
+          const pw = V.players.get(s.own);
+          tr = { geo, line, pts: [], col: new THREE.Color(pw ? pw.color : '#7df9ff') };
+          grTrails.set(s.id, tr);
+        }
+        tr.pts.push({ x: s.x, y: s.y, z: s.z, t });
+      }
     } else m.rotation.y = Math.atan2(s.vx, s.vz);
   }
   for (const [id, m] of [...shellMeshes.entries()]) if (!ss.has(id)) { scene.remove(m); shellMeshes.delete(id); }
+  for (const [id, tr] of [...grTrails.entries()]) {
+    const live = ss.has(id);
+    while (tr.pts.length && t - tr.pts[0].t > GTR_LIFE) tr.pts.shift();
+    if (!live && !tr.pts.length) { scene.remove(tr.line); tr.geo.dispose(); tr.line.material.dispose(); grTrails.delete(id); continue; }
+    const pa = tr.geo.attributes.position.array, ca = tr.geo.attributes.color.array, n = tr.pts.length;
+    for (let i = 0; i < GTR_N; i++) {
+      const q = tr.pts[Math.min(i, n - 1)] || { x: 0, y: -50, z: 0, t };
+      const a = i < n ? Math.max(0, 1 - (t - q.t) / GTR_LIFE) : 0;
+      pa[i * 3] = q.x; pa[i * 3 + 1] = q.y; pa[i * 3 + 2] = q.z;
+      ca[i * 3] = tr.col.r * a; ca[i * 3 + 1] = tr.col.g * a; ca[i * 3 + 2] = tr.col.b * a;
+    }
+    tr.geo.attributes.position.needsUpdate = true;
+    tr.geo.attributes.color.needsUpdate = true;
+    tr.geo.setDrawRange(0, Math.max(0, n));
+  }
   for (const [id, rg] of [...grRings.entries()]) if (!ss.has(id)) { scene.remove(rg); grRings.delete(id); }
   const ps = new Set();
   for (const k of V.pickups.values()) {
@@ -4188,7 +4275,7 @@ function updateHud(dt) {
   const lostFade = clamp(lostLeft / 0.8, 0, 1);
   let hint = '';
   if (!isTouch && p.alive && !p.spec) {
-    if (p.ride >= 0) hint = 'GUNNER: aim and fire the machine gun, F / X to jump out';
+    if (p.ride >= 0) hint = 'GUNNER: left click machine gun, right click grenade (' + ((p.gT || 0) > now() ? 'reloading' : 'ready') + '), F / X to jump out';
     else if (p.bike) hint = 'LIGHT CYCLE: its wall destroys enemies. Q / Y or F / X to park it';
     else if (p.foot) {
       const nd = Math.hypot(p.x - p.px, p.z - p.pz) < 8 ? null : nearbyDriver(p);
