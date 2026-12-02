@@ -2350,7 +2350,9 @@ function hitPlayer(p, dmg, t, et) {
   if (p.life <= 0) {
     emit(['pdie', p.id, et === undefined ? -1 : et]);
     ejectGunner(p);
-    p.life = 0; p.alive = false; p.foot = false; p.bike = false; p.ds = 0; p.deaths++; p.respawnAt = t + C.RESPAWN; p.rem = C.RESPAWN;
+    p.life = 0; p.alive = false; p.foot = false; p.bike = false; p.ds = 0; p.deaths++;
+    const solo = V.players.size <= 1;
+    p.respawnAt = solo ? t : t + C.RESPAWN; p.rem = solo ? 0 : C.RESPAWN;
     p.combo = 0; p.homeShots = 0; p.rapidShots = 0; p.tripleShots = 0; p.shieldUntil = 0; p.shieldHp = 0; p.nitroUntil = 0; p.nitroFuel = 0;
     emit(['boom', p.x, p.z, 1, 1.4, p.color]);
   } else emit(['boom', p.x, p.z, 1, 0.5, p.color]);
@@ -2579,7 +2581,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') Aud.toggleMute();
   if (e.code === 'KeyB') { bloomOn = !bloomOn; store.set('tw_bloom', bloomOn ? '1' : '0'); }
   if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
-  if (e.code !== 'Tab') requestRespawn();
+  if (e.code !== 'Tab' && !e.repeat) requestRespawn();
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); input.mouse = false; });
