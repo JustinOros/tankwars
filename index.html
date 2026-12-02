@@ -75,6 +75,15 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #roster .rp.down{opacity:.75}
 #cross{position:absolute;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-50%);border:1px solid #7df9ffaa;border-radius:50%;box-shadow:0 0 8px #00e5ff88}
 #cross:before,#cross:after{content:"";position:absolute;background:#e8ffff;box-shadow:0 0 6px #00e5ff}
+#hitm{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;opacity:0}
+#hitm i{position:absolute;width:9px;height:2px;left:-4.5px;top:-1px;background:#fff;box-shadow:0 0 6px #00e5ff}
+#hitm i:nth-child(1){transform:rotate(45deg) translateX(-17px)}
+#hitm i:nth-child(2){transform:rotate(135deg) translateX(-17px)}
+#hitm i:nth-child(3){transform:rotate(225deg) translateX(-17px)}
+#hitm i:nth-child(4){transform:rotate(315deg) translateX(-17px)}
+#hitm.on{animation:hitm .22s ease-out}
+#hitm.kill i{background:#ff3b3b;box-shadow:0 0 8px #ff3b3b;width:15px}
+@keyframes hitm{0%{opacity:1;transform:scale(calc(1.5*var(--s,1)))}100%{opacity:0;transform:scale(calc(0.85*var(--s,1)))}}
 #cross:before{left:14px;top:-6px;width:2px;height:42px}
 #cross:after{top:14px;left:-6px;height:2px;width:42px}
 #rotateMsg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(22px,7vw,44px);font-weight:bold;color:#7df9ff;text-shadow:0 0 18px #00e5ff,0 0 4px #000;background:rgba(0,10,18,0.55);z-index:50;opacity:0;pointer-events:none;transition:opacity .4s}
@@ -147,6 +156,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="feed"></div>
 <div id="dmgLayer"></div>
 <div id="cross"></div>
+<div id="hitm"><i></i><i></i><i></i><i></i></div>
 <div id="banner"></div>
 <div id="rotateMsg">TURN YOUR PHONE SIDEWAYS</div>
 <div id="stats" class="hidden"></div>
@@ -466,6 +476,20 @@ const Aud = {
     if (!this.ctx) return;
     this.fx('sawtooth', 120, 2000, 0.45, 0.14 * v);
     this.fxNoise(0.45, 0.2 * v, 'bandpass', 600, 6000, 2);
+  },
+  hitSnd(v = 1, pitch = 1, kind = 0) {
+    if (!this.ctx) return;
+    const f = 900 * pitch;
+    this.fx('square', f * 1.8, f * 0.5, 0.07, 0.22 * v);
+    this.fx('sawtooth', f * 0.6, f * 0.2, 0.1, 0.18 * v);
+    this.fxNoise(0.05, 0.25 * v, 'bandpass', 3000, 1200, 2);
+    if (kind === 1) { this.fx('sine', 2400, 2300, 0.35, 0.15 * v); this.fx('sine', 3610, 3590, 0.28, 0.1 * v); }
+  },
+  crunch(v = 1) {
+    if (!this.ctx) return;
+    this.fx('sawtooth', 220, 40, 0.3, 0.4 * v);
+    this.fxNoise(0.3, 0.5 * v, 'lowpass', 3500, 200, 1);
+    for (let i = 0; i < 5; i++) setTimeout(() => this.fx('square', rand(300, 1800), rand(60, 400), 0.04, 0.16 * v), i * 30);
   },
   bikeHumOff() {
     if (!this.ctx || !this.bikeNodes) return;
@@ -1330,6 +1354,7 @@ const GRID_W = { boss: 5, heavy: 2, arty: 1.5 };
 const badC = new THREE.Color(1, 0.12, 0.08), goodG = new THREE.Color(0.2, 1, 0.4), goodC = new THREE.Color(0, 0.78, 1), tmpC = new THREE.Color();
 const ePos = [];
 function tronUpdate(dt, t) {
+  updateHitFx(dt);
   for (let i = dzList.length - 1; i >= 0; i--) {
     const f = dzList[i];
     f.t += dt;
@@ -1409,6 +1434,76 @@ function tronUpdate(dt, t) {
     }
     circ.pts.geometry.attributes.position.needsUpdate = true;
   }
+}
+const hitList = [], hitShardGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22), WHITE = new THREE.Color(1, 1, 1);
+function hitFx(x, y, z, color, kind, big) {
+  const c = new THREE.Color(color);
+  const fm = new THREE.SpriteMaterial({ map: getHaloTex(), color: c.clone().lerp(WHITE, 0.5), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
+  const fl = new THREE.Sprite(fm);
+  fl.position.set(x, y, z);
+  fl.scale.setScalar(2);
+  scene.add(fl);
+  const sm = new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(2), transparent: true });
+  const shards = [];
+  const n = big ? 12 : 7;
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(hitShardGeo, sm);
+    m.position.set(x, y, z);
+    const a = rand(0, 2 * PI), sp = rand(6, 15);
+    shards.push({ m, vx: Math.cos(a) * sp, vy: rand(2, 9), vz: Math.sin(a) * sp });
+    scene.add(m);
+  }
+  let ring = null, rm = null;
+  if (kind === 1) {
+    rm = new THREE.MeshBasicMaterial({ color: 0xbfefff, transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    ring = new THREE.Mesh(ringGeo, rm);
+    ring.position.set(x, 0.2, z);
+    scene.add(ring);
+  }
+  hitList.push({ fl, fm, shards, sm, ring, rm, t: 0, big });
+}
+function updateHitFx(dt) {
+  for (let i = hitList.length - 1; i >= 0; i--) {
+    const h = hitList[i];
+    h.t += dt;
+    h.fl.scale.setScalar(2 + h.t * (h.big ? 60 : 40));
+    h.fm.opacity = Math.max(0, 1 - h.t / 0.2);
+    for (const q of h.shards) {
+      q.m.position.x += q.vx * dt; q.m.position.z += q.vz * dt;
+      q.vy -= 30 * dt;
+      q.m.position.y = Math.max(0.1, q.m.position.y + q.vy * dt);
+      q.m.scale.setScalar(Math.max(0.01, 1 - h.t / 0.45));
+    }
+    if (h.ring) { h.ring.scale.setScalar(1 + h.t * 50); h.rm.opacity = Math.max(0, 1 - h.t / 0.35); }
+    if (h.t > 0.5) {
+      scene.remove(h.fl);
+      for (const q of h.shards) scene.remove(q.m);
+      if (h.ring) { scene.remove(h.ring); h.rm.dispose(); }
+      h.fm.dispose(); h.sm.dispose();
+      hitList.splice(i, 1);
+    }
+  }
+}
+function hitMarker(kill) {
+  const hm = $('hitm');
+  const p = me();
+  hm.style.setProperty('--s', 1 + 0.12 * Math.min(p ? p.cb || 0 : 0, 5));
+  hm.classList.toggle('kill', !!kill);
+  hm.classList.remove('on');
+  void hm.offsetWidth;
+  hm.classList.add('on');
+}
+function hitReact(e, op) {
+  const eid = e[8], en = eid !== undefined ? V.enemies.get(eid) : null;
+  const frac = e[6] === undefined ? 1 : e[6], kind = e[7] || 0;
+  const big = !!en && (en.type === 'heavy' || en.type === 'boss');
+  hitFx(e[1], e[2], e[3], op ? op.color : '#ffffff', kind, big);
+  floorRipple(e[1], e[3], 0.35);
+  const m = eid !== undefined ? tanks.get('e' + eid) : null;
+  if (m) { m.userData.hitT = now(); m.userData.hitBig = big; }
+  const mine = e[5] === myId;
+  if (kind !== 2) Aud.hitSnd(mine ? 1 : 0.3 * vol(e[1], e[3]), 1 + (1 - frac) * 0.8, kind);
+  if (mine) { rumble(60, 0.2, 0.5); hitMarker(false); }
 }
 function updateFx(dt) {
   for (let i = fx.length - 1; i >= 0; i--) {
@@ -2093,6 +2188,7 @@ function handleEvent(e) {
   else if (k === 'zap') { const zv = vol(e[1], e[2]); Aud.tone(1500, 0.32, 'sawtooth', 0.09 * zv, 200); setTimeout(() => Aud.tone(300, 0.3, 'square', 0.06 * zv, 90), 40); }
   else if (k === 'dz') { spawnDerez(e[1], e[2], e[3], e[4], e[5]); Aud.derezz(vol(e[1], e[2])); }
   else if (k === 'kill') {
+    if (e[1] === myId) { hitMarker(true); Aud.crunch(1); rumble(160, 0.7, 0.8); }
     const kp = V.players.get(e[1]);
     feedAdd((kp ? kp.name : 'Someone') + ' destroyed ' + (e[2] === 'boss' ? 'the BOSS' : 'a ' + e[2]), kp ? kp.color : '#ff9a3d');
   }
@@ -2101,7 +2197,7 @@ function handleEvent(e) {
     const dp = V.players.get(e[1]);
     feedAdd((dp ? dp.name : 'Someone') + ' was destroyed' + (e[2] >= 0 ? ' by a ' + ETYPE_IDS[e[2]] : ''), dp ? dp.color : '#ff9a3d');
   }
-  else if (k === 'dmg') { const op = V.players.get(e[5]); addDmg(e[1], e[2], e[3], e[4], op ? op.color : '#ffffff'); }
+  else if (k === 'dmg') { const op = V.players.get(e[5]); addDmg(e[1], e[2], e[3], e[4], op ? op.color : '#ffffff'); hitReact(e, op); }
   else if (k === 'cannon') { if (e[3] !== myId) { const cv = vol(e[1], e[2]); if (e[3] >= 0) Aud.cannon(cv); else Aud.enemyShot(e[4] === undefined ? 0 : e[4], cv); } }
   else if (k === 'boom') { spawnBoom(e[1], e[2], e[3], e[4], e[5]); floorRipple(e[1], e[2], -clamp(e[4] || 1, 0.4, 1.2)); Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
   else if (k === 'spark') { spawnBoom(e[1], e[2], 0, 0.3, e[3]); }
@@ -2466,7 +2562,7 @@ function updateWalls(t) {
       if (e.type === 'heavy' || e.type === 'boss') {
         e.wallT = t + 0.4;
         e.hp -= 1.5;
-        emit(['dmg', e.x, 3, e.z, 15, w.p.id]);
+        emit(['dmg', e.x, 3, e.z, 15, w.p.id, Math.max(0, e.hp / e.maxhp), 2, e.id]);
         if (e.hp <= 0.001) killEnemy(e, w.p, t);
         else emit(['spark', e.x, e.z, w.p.color]);
       } else { emit(['zap', e.x, e.z]); killEnemy(e, w.p, t); }
@@ -2517,7 +2613,7 @@ function stepDisc(p, dt, t) {
     if (segDist(e.x, e.z, ox, oz, p.dx, p.dz) < r) {
       p.dhit.add(e.id);
       e.hp--;
-      emit(['dmg', p.dx, p.dy, p.dz, 10, p.id]);
+      emit(['dmg', p.dx, p.dy, p.dz, 10, p.id, Math.max(0, e.hp / e.maxhp), 1, e.id]);
       if (e.hp <= 0) killEnemy(e, p, t); else emit(['spark', p.dx, p.dz, p.color]);
       if (p.ds === 1) p.ds = 2;
       break;
@@ -2768,7 +2864,7 @@ function updateShells(dt, t) {
           if (segDist(e.x, e.z, ox, oz, s.x, s.z) < (ETYPES[e.type].hit || C.HIT_R * e.sc)) {
             gone = true;
             e.hp -= (s.pw || 1);
-            emit(['dmg', s.x, clamp(s.y, 1, 14), s.z, Math.round((s.pw || 1) * 10), s.own]);
+            emit(['dmg', s.x, clamp(s.y, 1, 14), s.z, Math.round((s.pw || 1) * 10), s.own, Math.max(0, e.hp / e.maxhp), 0, e.id]);
             if (e.hp <= 0.001) killEnemy(e, V.players.get(s.own), t);
             else emit(['spark', s.x, s.z]);
             break;
@@ -3385,6 +3481,18 @@ function syncVisuals(dt, t) {
     for (const mt of m.userData.mats) mt.opacity = op;
     m.position.set(e.x, T.fly ? Math.sin(t * 1.4 + e.id) * 0.6 : 0, e.z);
     m.rotation.y = e.yaw;
+    {
+      const ud = m.userData, hd = ud.hitBig ? 0.3 : 0.16;
+      let hk = clamp(1 - (t - (ud.hitT || -9)) / hd, 0, 1);
+      if (hk > 0 && ud.hitBig && Math.floor(t * 40) % 2) hk *= 0.4;
+      if (hk > 0 || ud.hitOn) {
+        ud.hitOn = hk > 0;
+        if (ud.lineM && ud.baseC) { ud.lineM.color.copy(ud.baseC).lerp(WHITE, hk); ud.glowM.color.copy(ud.baseC).lerp(WHITE, hk); }
+        m.position.x += (Math.random() - 0.5) * 0.5 * hk;
+        m.position.z += (Math.random() - 0.5) * 0.5 * hk;
+        m.scale.setScalar(T.sc * (1 + 0.07 * hk));
+      }
+    }
     if (!T.fly && m.visible) animTracks(m, e.x, e.z, e.yaw);
     if (!T.fly) { updateTrail({ alive: true, foot: false, x: e.x, z: e.z }, t, 'e' + e.id, T.color, 0.28 * Math.max(1, T.sc)); const etr = trails.get('e' + e.id); if (etr) etr.mesh.visible = m.visible; }
     if (m.userData.turret) m.userData.turret.rotation.y = normA(e.ty - e.yaw);
