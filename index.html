@@ -1936,10 +1936,10 @@ function groundY(x, z) {
   for (const o of obs) if (o.k) { const h = slopeH(o, x, z); if (h > g) g = h; }
   return g;
 }
-const boxMargin = p => p.air ? 0.8 : 0.25;
+const boxMargin = p => (p.air || p.fair) ? 0.8 : 0.25;
 function boxTop(p, x, z) {
   let g = 0;
-  if (!p.bike) return g;
+  if (!p.bike && !p.foot) return g;
   const m = boxMargin(p), y = p.y || 0;
   for (const o of obs) {
     if (o.k || o.h <= g || y < o.h - m) continue;
@@ -1948,10 +1948,10 @@ function boxTop(p, x, z) {
   return g;
 }
 function boxHit(x, z, r, self) {
-  const m = self && self.bike ? boxMargin(self) : 0, sy = self ? (self.y || 0) : 0;
+  const m = self && (self.bike || self.foot) ? boxMargin(self) : 0, sy = self ? (self.y || 0) : 0;
   for (const o of obs) {
     if (o.k) continue;
-    if (self && self.bike && sy >= o.h - m) continue;
+    if (self && (self.bike || self.foot) && sy >= o.h - m) continue;
     const dx = Math.max(Math.abs(x - o.x) - o.hw, 0), dz = Math.max(Math.abs(z - o.z) - o.hd, 0);
     if (dx * dx + dz * dz < r * r) return o;
   }
@@ -1961,8 +1961,9 @@ function stepElev(p, dt) {
   if (!p.alive || p.ride >= 0) { p.y = 0; p.air = false; p.fair = false; p.vy = 0; p.gvy = 0; return; }
   let g = groundY(p.x, p.z);
   let onB = false;
-  if (p.bike) { const bt = boxTop(p, p.x, p.z); if (bt > g) { g = bt; onB = true; } }
-  if (!p.bike) p.onBox = false;
+  if (p.bike || p.foot) { const bt = boxTop(p, p.x, p.z); if (bt > g) { g = bt; onB = true; } }
+  if (!p.bike && !p.foot) p.onBox = false;
+  if (p.foot && !p.bike && p.onBox && !onB && !p.fair && g < p.y - 0.05) { p.onBox = false; p.fair = true; p.vy = 0; p.gvy = 0; return; }
   if (!p.bike && !p.foot) {
     if (g >= p.y) { p.y = g; p.vy = 0; }
     else { p.vy = Math.min(0, p.vy) - C.GRAV * dt; p.y = Math.max(g, p.y + p.vy * dt); if (p.y <= g) p.vy = 0; }
@@ -1975,7 +1976,7 @@ function stepElev(p, dt) {
     p.y += p.vy * dt;
     if (p.y <= g && p.vy <= 0) {
       const hard = -p.vy;
-      p.y = g; p.fair = false; p.vy = 0; p.gvy = 0;
+      p.y = g; p.fair = false; p.vy = 0; p.gvy = 0; p.onBox = onB;
       if (hard > 3) { Aud.tone(110, 0.08, 'sine', 0.14, 60); if (hard > 7) rumble(40, 0.2, 0.2); }
     }
     return;
@@ -2021,6 +2022,7 @@ function stepElev(p, dt) {
   } else p.pgv = 0;
   p.gvy = ng;
   p.y = g;
+  if (p.foot && !p.bike) p.air = false;
 }
 function obsHit(x, z, r) {
   for (const o of obs) {
