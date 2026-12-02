@@ -53,11 +53,11 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #hud::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,#00e5ff0a 0 1px,transparent 1px 3px)}
 #hud::after{content:'';position:absolute;inset:6px;background:linear-gradient(#00e5ffaa,#00e5ffaa) top left/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) top left/2px 26px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) top right/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) top right/2px 26px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom left/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom left/2px 26px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom right/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom right/2px 26px no-repeat;filter:drop-shadow(0 0 4px #00e5ff)}
 .hud-t,#board{letter-spacing:3px}
-#feed{position:absolute;top:226px;right:10px;width:230px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:13px;pointer-events:none}
-#feed div{padding:2px 8px;background:#00101acc;border-right:4px solid #fff;color:#e8ffff;text-shadow:0 0 6px #000;transition:opacity .5s;max-width:100%;text-align:right}
+#feed{position:absolute;top:226px;right:10px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:13px;pointer-events:none}
+#feed div{padding:2px 8px;background:#00101acc;border-right:4px solid #fff;color:#e8ffff;text-shadow:0 0 6px #000;transition:opacity .5s;white-space:nowrap;text-align:right}
 #dmgLayer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #dmgLayer span{position:absolute;left:0;top:0;font-weight:bold;font-size:18px;text-shadow:0 0 6px #000,0 0 10px currentColor;will-change:transform}
-@media (pointer:coarse){#feed{font-size:11px;width:180px;top:196px}#dmgLayer span{font-size:14px}}
+@media (pointer:coarse){#feed{font-size:11px;top:196px}#dmgLayer span{font-size:14px}}
 #board{position:absolute;top:66px;left:16px;font-size:14px;line-height:1.5;text-shadow:0 0 6px #000;min-width:176px}
 #board .me{color:#fff}
 #codeBar{position:absolute;top:6px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-size:14px;color:#8fd7e6;z-index:10;pointer-events:auto;text-shadow:0 0 6px #00e5ff}
