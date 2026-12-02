@@ -3105,11 +3105,17 @@ function moveEnemy(e, dist) {
   return false;
 }
 
+function boxUnder(p) {
+  const y = p.y || 0;
+  if (y < 1) return null;
+  for (const o of obs) if (!o.k && Math.abs(y - o.h) < 0.5 && Math.abs(p.x - o.x) <= o.hw + 0.3 && Math.abs(p.z - o.z) <= o.hd + 0.3) return o;
+  return null;
+}
 function flyerFire(e, T, tg) {
   const dx = tg.x - e.x, dz = tg.z - e.z;
   const d = Math.max(1, Math.hypot(dx, dz));
   const id = G.nextSid++;
-  V.shells.set(id, { id, x: e.x, y: FLY_Y, z: e.z, vx: dx / d * T.sv, vy: (C.SHELL_Y + (tg.foot ? 0 : tg.y || 0) - FLY_Y) * T.sv / d, vz: dz / d * T.sv, life: C.SHELL_LIFE, own: -1, et: T.id, dmg: T.dmg });
+  V.shells.set(id, { id, x: e.x, y: FLY_Y, z: e.z, vx: dx / d * T.sv, vy: (C.SHELL_Y + (tg.foot && !boxUnder(tg) ? 0 : tg.y || 0) - FLY_Y) * T.sv / d, vz: dz / d * T.sv, life: C.SHELL_LIFE, own: -1, et: T.id, dmg: T.dmg, ob: boxUnder(tg) });
   emit(['cannon', e.x, e.z, -1, T.id]);
 }
 function droneFire(e, T, tg) {
@@ -3117,7 +3123,7 @@ function droneFire(e, T, tg) {
   const dx = tx - e.x, dz = tz - e.z;
   const d = Math.max(1, Math.hypot(dx, dz));
   const id = G.nextSid++;
-  V.shells.set(id, { id, x: e.x, y: FLY_Y - 0.5, z: e.z, vx: dx / d * T.sv, vy: (C.SHELL_Y + (tg.foot ? 0 : tg.y || 0) - FLY_Y + 0.5) * T.sv / d, vz: dz / d * T.sv, life: C.SHELL_LIFE, own: -1, et: T.id, dmg: T.dmg });
+  V.shells.set(id, { id, x: e.x, y: FLY_Y - 0.5, z: e.z, vx: dx / d * T.sv, vy: (C.SHELL_Y + (tg.foot && !boxUnder(tg) ? 0 : tg.y || 0) - FLY_Y + 0.5) * T.sv / d, vz: dz / d * T.sv, life: C.SHELL_LIFE, own: -1, et: T.id, dmg: T.dmg, ob: boxUnder(tg) });
   emit(['cannon', e.x, e.z, -1, T.id]);
 }
 function updateDrone(e, T, dt, best, bd, last) {
@@ -3344,7 +3350,7 @@ function updateShells(dt, t) {
       s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h;
       if (s.y < 0) { gone = true; break; }
       const o = obsHit(s.x, s.z, 0.35);
-      if (o && s.y < (o.k ? slopeH(o, s.x, s.z) : o.h)) { emit(['spark', s.x, s.z, o.c]); gone = true; break; }
+      if (o && o !== s.ob && s.y < (o.k ? slopeH(o, s.x, s.z) : o.h)) { emit(['spark', s.x, s.z, o.c]); gone = true; break; }
       if (s.y > 13) continue;
       if (s.own >= 0) {
         for (const e of V.enemies.values()) {
@@ -3363,7 +3369,7 @@ function updateShells(dt, t) {
         for (const p of V.players.values()) {
           if (p.ride >= 0) continue;
           const rel = s.y - (p.y || 0);
-          if (rel > 4 || (!p.foot && !p.bike && rel < -0.5) || (p.foot && !p.bike && (p.y || 0) - groundY(p.x, p.z) > 0.4)) continue;
+          if (rel > 4 || (!p.foot && !p.bike && rel < -0.5) || (p.foot && !p.bike && !boxUnder(p) && (p.y || 0) - groundY(p.x, p.z) > 0.4)) continue;
           if (p.alive && segDist(p.x, p.z, ox, oz, s.x, s.z) < (p.foot ? C.RUN_HIT * (p.crouch ? 0.7 : 1) : C.HIT_R)) {
             gone = true;
             const sl = Math.hypot(s.vx, s.vz) || 1, fv = fwd(p.yaw);
