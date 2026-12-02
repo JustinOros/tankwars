@@ -360,9 +360,10 @@ const Aud = {
       this.fx('sine', 100 * r, 45 * r, 0.3, 0.5 * v);
     }
   },
-  bikeHum(on, sp) {
+  bikeHum(on, sp, key = 'me', v = 1) {
     if (!this.ctx) return;
-    let b = this.bikeNodes;
+    if (!this.bikeNodes) this.bikeNodes = {};
+    let b = this.bikeNodes[key];
     if (!b) {
       const c = this.ctx;
       const o1 = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), g2 = c.createGain();
@@ -371,14 +372,19 @@ const Aud = {
       g.gain.value = 0; g2.gain.value = 0.6;
       o1.connect(f); o2.connect(g2); g2.connect(f); f.connect(g); g.connect(this.sfxGain);
       o1.start(); o2.start();
-      b = this.bikeNodes = { o1, o2, f, g };
+      b = this.bikeNodes[key] = { o1, o2, f, g };
     }
     const t = this.ctx.currentTime;
     const fr = 95 + sp * 190;
     b.o1.frequency.setTargetAtTime(fr, t, 0.09);
     b.o2.frequency.setTargetAtTime(fr * 2.01, t, 0.09);
     b.f.frequency.setTargetAtTime(500 + sp * 2200, t, 0.1);
-    b.g.gain.setTargetAtTime(on ? 0.05 + sp * 0.08 : 0, t, 0.12);
+    b.g.gain.setTargetAtTime(on ? (0.05 + sp * 0.08) * v : 0, t, 0.12);
+  },
+  bikeHumOff() {
+    if (!this.ctx || !this.bikeNodes) return;
+    const t = this.ctx.currentTime;
+    for (const k in this.bikeNodes) this.bikeNodes[k].g.gain.setTargetAtTime(0, t, 0.08);
   },
   loop(k, on, vol = 1) {
     const w = this.want[k];
@@ -677,6 +683,7 @@ function buildMG(color) {
   g.userData = { piv };
   return g;
 }
+const riderEdgeCache = new Map();
 function buildBike(color) {
   const root = new THREE.Group();
   const g = new THREE.Group();
@@ -699,9 +706,19 @@ function buildBike(color) {
   const tireGeo = new THREE.CylinderGeometry(0.7, 0.7, 0.3, 24);
   const hubGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.04, 12);
   const rimGeo = new THREE.EdgesGeometry(new THREE.CylinderGeometry(0.7, 0.7, 0.02, 24));
+  const wheels = [];
   const wheel = z => {
     const w = new THREE.Group();
     w.position.set(0, 0.7, z);
+    for (const sx of [-1, 1]) {
+      const sa = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.3, 0.07), glowM);
+      sa.position.x = sx * 0.16;
+      w.add(sa);
+      const sb = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.07, 1.3), glowM);
+      sb.position.x = sx * 0.16;
+      w.add(sb);
+    }
+    wheels.push(w);
     const tire = new THREE.Mesh(tireGeo, tireM);
     tire.rotation.z = PI / 2;
     w.add(tire);
@@ -738,7 +755,17 @@ function buildBike(color) {
   u.back.visible = false;
   u.baton.visible = false;
   rider.position.set(0, C.BIKE_SCALE * 0.98 - 1.72 * C.FOOT_SCALE, C.BIKE_SCALE * 0.5);
+  const rl = new THREE.LineBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.5) });
+  const rmeshes = [];
+  rider.traverse(o => { if (o.isMesh && o.material && o.material.isMeshLambertMaterial) rmeshes.push(o); });
+  for (const o of rmeshes) {
+    o.material.emissive.set(color).multiplyScalar(0.2);
+    let eg = riderEdgeCache.get(o.geometry);
+    if (!eg) { eg = new THREE.EdgesGeometry(o.geometry, 35); riderEdgeCache.set(o.geometry, eg); }
+    o.add(new THREE.LineSegments(eg, rl));
+  }
   root.add(rider);
+  root.userData = { wheels, lx: null, lz: null };
   root.scale.setScalar(C.BIKE_SIZE);
   return root;
 }
@@ -1427,6 +1454,16 @@ function applySnap(m) {
   for (const e of m.ev) handleEvent(e);
 }
 
+function rumble(ms, strong, weak) {
+  if (!padMode || !navigator.getGamepads) return;
+  for (const g of navigator.getGamepads()) {
+    if (g && g.connected && g.mapping === 'standard') {
+      const a = g.vibrationActuator;
+      if (a && a.playEffect) { try { a.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch (e) {} }
+      break;
+    }
+  }
+}
 function vol(x, z) {
   const p = me();
   if (!p) return 1;
@@ -1435,7 +1472,7 @@ function vol(x, z) {
 function handleEvent(e) {
   const k = e[0];
   if (k === 'swap') { const sq = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.35, sq ? sq.color : undefined); Aud.tone(260, 0.18, 'sawtooth', 0.1 * vol(e[2], e[3]), 760); }
-  else if (k === 'bike') { const bv = vol(e[2], e[3]); const bs = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.5, bs ? bs.color : undefined); if (e[4]) Aud.tone(180, 0.35, 'sawtooth', 0.12 * bv, 900); else Aud.tone(700, 0.3, 'sawtooth', 0.1 * bv, 120); }
+  else if (k === 'bike') { if (e[1] === myId && e[4]) rumble(220, 0.4, 0.3); const bv = vol(e[2], e[3]); const bs = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.5, bs ? bs.color : undefined); if (e[4]) Aud.tone(180, 0.35, 'sawtooth', 0.12 * bv, 900); else Aud.tone(700, 0.3, 'sawtooth', 0.1 * bv, 120); }
   else if (k === 'mg') { if (e[3] !== myId) Aud.tone(240, 0.045, 'square', 0.05 * vol(e[1], e[2]), 110); }
   else if (k === 'dthrow') { const dv = vol(e[1], e[2]); Aud.tone(350, 0.24, 'triangle', 0.16 * dv, 1500); setTimeout(() => Aud.tone(500, 0.2, 'sine', 0.07 * dv, 900), 60); }
   else if (k === 'zap') { const zv = vol(e[1], e[2]); Aud.tone(1500, 0.32, 'sawtooth', 0.09 * zv, 200); setTimeout(() => Aud.tone(300, 0.3, 'square', 0.06 * zv, 90), 40); }
@@ -1444,6 +1481,7 @@ function handleEvent(e) {
     feedAdd((kp ? kp.name : 'Someone') + ' destroyed ' + (e[2] === 'boss' ? 'the BOSS' : 'a ' + e[2]), kp ? kp.color : '#ff9a3d');
   }
   else if (k === 'pdie') {
+    if (e[1] === myId) rumble(750, 1, 1);
     const dp = V.players.get(e[1]);
     feedAdd((dp ? dp.name : 'Someone') + ' was destroyed' + (e[2] >= 0 ? ' by a ' + ETYPE_IDS[e[2]] : ''), dp ? dp.color : '#ff9a3d');
   }
@@ -1451,9 +1489,9 @@ function handleEvent(e) {
   else if (k === 'cannon') { if (e[3] !== myId) { const cv = vol(e[1], e[2]); if (e[3] >= 0) Aud.cannon(cv); else Aud.enemyShot(e[4] === undefined ? 0 : e[4], cv); } }
   else if (k === 'boom') { spawnBoom(e[1], e[2], e[3], e[4], e[5]); Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
   else if (k === 'spark') { spawnBoom(e[1], e[2], 0, 0.3, e[3]); }
-  else if (k === 'shield') { const shp = V.players.get(e[1]); if (shp) shp.shT = now(); spawnBoom(e[2], e[3], 1, 0.3, (V.players.get(e[1]) || {}).color); if (e[1] === myId) Aud.tone(900, 0.12, 'sine', 0.15, 400); }
+  else if (k === 'shield') { const shp = V.players.get(e[1]); if (shp) shp.shT = now(); if (e[1] === myId) rumble(130, 0.2, 0.5); spawnBoom(e[2], e[3], 1, 0.3, (V.players.get(e[1]) || {}).color); if (e[1] === myId) Aud.tone(900, 0.12, 'sine', 0.15, 400); }
   else if (k === 'warn') { const wp = me(); if (e[1] === myId && wp && !wp.foot) Aud.play('warn', 1); }
-  else if (k === 'hit') { if (e[1] === myId) { flash(); shake = Math.max(shake, 0.9); } }
+  else if (k === 'hit') { if (e[1] === myId) { flash(); shake = Math.max(shake, 0.9); rumble(320, 1, 0.8); } }
   else if (k === 'pick') {
     if (e[1] === myId) { Aud.tone(500, 0.18, 'square', 0.12, 1100); toast(PU[e[2]].label, PU[e[2]].color); }
   }
@@ -2361,8 +2399,8 @@ function localUpdate(dt, t) {
   if (!p) return;
   const pad = pollPad();
   rosterHeld = keys.has('Tab') || !!pad.roster;
-  if (mode !== 'game') { Aud.bikeHum(false, 0); return; }
-  if (paused || settingsOpen) { input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); Aud.bikeHum(false, 0); return; }
+  if (mode !== 'game') { Aud.bikeHumOff(); return; }
+  if (paused || settingsOpen) { input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); Aud.bikeHumOff(); return; }
   if (isTouch && p.alive && !p.spec && p.foot && !p.bike && p.ride < 0 && t - p.ftT > 1.5 && Math.hypot(p.x - p.px, p.z - p.pz) >= 8) {
     for (const d of V.players.values()) {
       if (d !== p && d.alive && !d.foot && !d.spec && d.ride < 0 && Math.hypot(d.x - p.x, d.z - p.z) < C.ENTER_R) { requestFoot(); break; }
@@ -2422,6 +2460,7 @@ function localUpdate(dt, t) {
         if (conn && conn.open) conn.send({ t: 'fire', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch) });
       }
       Aud.tone(240, 0.045, 'square', 0.07, 110);
+      rumble(45, 0, 0.3);
     }
   } else if (p.foot) {
     if (wantFire && !p.bike && p.ds === 0 && t >= p.nextFire) {
@@ -2440,6 +2479,7 @@ function localUpdate(dt, t) {
     if (shot) {
       shake = Math.max(shake, 0.35);
       Aud.cannon(1);
+      rumble(150, 0.6, 0.3);
       setTimeout(() => Aud.play('reload', 0.8), 500);
     }
   }
@@ -2499,6 +2539,7 @@ function syncVisuals(dt, t) {
   const p = me();
   if (!p) return;
   const seen = new Set();
+  const humSeen = new Set();
   const myPos = p;
   for (const q of V.players.values()) {
     const key = 'p' + q.id;
@@ -2535,6 +2576,17 @@ function syncVisuals(dt, t) {
         if (!bm) { bm = buildBike(q.color); scene.add(bm); tanks.set('k' + q.id, bm); }
         bm.position.set(q.x, 0, q.z);
         bm.rotation.y = q.yaw;
+        const bu = bm.userData;
+        if (bu.lx === null) { bu.lx = q.x; bu.lz = q.z; }
+        const bdx = q.x - bu.lx, bdz = q.z - bu.lz;
+        bu.lx = q.x; bu.lz = q.z;
+        const bf = fwd(q.yaw);
+        const roll = (bdx * bf[0] + bdz * bf[1]) / (C.BIKE_SCALE * C.BIKE_SIZE * 0.7);
+        for (const wh of bu.wheels) wh.rotation.x -= roll;
+        if (q.id !== myId) {
+          humSeen.add('p' + q.id);
+          Aud.bikeHum(q.alive, clamp(Math.hypot(bdx, bdz) / Math.max(dt, 0.001) / 25, 0, 1), 'p' + q.id, vol(q.x, q.z));
+        }
       }
       }
       if (q.ds !== 0 && q.ride < 0) {
@@ -2631,6 +2683,7 @@ function syncVisuals(dt, t) {
       m.userData.bar.rotation.y = Math.atan2(camera.position.x - e.x, camera.position.z - e.z) - e.yaw;
     }
   }
+  if (Aud.bikeNodes) for (const hk in Aud.bikeNodes) if (hk !== 'me' && !humSeen.has(hk)) Aud.bikeHum(false, 0, hk);
   for (const [key, m] of [...tanks.entries()]) if (!seen.has(key)) { scene.remove(m); tanks.delete(key); }
   for (const [id, lb] of [...labels.entries()]) if (!V.players.has(id)) { lb.remove(); labels.delete(id); }
   for (const [id, tr] of [...trails.entries()]) if (!V.players.has(id)) { scene.remove(tr.mesh); tr.geo.dispose(); trails.delete(id); }
