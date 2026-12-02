@@ -1878,6 +1878,11 @@ function slopeH(o, x, z) {
   if (o.k === 'r') return o.H * clamp(((dx * o.ux + dz * o.uz) + o.L) / (2 * o.L), 0, 1);
   return o.H * clamp((o.hw - Math.max(Math.abs(dx), Math.abs(dz))) / (o.hw - o.ht), 0, 1);
 }
+function onPyramid(x, z) {
+  let g = 0, k = '';
+  for (const o of obs) if (o.k) { const h = slopeH(o, x, z); if (h > g) { g = h; k = o.k; } }
+  return k === 'p';
+}
 function groundY(x, z) {
   let g = 0;
   for (const o of obs) if (o.k) { const h = slopeH(o, x, z); if (h > g) g = h; }
@@ -1912,22 +1917,36 @@ function stepElev(p, dt) {
     return;
   }
   if (p.bike && p.air) {
-    p.vy -= C.GRAV * 0.6 * dt;
+    p.vy -= C.GRAV * (p.hop ? 2 : 0.6) * dt;
     p.y += p.vy * dt;
     if (p.y <= g) {
       const hard = -p.vy;
-      p.y = g; p.air = false; p.vy = 0; p.gvy = 0;
+      p.y = g; p.air = false; p.hop = false; p.vy = 0; p.gvy = 0;
       if (hard > 6) { shake = Math.max(shake, Math.min(0.7, hard / 25)); Aud.tone(80, 0.15, 'sine', 0.25, 40); rumble(120, 0.5, 0.4); }
     }
     return;
   }
   if (p.bike && g < p.y - 0.05 && p.gvy > 2) {
     p.air = true;
+    p.hop = false;
     p.vy = Math.min(p.gvy * 1.4, 34);
     p.y += p.vy * dt;
     return;
   }
-  p.gvy = dt > 0 ? (g - p.y) / dt : 0;
+  const ng = dt > 0 ? (g - p.y) / dt : 0;
+  if (p.bike) {
+    if (ng > 2 && onPyramid(p.x, p.z)) p.pgv = Math.max(p.pgv || 0, ng);
+    else if ((p.pgv || 0) > 4 && ng < p.pgv * 0.25) {
+      p.air = true;
+      p.hop = true;
+      p.vy = Math.min(p.pgv * 1.4, 16);
+      p.pgv = 0;
+      p.gvy = 0;
+      p.y += p.vy * dt;
+      return;
+    } else p.pgv = 0;
+  } else p.pgv = 0;
+  p.gvy = ng;
   p.y = g;
 }
 function obsHit(x, z, r) {

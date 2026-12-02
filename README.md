@@ -19,7 +19,7 @@ Enemy types: grunts, fast scouts, heavy tanks (3 hits), long range artillery, sm
 
 ## Ramps and hills
 
-Yellow wedge ramps launch the light cycle into the air (the light wall pauses while you are off the ground). Purple stepped hills are gentle enough for a player on foot to walk up, which gives a high spot to throw the disc from and cover from ground tank fire. Tanks and enemies cannot climb either one.
+Yellow wedge ramps launch the light cycle into the air (the light wall pauses while you are off the ground). Purple stepped hills are gentle enough for a player on foot to walk up, which gives a high spot to throw the disc from and cover from ground tank fire. The light cycle also gets a smaller hop off the top of a purple hill, lower and shorter than a ramp jump. Tanks and enemies cannot climb either one.
 
 ## Difficulty
 
