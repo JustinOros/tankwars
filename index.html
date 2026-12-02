@@ -3507,7 +3507,7 @@ function syncVisuals(dt, t) {
       animateRunner(rm, q);
       rm.userData.back.visible = q.ds === 0 && rm.userData.cat >= 0.22 && rm.userData.blkK < 0.3;
       rm.visible = !q.bike;
-      rm.userData.baton.visible = !q.bike && q.bcdRem <= 0;
+      rm.userData.baton.visible = false;
       if (q.bike) {
         seen.add('k' + q.id);
         let bm = tanks.get('k' + q.id);
