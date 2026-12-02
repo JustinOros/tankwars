@@ -3443,9 +3443,8 @@ function requestFlare() {
   p.flT = t;
   if ((p.flares || 0) <= 0) { toast('No flares left this wave', '#ff9a3d'); return; }
   if (t < (p.flUntil || 0)) { toast('Flare still active: ' + Math.ceil(p.flUntil - t) + ' seconds left', '#ff9a3d'); return; }
-  p.flUntil = t + 0.9 + FLARE_T;
   if (isHost) hostFlare(p, t);
-  else if (conn && conn.open) conn.send({ t: 'flare', x: r2(p.x), z: r2(p.z) });
+  else if (conn && conn.open) { p.flUntil = t + 0.9 + FLARE_T; conn.send({ t: 'flare', x: r2(p.x), z: r2(p.z) }); }
 }
 function requestBike() {
   const p = me();
