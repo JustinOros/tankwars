@@ -47,6 +47,8 @@ A man on foot carries a baton on his back. Press Q (Y on a gamepad, the BIKE but
 
 ## Settings
 
+Music is synthesized in the browser and changes with the action: a steady synthwave track normally, a faster one while riding the light cycle, and a heavy one when a boss is on the field.
+
 The cog button in the corner opens Settings: music volume, sound effects volume and aim sensitivity. They are saved in your browser.
 
 ## Hosting
