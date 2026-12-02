@@ -17,6 +17,10 @@ Players spawn together in a tight cluster. Wave N has N x 5 enemy tanks, plus 40
 
 Enemy types: grunts, fast scouts, heavy tanks (3 hits), long range artillery, slow flying gunships (one on wave 1, two on wave 2, and so on) that take several hits and shoot back, and a boss every 5th wave. Destroyed enemies sometimes drop pickups: health, rapid fire, triple shot, a shield that absorbs 100 damage and then breaks, and nitrous (doubles your turbo speed, with 15 seconds of fuel that only burns while you hold turbo). Rocks and pillars block shells and tanks. Kill enemies quickly in a row to build a combo score multiplier, and the top gunner of each wave is shown when it is cleared.
 
+## Difficulty
+
+More players means a harder game. Each wave has 40 percent more enemies per extra player and boss health grows with the player count. With 3 or more players, heavy tanks and artillery show up one wave sooner and enemies fire 10 percent faster for each player beyond two. With 4 or more players, heavy tanks take one extra hit and every wave has one extra flying gunship. A solo game is unchanged.
+
 ## Death and respawn
 
 When your tank is destroyed a 10 second countdown runs. When it ends, press any key or button to respawn next to a living teammate. If everyone is down, the first player to respawn restarts the wave.

@@ -1519,11 +1519,13 @@ function spawnWave() {
   const al = [...V.players.values()].filter(p => p.alive);
   for (const p of V.players.values()) p.wk = 0;
   const P = V.players.size;
+  G.diffCd = 1 / (1 + 0.1 * Math.max(0, P - 2));
+  const tier = G.wave + (P >= 3 ? 1 : 0);
   let n = Math.round(G.wave * 5 * (1 + 0.4 * (P - 1)));
   const boss = G.wave % 5 === 0;
   const list = [];
   if (boss) { list.push('boss'); n = Math.round(n * 0.5); }
-  for (let i = 0; i < n; i++) list.push(pickType(G.wave));
+  for (let i = 0; i < n; i++) list.push(pickType(tier));
   let cx = 0, cz = 0;
   if (al.length) { cx = al.reduce((s, p) => s + p.x, 0) / al.length; cz = al.reduce((s, p) => s + p.z, 0) / al.length; }
   const placed = [];
@@ -1541,11 +1543,11 @@ function spawnWave() {
     placed.push(pos);
     const yaw = rand(-PI, PI);
     const id = G.nextEid++;
-    let hp = T.hp;
+    let hp = T.hp + (type === 'heavy' && P >= 4 ? 1 : 0);
     if (type === 'boss') hp = 10 + G.wave + 3 * (P - 1);
     V.enemies.set(id, { id, type, hp, maxhp: hp, sc: T.sc, x: pos[0], z: pos[1], yaw, ty: yaw, state: 'rot', timer: 0, targetYaw: rand(-PI, PI), cd: rand(1.5, 3.5), warned: false, stuck: 0, detourT: 0, detourDir: 1 });
   }
-  for (let i = 0; i < G.wave; i++) {
+  for (let i = 0; i < G.wave + (P >= 4 ? 1 : 0); i++) {
     const T = ETYPES.flyer;
     let pos = null;
     for (let a = 0; a < 40 && !pos; a++) {
@@ -1827,7 +1829,7 @@ function updateFlyer(e, T, dt, best, bd, last) {
     if (bd > T.keep + 15) want = to;
     else if (bd < T.keep - 15) want = to + PI;
     else want = to + e.orb * PI / 2;
-    if (e.cd <= 0 && bd < T.range) { e.cd = T.cd; flyerFire(e, T, best); }
+    if (e.cd <= 0 && bd < T.range) { e.cd = T.cd * (G.diffCd || 1); flyerFire(e, T, best); }
   } else {
     if (best && bd > 260) { e.wx = best.x; e.wz = best.z; e.hasW = true; }
     else if (!e.hasW || Math.hypot(e.wx - e.x, e.wz - e.z) < 20) { e.wx = rand(-260, 260); e.wz = rand(-260, 260); e.hasW = true; }
@@ -1864,7 +1866,7 @@ function updateEnemies(dt) {
       const near = T.keep && bd < T.keep;
       if (Math.abs(diff) < 45 * DEG && !near) moveEnemy(e, spd);
       if (e.stuck > 20) { e.detourT = 1.5; e.detourDir = Math.random() < 0.5 ? -1 : 1; e.stuck = 0; }
-      if (Math.abs(normA(true0 - e.yaw)) < 15 * DEG && bd < T.range && e.cd <= 0) { e.cd = T.cd; enemyFire(e, T); }
+      if (Math.abs(normA(true0 - e.yaw)) < 15 * DEG && bd < T.range && e.cd <= 0) { e.cd = T.cd * (G.diffCd || 1); enemyFire(e, T); }
     } else if (best && bd > 300) {
       const diff = normA(headingTo(best.x - e.x, best.z - e.z) - e.yaw);
       const step = 120 * DEG * dt;
