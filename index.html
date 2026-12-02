@@ -4467,6 +4467,46 @@ function syncVisuals(dt, t) {
   towers.position.set(camPos.x, 0, camPos.z);
 }
 
+const fadeRay = new THREE.Raycaster(), fadeBox = new THREE.Box3(), fadeV2 = new THREE.Vector2(0, 0), fadeHit = new THREE.Vector3(), fadeSt = new Map();
+function fadeApply(o, a) {
+  o.traverse(c => {
+    const ms = c.material;
+    if (!ms) return;
+    for (const m of (Array.isArray(ms) ? ms : [ms])) {
+      const d = m.userData;
+      if (d.fSet !== undefined && Math.abs(m.opacity - d.fSet) > 1e-4) d.fB = m.opacity;
+      else if (d.fSet === undefined) d.fB = m.opacity;
+      if (a >= 0.999) {
+        if (d.fSet !== undefined) {
+          if (Math.abs(m.opacity - d.fSet) < 1e-4) m.opacity = d.fB;
+          m.transparent = d.fT; m.depthWrite = d.fD; m.needsUpdate = true;
+          d.fSet = undefined; d.fT = undefined;
+        }
+      } else {
+        if (d.fT === undefined) { d.fT = m.transparent; d.fD = m.depthWrite; m.needsUpdate = true; }
+        m.transparent = true; m.depthWrite = false;
+        m.opacity = d.fB * a;
+        d.fSet = m.opacity;
+      }
+    }
+  });
+}
+function selfFade(dt) {
+  const mp = mode === 'game' ? me() : null;
+  const cands = [];
+  if (mp && mp.alive && !mp.spec) for (const pre of ['p', 'r', 'k']) { const o = tanks.get(pre + mp.id); if (o && o.visible) cands.push(o); }
+  fadeRay.setFromCamera(fadeV2, camera);
+  for (const o of cands) {
+    fadeBox.setFromObject(o);
+    const hit = !(bikeFP && mp.bike) && !!fadeRay.ray.intersectBox(fadeBox, fadeHit) && fadeRay.ray.origin.distanceTo(fadeHit) > 0.5;
+    const cur = fadeSt.has(o) ? fadeSt.get(o) : 1;
+    const nx = cur + ((hit ? 0.18 : 1) - cur) * Math.min(1, dt * 12);
+    const v = nx > 0.995 ? 1 : nx;
+    if (v < 1 || cur < 1) fadeApply(o, v);
+    fadeSt.set(o, v);
+  }
+  for (const [o, v] of [...fadeSt.entries()]) if (!cands.includes(o)) { if (v < 1) fadeApply(o, 1); fadeSt.delete(o); }
+}
 const radar = $('radar').getContext('2d');
 let radarCause = '';
 let radarRange = 0;
@@ -4849,6 +4889,7 @@ function frame() {
     }
   }
   syncVisuals(dt, t);
+  selfFade(dt);
   updateSmoke(dt);
   tronUpdate(dt, t);
   if (composer && bloomOn) composer.render(); else renderer.render(scene, camera);
