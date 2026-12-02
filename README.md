@@ -1,6 +1,6 @@
 # tankwars-game
 
-## Click to Play! https://justinoros.github.io/tankwars-game
+## Click to Play! https://justinoros.github.io/tankwars
 
 Online multiplayer, in-browser version of the Python game-tankwars. Co-op against waves of AI tanks, up to 8 players, no install and no server.
 
