@@ -4388,7 +4388,7 @@ function updateHud(dt) {
   }
   const bb = $('bikeBtn');
   bb.style.display = isTouch && p.alive && !p.spec && p.foot && p.ride < 0 ? '' : 'none';
-  bb.textContent = p.bike ? 'PARK' : p.bikeLost ? 'LOST' : p.bcdRem > 0 ? String(p.bcdRem) : 'BIKE';
+  bb.textContent = p.bike ? 'PARK' : p.bikeLost ? 'LOST' : p.bcdRem > 0 ? String(Math.ceil(p.bcdRem)) : 'BIKE';
   bb.style.opacity = !p.bike && (p.bcdRem > 0 || p.bikeLost) ? 0.4 : 1;
   $('footBtn').textContent = p.foot && p.ride < 0 ? 'TANK' : 'EXIT';
   $('footBtn').style.display = !p.alive || p.spec || (p.foot && p.ride < 0) ? 'none' : '';
