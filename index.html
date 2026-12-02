@@ -229,7 +229,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#c6ff3d', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
-const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 4, FOOT_CAM_H: 1.5, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 3.6, WALL_DRAIN: 1, RAPID_SHOTS: 20, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 80, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
+const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, FOOT_VIS: 0.79, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 9, FOOT_CAM_H: 3.2, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 3.6, WALL_DRAIN: 1, RAPID_SHOTS: 20, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 80, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
 
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
@@ -927,10 +927,10 @@ function makeDisc(color, r) {
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.2, r * 0.2, 0.07, 14), new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(1.6) })));
   return g;
 }
-function buildRunner(color) {
+function buildRunner(color, vis) {
   const g = new THREE.Group();
   const inner = new THREE.Group();
-  inner.scale.setScalar(C.FOOT_SCALE);
+  inner.scale.setScalar(vis || C.FOOT_SCALE);
   g.add(inner);
   const bodyM = new THREE.MeshLambertMaterial({ color: 0x08080a });
   const gearM = new THREE.MeshLambertMaterial({ color: 0x1c1c20 });
@@ -1893,9 +1893,22 @@ function groundY(x, z) {
   for (const o of obs) if (o.k) { const h = slopeH(o, x, z); if (h > g) g = h; }
   return g;
 }
-function boxHit(x, z, r) {
+const boxMargin = p => p.air ? 0.8 : 0.25;
+function boxTop(p, x, z) {
+  let g = 0;
+  if (!p.bike) return g;
+  const m = boxMargin(p), y = p.y || 0;
+  for (const o of obs) {
+    if (o.k || o.h <= g || y < o.h - m) continue;
+    if (Math.abs(x - o.x) <= o.hw + 0.3 && Math.abs(z - o.z) <= o.hd + 0.3) g = o.h;
+  }
+  return g;
+}
+function boxHit(x, z, r, self) {
+  const m = self && self.bike ? boxMargin(self) : 0, sy = self ? (self.y || 0) : 0;
   for (const o of obs) {
     if (o.k) continue;
+    if (self && self.bike && sy >= o.h - m) continue;
     const dx = Math.max(Math.abs(x - o.x) - o.hw, 0), dz = Math.max(Math.abs(z - o.z) - o.hd, 0);
     if (dx * dx + dz * dz < r * r) return o;
   }
@@ -1903,7 +1916,10 @@ function boxHit(x, z, r) {
 }
 function stepElev(p, dt) {
   if (!p.alive || p.ride >= 0) { p.y = 0; p.air = false; p.fair = false; p.vy = 0; p.gvy = 0; return; }
-  const g = groundY(p.x, p.z);
+  let g = groundY(p.x, p.z);
+  let onB = false;
+  if (p.bike) { const bt = boxTop(p, p.x, p.z); if (bt > g) { g = bt; onB = true; } }
+  if (!p.bike) p.onBox = false;
   if (!p.bike && !p.foot) {
     if (g >= p.y) { p.y = g; p.vy = 0; }
     else { p.vy = Math.min(0, p.vy) - C.GRAV * dt; p.y = Math.max(g, p.y + p.vy * dt); if (p.y <= g) p.vy = 0; }
@@ -1926,9 +1942,17 @@ function stepElev(p, dt) {
     p.y += p.vy * dt;
     if (p.y <= g) {
       const hard = -p.vy;
-      p.y = g; p.air = false; p.hop = false; p.vy = 0; p.gvy = 0;
+      p.y = g; p.air = false; p.hop = false; p.vy = 0; p.gvy = 0; p.onBox = onB;
       if (hard > 6) { shake = Math.max(shake, Math.min(0.7, hard / 25)); Aud.tone(80, 0.15, 'sine', 0.25, 40); rumble(120, 0.5, 0.4); }
     }
+    return;
+  }
+  if (p.bike && p.onBox && !onB && g < p.y - 0.05) {
+    p.onBox = false;
+    p.air = true;
+    p.hop = false;
+    p.vy = 0;
+    p.gvy = 0;
     return;
   }
   if (p.bike && g < p.y - 0.05 && p.gvy > 2) {
@@ -1938,6 +1962,7 @@ function stepElev(p, dt) {
     p.y += p.vy * dt;
     return;
   }
+  p.onBox = onB;
   const ng = dt > 0 ? (g - p.y) / dt : 0;
   if (p.bike) {
     if (ng > 2 && onPyramid(p.x, p.z)) p.pgv = Math.max(p.pgv || 0, ng);
@@ -2581,13 +2606,13 @@ function blocked(self, nx, nz) {
   for (const e of V.enemies.values()) if (chk(e)) return true;
   for (const p of V.players.values()) if (p.alive && chk(p)) return true;
   if (self.foot || self.bike) {
-    if (boxHit(nx, nz, C.TANK_R * ss)) return true;
+    if (boxHit(nx, nz, C.TANK_R * ss, self)) return true;
     const run = Math.hypot(nx - self.x, nz - self.z);
     if (groundY(nx, nz) - (self.y || 0) > run * (self.bike ? C.BIKE_SLOPE : C.FOOT_SLOPE) + 0.002) return true;
     return false;
   }
   if (self.name !== undefined) {
-    if (boxHit(nx, nz, C.TANK_R * ss)) return true;
+    if (boxHit(nx, nz, C.TANK_R * ss, self)) return true;
     const run = Math.hypot(nx - self.x, nz - self.z);
     if (run > 1e-4) {
       const ux = (nx - self.x) / run, uz = (nz - self.z) / run, la = C.TANK_R * ss * 0.8;
@@ -2873,7 +2898,7 @@ function startBike(p, t) {
   p.bike = true; p.wallOn = false; p.wallGap = true;
   p.bkStart = t; p.hitImm = Math.max(p.hitImm || 0, t + 1.1);
   const bf = fwd(p.yaw);
-  let bd = 3.2;
+  let bd = 5.5;
   while (bd > 0.1 && blocked(p, p.x + bf[0] * bd, p.z + bf[1] * bd)) bd -= 0.35;
   bd = Math.max(0, bd);
   resetDisc(p);
@@ -3967,7 +3992,7 @@ function introRender(q, rm, bm, t) {
   }
   fx.stamp = introStamp;
   const u = rm.userData, bat = fx.bat, ring = fx.ring;
-  const S = q.bkS, D = q.bkD, yaw = q.bkYaw, f = fwd(yaw);
+  const S = q.bkS, D = q.bkD, yaw = q.bkYaw, f = fwd(yaw), M = C.FOOT_VIS / C.FOOT_SCALE;
   const gy = groundY(S[0], S[1]);
   const at = (d, y) => new THREE.Vector3(S[0] + f[0] * d, gy + y, S[1] + f[1] * d);
   const qy = new THREE.Quaternion().setFromAxisAngle(introY, yaw);
@@ -3981,7 +4006,7 @@ function introRender(q, rm, bm, t) {
   if (t < 0.3) { const k = sm(t / 0.3); u.armR.rotation.set(L(0, -2.3, k), 0, L(0, 0.5, k)); u.elbows[1].rotation.x = L(0.7, 0.2, k); u.torso.rotation.y = L(0, 0.4, k); u.baton.visible = true; u.baton.position.set(-0.3, 0.65, 0.3); crouch = 0.15 * k; }
   else if (t < 0.58) { const k = sm((t - 0.3) / 0.28); u.armR.rotation.set(L(-2.3, 1.5, k), 0, L(0.5, 0, k)); u.elbows[1].rotation.x = L(0.2, 0.3, k); u.torso.rotation.y = L(0.4, -0.5, k); u.armL.rotation.x = L(0, -0.6, k); mode = 'hand'; crouch = L(0.15, 0.55, k); }
   else if (t < 0.85) { const k = (t - 0.58) / 0.27; u.armR.rotation.set(1.5, 0, 0); u.armL.rotation.x = -0.6; u.torso.rotation.y = -0.4; mode = 'fly'; crouch = L(0.55, 1, sm(Math.min(1, k * 1.4))); }
-  if (t >= 0.7 && t < 1.28) { const k = (t - 0.7) / 0.58; trav = D * sm(k); y = Math.sin(PI * k) * 0.5; air = 1; crouch = 0; u.torso.rotation.y = L(-0.3, 0, k); u.armR.rotation.x = L(1.5, 2.5, k); u.armL.rotation.x = L(-0.6, 2.4, k); }
+  if (t >= 0.7 && t < 1.28) { const k = (t - 0.7) / 0.58; trav = D * sm(k); y = Math.sin(PI * k) * 0.5 * M; air = 1; crouch = 0; u.torso.rotation.y = L(-0.3, 0, k); u.armR.rotation.x = L(1.5, 2.5, k); u.armL.rotation.x = L(-0.6, 2.4, k); }
   if (t >= 0.85) mode = 'ground';
   if (t >= 1.28) trav = D;
   if (air) { u.legL.rotation.x = 0.9; u.legR.rotation.x = 0.3; u.kneeL.rotation.x = -1.1; u.kneeR.rotation.x = -0.6; }
@@ -3999,20 +4024,20 @@ function introRender(q, rm, bm, t) {
     u.elbows[1].localToWorld(bat.position.set(0, -0.78, 0.12));
     const eq = new THREE.Quaternion(); u.elbows[1].getWorldQuaternion(eq);
     bat.quaternion.copy(eq).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), PI / 2));
-    bat.scale.set(1, 1, 1);
+    bat.scale.set(M, M, M);
   } else if (mode === 'fly') {
     const k = clamp((t - 0.58) / 0.27, 0, 1);
     bat.visible = true;
-    bat.position.lerpVectors(at(-0.25, 0.45), land, sm(k));
-    bat.position.y += Math.sin(PI * k) * 0.35;
+    bat.position.lerpVectors(at(-0.25 * M, 0.45 * M), land, sm(k));
+    bat.position.y += Math.sin(PI * k) * 0.35 * M;
     bat.quaternion.copy(qy).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(k * 14, 0, 0)));
-    bat.scale.set(1, 1, 1);
+    bat.scale.set(M, M, M);
   } else if (mode === 'ground') {
     bat.visible = t < 1.3;
     const k = clamp((t - 0.85) / 0.35, 0, 1);
     bat.position.copy(land); bat.position.y = gy + 0.04;
     bat.quaternion.copy(qy).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(PI / 2, 0, 0)));
-    bat.scale.set(1, 1 + k * 5, 1);
+    bat.scale.set(M, M * (1 + k * 5), M);
   }
   if (bm) {
     if (t >= 0.9) {
@@ -4024,7 +4049,7 @@ function introRender(q, rm, bm, t) {
   if (t >= 0.85 && t < 1.5) {
     const k = (t - 0.85) / 0.65, rp = at(D, 0.03);
     ring.position.copy(rp);
-    ring.scale.setScalar(0.25 + k * 1.1);
+    ring.scale.setScalar((0.25 + k * 1.1) * 2.5);
     ring.material.opacity = Math.max(0, 0.7 * (1 - k));
   }
 }
@@ -4069,7 +4094,7 @@ function syncVisuals(dt, t) {
       const rkey = 'r' + q.id;
       seen.add(rkey);
       let rm = tanks.get(rkey);
-      if (!rm) { rm = buildRunner(q.color); scene.add(rm); tanks.set(rkey, rm); }
+      if (!rm) { rm = buildRunner(q.color, C.FOOT_VIS); scene.add(rm); tanks.set(rkey, rm); }
       rm.position.set(q.x, q.y || 0, q.z);
       rm.rotation.y = q.yaw;
       animateRunner(rm, q);
