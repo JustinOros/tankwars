@@ -177,6 +177,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div class="srow"><label>Music volume <span id="musicVal">25%</span></label><input id="musicIn" type="range" min="0" max="100" step="1"></div>
 <div class="srow"><label>Sound effects volume <span id="sfxVal">50%</span></label><input id="sfxIn" type="range" min="0" max="100" step="1"></div>
 <div class="srow"><label>Aim sensitivity <span id="sensVal">100%</span></label><input id="sensIn" type="range" min="25" max="300" step="5"></div>
+<div class="srow"><label>Controller rumble <span id="rumbleVal">On</span></label><input id="rumbleIn" type="range" min="0" max="1" step="1"></div>
 <div id="settingsHint"></div>
 <button id="settingsDone" class="big">DONE</button>
 </div>
@@ -1630,7 +1631,7 @@ let isHost = false, myId = 0, peer = null, conn = null, G = null, lobbyCode = ''
 let started = false;
 const conns = new Map();
 const me = () => V.players.get(myId);
-const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', ''), music: clamp(+store.get('tw_music', '25') || 0, 0, 100), sfx: clamp(+store.get('tw_sfx', '50') || 0, 0, 100), sens: clamp(+store.get('tw_sens', '100') || 100, 25, 300) };
+const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', ''), music: clamp(+store.get('tw_music', '25') || 0, 0, 100), sfx: clamp(+store.get('tw_sfx', '50') || 0, 0, 100), sens: clamp(+store.get('tw_sens', '100') || 100, 25, 300), rumble: store.get('tw_rumble', '1') === '1' ? 1 : 0 };
 if (!COLORS.includes(settings.color)) settings.color = COLORS[Math.floor(Math.random() * COLORS.length)];
 
 function makePlayer(id, name, color) {
@@ -2069,7 +2070,7 @@ function applySnap(m) {
 }
 
 function rumble(ms, strong, weak) {
-  if (!padMode || !navigator.getGamepads) return;
+  if (!settings.rumble || !padMode || !navigator.getGamepads) return;
   for (const g of navigator.getGamepads()) {
     if (g && g.connected && g.mapping === 'standard') {
       const a = g.vibrationActuator;
@@ -3821,6 +3822,14 @@ for (const [inId, valId, key, sk] of sliders) {
   });
 }
 $('sfxIn').addEventListener('change', () => { Aud.init(); Aud.cannon(1); });
+$('rumbleIn').value = settings.rumble;
+$('rumbleVal').textContent = settings.rumble ? 'On' : 'Off';
+$('rumbleIn').addEventListener('input', () => {
+  settings.rumble = +$('rumbleIn').value ? 1 : 0;
+  $('rumbleVal').textContent = settings.rumble ? 'On' : 'Off';
+  store.set('tw_rumble', String(settings.rumble));
+  if (settings.rumble) rumble(180, 0.6, 0.6);
+});
 const settingRows = () => [...document.querySelectorAll('#settings .srow')];
 function markSettingsSel() {
   settingRows().forEach((r, i) => r.classList.toggle('sel', padMode && settingsOpen && i === settingsSel));
