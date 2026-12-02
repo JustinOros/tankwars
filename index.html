@@ -2222,6 +2222,7 @@ function applySnap(m) {
     if (!p) { p = makePlayer(id, '?', COLORS[id % COLORS.length]); V.players.set(id, p); }
     p.alive = !!a[5]; p.life = a[6]; p.kills = a[7]; p.rem = a[8];
     p.score = a[10]; p.cb = a[11]; p.rapidRem = a[12]; p.tripleRem = a[13]; p.shieldRem = a[14]; p.spec = !!a[15]; p.nitroRem = a[16] || 0; p.homeRem = a[31] || 0; if (id !== myId) { p.ping = a[32] || 0; p.blk = !!a[33]; }
+    p.bikeLost = !!a[34];
     p.foot = !!a[17]; p.px = a[18] || 0; p.pz = a[19] || 0; p.pyaw = a[20] || 0; p.ds = a[21] || 0; p.dx = a[22] || 0; p.dz = a[23] || 0;
     p.ride = a[24] === undefined ? -1 : a[24]; p.gun = a[25] === undefined ? -1 : a[25]; p.dy = a[26] === undefined ? 1.1 : a[26];
     p.bike = !!a[27]; p.bikeRem = a[28] || 0; p.bcdRem = a[29] || 0;
@@ -2408,7 +2409,7 @@ function clusterSpawn(list, cx, cz) {
 }
 function revive(p) {
   p.y = 0; p.air = false; p.vy = 0; p.gvy = 0;
-  p.alive = true; p.spec = false; p.foot = false; p.bike = false; p.bcd = 0; p.bikeFuel = 0; p.ds = 0; p.ride = -1; p.gun = -1; p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
+  p.alive = true; p.spec = false; p.foot = false; p.bike = false; p.bikeLost = false; p.bcd = 0; p.bikeFuel = 0; p.ds = 0; p.ride = -1; p.gun = -1; p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
   p.homeShots = 0; p.rapidShots = 0; p.tripleShots = 0; p.shieldUntil = 0; p.shieldHp = 0; p.nitroUntil = 0; p.nitroFuel = 0;
 }
 
@@ -2459,6 +2460,7 @@ function pickType(w) {
 }
 
 function spawnWave() {
+  for (const q of V.players.values()) q.bikeLost = false;
   for (const p of [...V.players.values()].filter(q => q.spec)) {
     const o = [...V.players.values()].filter(q => q.alive && !q.spec && q !== p);
     if (o.length) { placeNear(p, o[Math.floor(Math.random() * o.length)]); revive(p); }
@@ -2608,7 +2610,7 @@ function toggleFoot(p, t) {
 }
 function rearOf(p) { const f = fwd(p.yaw); return [p.x - f[0] * 1.0, p.z - f[1] * 1.0]; }
 function startBike(p, t) {
-  if (!p.alive || !p.foot || p.ride >= 0 || p.bike || t < p.bcd) return false;
+  if (!p.alive || !p.foot || p.ride >= 0 || p.bike || p.bikeLost || t < p.bcd) return false;
   p.bike = true; p.bikeFuel = p.bikeFuel > 0 ? p.bikeFuel : C.BIKE_TIME; p.wallOn = false; p.wallGap = true;
   resetDisc(p);
   emit(['bike', p.id, p.x, p.z, 1]);
@@ -2619,7 +2621,15 @@ function endBike(p, t, hit, stow) {
   p.bike = false; p.wallOn = false;
   if (!stow) { p.bcd = t + C.BIKE_CD; p.bikeFuel = 0; }
   emit(['bike', p.id, p.x, p.z, 0]);
-  if (hit) { p.hitImm = t + 1.5; emit(['boom', p.x, p.z, 1, 1.1, p.color]); }
+  if (hit) { p.bikeLost = true; p.hitImm = t + 1.5; emit(['boom', p.x, p.z, 1, 1.1, p.color]); }
+}
+function crashBike(p, e, t) {
+  endBike(p, t, true);
+  if (e.type === 'boss') {
+    e.hp -= 4;
+    emit(['dmg', e.x, 3, e.z, 40, p.id, Math.max(0, e.hp / e.maxhp), 2, e.id]);
+    if (e.hp <= 0.001) killEnemy(e, p, t); else emit(['spark', e.x, e.z, p.color]);
+  } else { emit(['zap', e.x, e.z]); killEnemy(e, p, t); }
 }
 function toggleBike(p, t) {
   if (!p || !p.alive || p.spec) return;
@@ -3042,6 +3052,12 @@ function hostStep(dt, t) {
         } else p.wallGap = true;
       }
     }
+    if (p.bike && p.alive) {
+      for (const e of [...V.enemies.values()]) {
+        if (e.fly) continue;
+        if (Math.hypot(e.x - p.x, e.z - p.z) < C.RADIUS * Math.max(bsz(p), bsz(e)) * 1.2 + 0.4) { crashBike(p, e, t); break; }
+      }
+    }
     p.bikeRem = Math.max(0, p.bikeFuel);
     p.bcdRem = Math.max(0, p.bcd - t);
     if (p.ride >= 0) {
@@ -3070,7 +3086,7 @@ function hostStep(dt, t) {
 
 function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
-  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), p.blk ? 1 : 0]);
+  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), p.blk ? 1 : 0, p.bikeLost ? 1 : 0]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0)]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type]);
@@ -3826,7 +3842,7 @@ function updateHud(dt) {
     else if (p.bike) hint = 'LIGHT CYCLE: its wall destroys enemies. Q / Y or F / X to park it';
     else if (p.foot) {
       const nd = Math.hypot(p.x - p.px, p.z - p.pz) < 8 ? null : nearbyDriver(p);
-      hint = nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : 'ON FOOT: ' + (p.bcdRem > 0 ? 'light cycle ready in ' + Math.ceil(p.bcdRem) + ' seconds' : p.bikeRem > 0 && p.bikeRem < C.BIKE_TIME - 0.5 ? 'Q / Y for light cycle (' + Math.ceil(p.bikeRem) + ' seconds left)' : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
+      hint = nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : 'ON FOOT: ' + (p.bikeLost ? 'light cycle destroyed until the next wave' : p.bcdRem > 0 ? 'light cycle ready in ' + Math.ceil(p.bcdRem) + ' seconds' : p.bikeRem > 0 && p.bikeRem < C.BIKE_TIME - 0.5 ? 'Q / Y for light cycle (' + Math.ceil(p.bikeRem) + ' seconds left)' : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
     } else hint = 'F / X: leave tank';
   }
   $('modeHint').textContent = hint;
@@ -3834,7 +3850,8 @@ function updateHud(dt) {
   if (!isTouch && p.alive && !p.spec) {
     if (p.bike) { btTxt = ' '; btFrac = p.bikeRem / C.BIKE_TIME; }
     else if (p.foot && p.ride < 0) {
-      if (p.bcdRem > 0) { btTxt = 'LIGHT CYCLE ready in ' + Math.ceil(p.bcdRem) + ' seconds'; btFrac = 1 - p.bcdRem / C.BIKE_CD; btCol = '#ff7a00'; }
+      if (p.bikeLost) { btTxt = 'LIGHT CYCLE destroyed until the next wave'; btFrac = 0; btCol = '#ff3b3b'; }
+      else if (p.bcdRem > 0) { btTxt = 'LIGHT CYCLE ready in ' + Math.ceil(p.bcdRem) + ' seconds'; btFrac = 1 - p.bcdRem / C.BIKE_CD; btCol = '#ff7a00'; }
       else if (p.bikeRem > 0 && p.bikeRem < C.BIKE_TIME - 0.5) { btTxt = 'LIGHT CYCLE parked: ' + Math.ceil(p.bikeRem) + ' seconds left'; btFrac = p.bikeRem / C.BIKE_TIME; }
     }
   }
@@ -3848,8 +3865,8 @@ function updateHud(dt) {
   }
   const bb = $('bikeBtn');
   bb.style.display = isTouch && p.alive && !p.spec && p.foot && p.ride < 0 ? '' : 'none';
-  bb.textContent = p.bike ? 'PARK' : p.bcdRem > 0 ? String(p.bcdRem) : 'BIKE';
-  bb.style.opacity = !p.bike && p.bcdRem > 0 ? 0.4 : 1;
+  bb.textContent = p.bike ? 'PARK' : p.bikeLost ? 'LOST' : p.bcdRem > 0 ? String(p.bcdRem) : 'BIKE';
+  bb.style.opacity = !p.bike && (p.bcdRem > 0 || p.bikeLost) ? 0.4 : 1;
   $('footBtn').textContent = p.foot && p.ride < 0 ? 'TANK' : 'EXIT';
   $('footBtn').style.display = !p.alive || p.spec || (p.foot && p.ride < 0) ? 'none' : '';
   const dead = $('dead');
