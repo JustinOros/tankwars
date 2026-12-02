@@ -57,7 +57,7 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #feed div{padding:2px 8px;background:#00101acc;border-right:4px solid #fff;color:#e8ffff;text-shadow:0 0 6px #000;transition:opacity .5s;white-space:nowrap;text-align:right}
 #dmgLayer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #dmgLayer span{position:absolute;left:0;top:0;font-weight:bold;font-size:18px;text-shadow:0 0 6px #000,0 0 10px currentColor;will-change:transform}
-@media (pointer:coarse){#feed{font-size:11px;top:196px}#dmgLayer span{font-size:14px}}
+@media (pointer:coarse){#jamHud{top:226px!important;bottom:auto!important;right:10px!important;font-size:12px!important;padding:8px 12px!important;pointer-events:auto!important;touch-action:none}#feed{font-size:11px;top:196px}#dmgLayer span{font-size:14px}}
 #board{position:absolute;top:66px;left:16px;font-size:14px;line-height:1.5;text-shadow:0 0 6px #000;min-width:176px}
 #board .me{color:#fff}
 #codeBar{position:absolute;top:6px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-size:14px;color:#8fd7e6;z-index:10;pointer-events:auto;text-shadow:0 0 6px #00e5ff}
@@ -3646,6 +3646,7 @@ if (isTouch) {
     el.addEventListener('touchcancel', () => { input[key] = false; });
   };
   hold($('fireBtn'), 'fire');
+  $('jamHud').addEventListener('touchstart', e => { e.preventDefault(); requestFlare(); }, { passive: false });
   $('footBtn').addEventListener('touchstart', e => { e.preventDefault(); requestFoot(); }, { passive: false });
   $('bikeBtn').addEventListener('touchstart', e => { e.preventDefault(); requestBike(); }, { passive: false });
 }
@@ -3921,7 +3922,7 @@ function updateJamHud(p) {
   if (!p || !p.alive || p.spec || p.foot || p.bike || p.ride >= 0 || mode !== 'game') { el.style.display = 'none'; return; }
   const jl = jamLeft(p.x, p.z);
   el.style.display = 'block';
-  el.textContent = 'RADAR JAMMING FLARES: ' + (p.flares | 0) + (jl > 0 ? '   JAMMED ' + Math.ceil(jl) + ' seconds' : '');
+  el.textContent = isTouch ? 'FLARE ' + (p.flares | 0) + (jl > 0 ? ' - ' + Math.ceil(jl) + ' seconds' : '') : 'RADAR JAMMING FLARES: ' + (p.flares | 0) + (jl > 0 ? '   JAMMED ' + Math.ceil(jl) + ' seconds' : '');
   el.style.color = jl > 0 ? '#7dff9a' : '#ff9a3d';
 }
 function syncVisuals(dt, t) {
