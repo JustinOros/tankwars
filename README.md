@@ -36,7 +36,8 @@ When your tank is destroyed a 10 second countdown runs. When it ends, press any 
 | W / S / A / D | Move and strafe |
 | Mouse | Turn and aim |
 | Shift | Sprint |
-| Space or left click | Fire (1.5 second reload) |
+| Space or left click | Fire (1.5 second reload). On foot, Space jumps and left click throws the disc |
+| C or Ctrl | Crouch while on foot (half speed, smaller target) |
 | V | Hide or show your tank |
 | B | Toggle glow effects |
 | M | Mute |
@@ -44,7 +45,7 @@ When your tank is destroyed a 10 second countdown runs. When it ends, press any 
 | Q | Light cycle while on foot (Y on a gamepad, BIKE button on touch) |
 | F5 | Switch the light cycle between third person (default) and first person (Down on the D-pad) |
 
-Xbox gamepad: left stick moves, right stick aims, A, LB, RB or RT fires, LT or L3 sprints, START pauses. Touch: left side joystick, drag the right side to aim, FIRE and RUN buttons.
+Xbox gamepad, in a tank: left stick moves, right stick aims, A, LB, RB or RT fires, LT or L3 sprints, START pauses. On foot: A jumps, B crouches, RT throws the disc, LT raises the disc shield, X enters or leaves the tank, Y is the light cycle. Touch: left side joystick, drag the right side to aim, FIRE and RUN buttons.
 
 ## Light cycle
 
@@ -72,6 +73,6 @@ python3 -m http.server 8000
 
 Players connect peer to peer with PeerJS (WebRTC). The host's browser runs the enemy AI, shells and scoring and sends snapshots 20 times a second. Strict networks can block direct connections, so try another network or a phone hotspot. The host should keep the game tab in the foreground, since browsers pause background tabs.
 
-On foot: press F (or X on a controller) to hop out of your tank. Your tank stays where you left it, faded. As a small runner you move at normal tank speed, see from a low camera, and throw a glowing disc with the fire button. The disc returns to you after it hits something or about a second after it misses. Hold right click (or B on a controller) to raise the disc as a shield: it blocks normal enemy shots coming from the direction you are facing, but not boss shots or flyer shots. While blocking you move at half speed and cannot throw, and it only works while the disc is on your back. You die to a single hit, so walk back into your tank (or press F / X near it) to get back inside.
+On foot: press F (or X on a controller) to hop out of your tank. Your tank stays where you left it, faded. As a small runner you move at normal tank speed, see from a low camera, and throw a glowing disc with the fire button. The disc returns to you after it hits something or about a second after it misses. Hold right click (or LT on a controller) to raise the disc as a shield: it blocks normal enemy shots coming from the direction you are facing, but not boss shots or flyer shots. While blocking you move at half speed and cannot throw, and it only works while the disc is on your back. You die to a single hit, so walk back into your tank (or press F / X near it) to get back inside.
 
 Gunner seat: any number of players can ride on one tank. While on foot, walk up to a teammate's tank and press F (or X) to ride along. You can't drive it, but you aim a fast machine gun in your own color from the roof. Press F or X again to jump out. If the driver is destroyed or leaves the tank, you are dropped next to it.

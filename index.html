@@ -943,7 +943,7 @@ function buildRunner(color) {
   baton.position.set(-0.3, 0.65, 0.3);
   baton.rotation.z = -0.5;
   torso.add(baton);
-  g.userData = { torso, head, elbows, baton, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], kneeL: knees[0], kneeR: knees[1], back, hand, shield, shRing, blkK: 0, flash: 0, thr: 9, cat: 9, lds: -1, lt: 0, lx: 0, lz: 0, ph: 0, amp: 0, init: false };
+  g.userData = { torso, head, elbows, baton, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], kneeL: knees[0], kneeR: knees[1], back, hand, shield, shRing, pelvis, pelY: hipY, torY: hipY + 0.14, crK: 0, airK: 0, blkK: 0, flash: 0, thr: 9, cat: 9, lds: -1, lt: 0, lx: 0, lz: 0, ph: 0, amp: 0, init: false };
   return g;
 }
 function buildMG(color) {
@@ -1104,6 +1104,19 @@ function animateRunner(rm, q) {
   else if (u.lds !== -1 && u.lds !== 0 && q.ds === 0) { u.cat = 0; u.thr = 9; }
   u.lds = q.ds;
   throwPose(u, tn);
+  const ctg = q.crouch ? 1 : 0, atg = (q.y || 0) - groundY(q.x, q.z) > 0.25 ? 1 : 0;
+  u.crK += (ctg - u.crK) * Math.min(1, tn * 12);
+  u.airK += (atg - u.airK) * Math.min(1, tn * 14);
+  if (u.crK > 0.01 || u.airK > 0.01) {
+    const ck = u.crK, ak = u.airK;
+    u.legL.rotation.x = lp(lp(u.legL.rotation.x, 1.05, ck), 0.7, ak);
+    u.legR.rotation.x = lp(lp(u.legR.rotation.x, 1.05, ck), 0.2, ak);
+    u.kneeL.rotation.x = lp(lp(u.kneeL.rotation.x, -1.35, ck), -1.0, ak);
+    u.kneeR.rotation.x = lp(lp(u.kneeR.rotation.x, -1.35, ck), -0.5, ak);
+    u.torso.rotation.x = -0.3 * ck;
+  } else u.torso.rotation.x = 0;
+  u.pelvis.position.y = u.pelY - 0.46 * u.crK;
+  u.torso.position.y = u.torY - 0.46 * u.crK;
   const bt = q.blk && q.ds === 0 ? 1 : 0;
   u.blkK += (bt - u.blkK) * Math.min(1, tn * 14);
   if (u.blkK < 0.01) u.blkK = bt ? u.blkK : 0;
@@ -1777,12 +1790,23 @@ function boxHit(x, z, r) {
   return null;
 }
 function stepElev(p, dt) {
-  if (!p.alive || p.ride >= 0) { p.y = 0; p.air = false; p.vy = 0; p.gvy = 0; return; }
+  if (!p.alive || p.ride >= 0) { p.y = 0; p.air = false; p.fair = false; p.vy = 0; p.gvy = 0; return; }
   const g = groundY(p.x, p.z);
   if (!p.bike && !p.foot) {
     if (g >= p.y) { p.y = g; p.vy = 0; }
     else { p.vy = Math.min(0, p.vy) - C.GRAV * dt; p.y = Math.max(g, p.y + p.vy * dt); if (p.y <= g) p.vy = 0; }
-    p.air = false; p.gvy = 0;
+    p.air = false; p.fair = false; p.gvy = 0;
+    return;
+  }
+  if (p.bike) p.fair = false;
+  if (p.foot && !p.bike && p.fair) {
+    p.vy -= C.GRAV * 0.9 * dt;
+    p.y += p.vy * dt;
+    if (p.y <= g && p.vy <= 0) {
+      const hard = -p.vy;
+      p.y = g; p.fair = false; p.vy = 0; p.gvy = 0;
+      if (hard > 3) { Aud.tone(110, 0.08, 'sine', 0.14, 60); if (hard > 7) rumble(40, 0.2, 0.2); }
+    }
     return;
   }
   if (p.bike && p.air) {
@@ -2116,7 +2140,9 @@ function onHostMsg(c, m) {
       p.boost = !!m.b;
       p.wallOn = p.bike && !!m.w;
       if (isFinite(m.y)) p.y = clamp(m.y, 0, 60);
-      p.blk = !!m.k && p.foot && !p.bike && p.ds === 0;
+      const kb = m.k | 0;
+      p.blk = !!(kb & 1) && p.foot && !p.bike && p.ds === 0;
+      p.crouch = !!(kb & 2) && p.foot && !p.bike;
     }
   } else if (m.t === 'fire') {
     if (isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) { p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP); }
@@ -2220,7 +2246,7 @@ function applySnap(m) {
     let p = V.players.get(id);
     if (!p) { p = makePlayer(id, '?', COLORS[id % COLORS.length]); V.players.set(id, p); }
     p.alive = !!a[5]; p.life = a[6]; p.kills = a[7]; p.rem = a[8];
-    p.score = a[10]; p.cb = a[11]; p.rapidRem = a[12]; p.tripleRem = a[13]; p.shieldRem = a[14]; p.spec = !!a[15]; p.nitroRem = a[16] || 0; p.homeRem = a[31] || 0; if (id !== myId) { p.ping = a[32] || 0; p.blk = !!a[33]; }
+    p.score = a[10]; p.cb = a[11]; p.rapidRem = a[12]; p.tripleRem = a[13]; p.shieldRem = a[14]; p.spec = !!a[15]; p.nitroRem = a[16] || 0; p.homeRem = a[31] || 0; if (id !== myId) { p.ping = a[32] || 0; p.blk = !!(a[33] & 1); p.crouch = !!(a[33] & 2); }
     p.bikeLost = !!a[34];
     p.foot = !!a[17]; p.px = a[18] || 0; p.pz = a[19] || 0; p.pyaw = a[20] || 0; p.ds = a[21] || 0; p.dx = a[22] || 0; p.dz = a[23] || 0;
     p.ride = a[24] === undefined ? -1 : a[24]; p.gun = a[25] === undefined ? -1 : a[25]; p.dy = a[26] === undefined ? 1.1 : a[26];
@@ -2988,8 +3014,8 @@ function updateShells(dt, t) {
         for (const p of V.players.values()) {
           if (p.ride >= 0) continue;
           const rel = s.y - (p.y || 0);
-          if (rel > 4 || (!p.foot && !p.bike && rel < -0.5)) continue;
-          if (p.alive && segDist(p.x, p.z, ox, oz, s.x, s.z) < (p.foot ? C.RUN_HIT : C.HIT_R)) {
+          if (rel > 4 || (!p.foot && !p.bike && rel < -0.5) || (p.foot && !p.bike && (p.y || 0) - groundY(p.x, p.z) > 0.4)) continue;
+          if (p.alive && segDist(p.x, p.z, ox, oz, s.x, s.z) < (p.foot ? C.RUN_HIT * (p.crouch ? 0.7 : 1) : C.HIT_R)) {
             gone = true;
             const sl = Math.hypot(s.vx, s.vz) || 1, fv = fwd(p.yaw);
             if (p.blk && p.foot && !p.bike && p.ds === 0 && s.et !== 4 && s.et !== 5 && fv[0] * (-s.vx / sl) + fv[1] * (-s.vz / sl) >= 0.5) emit(['blk', p.id, s.x, s.y, s.z]);
@@ -3085,7 +3111,7 @@ function hostStep(dt, t) {
 
 function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
-  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), p.blk ? 1 : 0, p.bikeLost ? 1 : 0]);
+  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0)]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type]);
@@ -3115,7 +3141,7 @@ function enterGame() {
 }
 
 const keys = new Set();
-let xhMode = '';
+let xhMode = '', crCam = 0;
 const crossEl = $('cross');
 const input = { dx: 0, dy: 0, mouse: false, rmb: false, joy: [0, 0], aim: [0, 0], fire: false, run: false };
 let hideSelf = false;
@@ -3213,15 +3239,19 @@ function pollPad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   let gp = null;
   for (const g of pads) if (g && g.connected && g.mapping === 'standard') { gp = g; break; }
-  const res = { move: [0, 0], aim: [0, 0], fire: false, run: false, block: false };
+  const res = { move: [0, 0], aim: [0, 0], fire: false, run: false, block: false, jump: false, crouch: false };
+  const mp = me();
+  const onFt = !!(mp && mp.alive && mp.foot && !mp.bike && mp.ride < 0);
   if (!gp) return res;
   const dz = v => Math.abs(v) < 0.2 ? 0 : v;
   res.move = [dz(gp.axes[0] || 0), dz(gp.axes[1] || 0)];
   res.aim = [dz(gp.axes[2] || 0), dz(gp.axes[3] || 0)];
   const b = i => gp.buttons[i] && gp.buttons[i].pressed && gp.buttons[i].value > 0.5;
-  res.fire = b(0) || b(4) || b(5) || b(7);
-  res.run = b(6) || b(10);
-  res.block = b(1);
+  res.fire = onFt ? b(7) : (b(0) || b(4) || b(5) || b(7));
+  res.run = onFt ? b(10) : (b(6) || b(10));
+  res.block = onFt && b(6);
+  res.jump = onFt && b(0);
+  res.crouch = onFt && b(1);
   res.roster = b(8);
   const pressed = [];
   gp.buttons.forEach((bt, i) => { if (bt.pressed && !padPrev[i]) pressed.push(i); padPrev[i] = bt.pressed; });
@@ -3327,7 +3357,7 @@ function localUpdate(dt, t) {
   const pad = pollPad();
   rosterHeld = keys.has('Tab') || !!pad.roster;
   if (mode !== 'game') { Aud.bikeHumOff(); return; }
-  if (paused || settingsOpen || lastPause) { p.blk = false; input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); Aud.bikeHumOff(); return; }
+  if (paused || settingsOpen || lastPause) { p.blk = false; p.crouch = false; input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); Aud.bikeHumOff(); return; }
   if (isTouch && p.alive && !p.spec && p.foot && !p.bike && p.ride < 0 && t - p.ftT > 1.5 && Math.hypot(p.x - p.px, p.z - p.pz) >= 8) {
     for (const d of V.players.values()) {
       if (d !== p && d.alive && !d.foot && !d.spec && d.ride < 0 && Math.hypot(d.x - p.x, d.z - p.z) < C.ENTER_R) { requestFoot(); break; }
@@ -3341,8 +3371,14 @@ function localUpdate(dt, t) {
   const lowNow = p.alive && p.life <= 25 && p.life > 0;
   if (lowNow && !lowPlayed) Aud.play('alarm', 0.8);
   lowPlayed = lowNow;
-  if (!p.alive) { p.blk = false; Aud.loop('move', false, 0.6); Aud.bikeHum(false, 0); return; }
-  p.blk = !!(p.foot && !p.bike && p.ride < 0 && p.ds === 0 && (input.rmb || pad.block));
+  if (!p.alive) { p.blk = false; p.crouch = false; Aud.loop('move', false, 0.6); Aud.bikeHum(false, 0); return; }
+  const onFoot = p.foot && !p.bike && p.ride < 0;
+  p.blk = !!(onFoot && !p.fair && p.ds === 0 && (input.rmb || pad.block));
+  p.crouch = !!(onFoot && !p.fair && (keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight') || pad.crouch));
+  if (onFoot && !p.fair && !p.crouch && (keys.has('Space') || pad.jump) && t - (p.jT || 0) > 0.3) {
+    p.fair = true; p.vy = 6.3; p.jT = t; p.y = (p.y || 0) + 0.02;
+    Aud.tone(320, 0.07, 'sine', 0.09, 560);
+  }
   const xm = p.bike ? 'bike' : p.foot ? 'foot' : '';
   if (xm !== xhMode) { xhMode = xm; crossEl.className = xm; }
   const sens = settings.sens / 100;
@@ -3368,7 +3404,7 @@ function localUpdate(dt, t) {
   const boosting = run && l > 0.01 && p.nitroRem > 0 && p.ride < 0 && (p.bike || !p.foot);
   p.boost = boosting;
   const nit = boosting ? 2 : 1;
-  const sp = p.bike ? C.SPEED * C.SPRINT * C.BIKE_MULT * nit : p.foot ? C.SPEED * (p.blk ? 0.5 : 1) : C.SPEED * (run ? C.SPRINT * nit : 1);
+  const sp = p.bike ? C.SPEED * C.SPRINT * C.BIKE_MULT * nit : p.foot ? C.SPEED * (p.blk || p.crouch ? 0.5 : 1) : C.SPEED * (run ? C.SPRINT * nit : 1);
   if (l > 0.01) {
     const fv = fwd(p.yaw), rv = [Math.cos(p.yaw), -Math.sin(p.yaw)];
     const mx = (fv[0] * f + rv[0] * s) * sp * dt, mz = (fv[1] * f + rv[1] * s) * sp * dt;
@@ -3379,7 +3415,8 @@ function localUpdate(dt, t) {
   stepElev(p, dt);
   Aud.loop('move', l > 0.01 && !p.foot && p.ride < 0, 0.6);
   Aud.bikeHum(p.bike && p.alive, Math.min(1, l));
-  const wantFire = keys.has('Space') || input.mouse || input.fire || pad.fire;
+  const onFt = p.foot && !p.bike && p.ride < 0;
+  const wantFire = (!onFt && keys.has('Space')) || input.mouse || input.fire || pad.fire;
   p.wallOn = !!(p.bike && p.alive);
   if (p.ride >= 0) {
     if (wantFire && t >= p.nextFire) {
@@ -3701,7 +3738,8 @@ function syncVisuals(dt, t) {
   const f = fwd(yaw);
   const fc = cp.foot && cp.ride < 0;
   const bk = fc && cp.bike;
-  const cd = bk ? 8 : fc ? C.FOOT_CAM_DIST : C.CAM_DIST, ch = bk ? 3.2 : fc ? C.FOOT_CAM_H : C.CAM_H;
+  crCam += ((fc && !bk && cp.crouch ? 1 : 0) - crCam) * Math.min(1, dt * 10);
+  const cd = bk ? 8 : fc ? C.FOOT_CAM_DIST : C.CAM_DIST, ch = (bk ? 3.2 : fc ? C.FOOT_CAM_H : C.CAM_H) - 0.4 * crCam;
   const cy = cp.alive ? cp.y || 0 : 0;
   const cx = cp.x - f[0] * cd, cz = cp.z - f[1] * cd;
   const fpOn = bk && bikeFP && cp.alive;
@@ -3720,7 +3758,7 @@ function syncVisuals(dt, t) {
     shake *= Math.exp(-dt * 9);
   } else shake = 0;
   const pitch = cp.alive ? cp.pitch : 0;
-  camera.lookAt(cp.x + f[0] * 60, (fpOn ? 0.65 : fc ? 1.3 : C.SHELL_Y) + cy + Math.tan(pitch) * 60, cp.z + f[1] * 60);
+  camera.lookAt(cp.x + f[0] * 60, (fpOn ? 0.65 : fc ? 1.3 - 0.3 * crCam : C.SHELL_Y) + cy + Math.tan(pitch) * 60, cp.z + f[1] * 60);
   camera.getWorldPosition(camPos);
   light.position.set(camPos.x + 20, camPos.y + 40, camPos.z + 20);
   light.target.position.copy(camPos);
@@ -4039,7 +4077,7 @@ function frame() {
     const p = me();
     if (sendAcc >= 1 / C.ST_HZ && conn && conn.open && p && p.alive) {
       sendAcc = 0;
-      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), b: p.boost ? 1 : 0, w: p.wallOn ? 1 : 0, y: r2(p.y || 0), q: ++stSq });
+      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), b: p.boost ? 1 : 0, w: p.wallOn ? 1 : 0, y: r2(p.y || 0), k: (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), q: ++stSq });
     }
   }
   syncVisuals(dt, t);
