@@ -60,7 +60,7 @@ Music is synthesized in the browser and changes with the action: a steady synthw
 
 Hold TAB to see the player list with each player's ping in milliseconds, and a note if your connection is going through a relay.
 
-The cog button in the corner opens Settings: music volume, sound effects volume, aim sensitivity and controller rumble (on or off). They are saved in your browser.
+The cog button in the corner opens Settings: music volume, sound effects volume, aim sensitivity, controller rumble (on or off) and crosshair color. They are saved in your browser.
 
 ## Hosting
 
