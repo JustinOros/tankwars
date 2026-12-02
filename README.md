@@ -43,6 +43,7 @@ When your tank is destroyed a 10 second countdown runs. When it ends, press any 
 | M | Mute |
 | F | Leave or enter a tank (X on a gamepad) |
 | Q | Light cycle while on foot (Y on a gamepad, BIKE button on touch) |
+| F5 | Switch the light cycle between first person and third person (Down on the D-pad) |
 
 Xbox gamepad: left stick moves, right stick aims, A, LB, RB or RT fires, LT or L3 sprints, START pauses. Touch: left side joystick, drag the right side to aim, FIRE and RUN buttons.
 

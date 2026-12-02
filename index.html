@@ -986,7 +986,7 @@ function buildBike(color) {
     o.add(new THREE.LineSegments(eg, rl));
   }
   root.add(rider);
-  root.userData = { wheels, lx: null, lz: null };
+  root.userData = { wheels, lx: null, lz: null, rider };
   root.scale.setScalar(C.BIKE_SIZE);
   return root;
 }
@@ -1322,6 +1322,8 @@ function startMaterialize(m, color, sc, fly) {
   const nt = now();
   if (nt - lastRez > 0.25) { lastRez = nt; const p = me(); Aud.rez(p ? vol(m.position.x, m.position.z) : 1); }
 }
+let bikeFP = !isTouch, fpMesh = null, camFov = 60;
+function toggleBikeView() { bikeFP = !bikeFP; toast(bikeFP ? 'First person view' : 'Third person view', '#7df9ff'); }
 let farP = 0, gridReset = false, waveMax = 0, lastWaveSeen = -1, gridP = 0, gridDone = false, gridMode = +store.get('tw_grid', '1');
 const GRID_W = { boss: 5, heavy: 2, arty: 1.5 };
 const badC = new THREE.Color(1, 0.12, 0.08), goodG = new THREE.Color(0.2, 1, 0.4), goodC = new THREE.Color(0, 0.78, 1), tmpC = new THREE.Color();
@@ -2934,6 +2936,7 @@ addEventListener('keydown', e => {
   }
   padMode = false;
   keys.add(e.code);
+  if (e.code === 'F5' && mode === 'game') { e.preventDefault(); if (!e.repeat) toggleBikeView(); }
   if (e.code === 'KeyV') hideSelf = !hideSelf;
   if (e.code === 'KeyF') requestFoot();
   if (e.code === 'KeyQ') requestBike();
@@ -3021,6 +3024,7 @@ function pollPad() {
       if (document.pointerLockElement) document.exitPointerLock();
     } else if (i === 2) { requestFoot(); requestRespawn(); }
     else if (i === 3) requestBike();
+    else if (i === 13) toggleBikeView();
     else if (i !== 8) requestRespawn();
   }
   return res;
@@ -3456,7 +3460,15 @@ function syncVisuals(dt, t) {
   const cd = bk ? 8 : fc ? C.FOOT_CAM_DIST : C.CAM_DIST, ch = bk ? 3.2 : fc ? C.FOOT_CAM_H : C.CAM_H;
   const cy = cp.alive ? cp.y || 0 : 0;
   const cx = cp.x - f[0] * cd, cz = cp.z - f[1] * cd;
-  camera.position.set(cx, Math.max(ch + cy, groundY(cx, cz) + 1), cz);
+  const fpOn = bk && bikeFP && cp.alive;
+  const fbm = tanks.get('k' + cp.id);
+  if (fpMesh && fpMesh !== fbm && fpMesh.userData.rider) { fpMesh.userData.rider.visible = true; fpMesh = null; }
+  if (fbm && fbm.userData.rider) { fbm.userData.rider.visible = !fpOn; if (fpOn) fpMesh = fbm; }
+  const fovT = fpOn ? (cp.boost ? 98 : 85) : 60;
+  camFov += (fovT - camFov) * Math.min(1, dt * 6);
+  if (Math.abs(camera.fov - camFov) > 0.05) { camera.fov = camFov; camera.updateProjectionMatrix(); }
+  if (fpOn) camera.position.set(cp.x - f[0] * 0.1, cy + 0.85, cp.z - f[1] * 0.1);
+  else camera.position.set(cx, Math.max(ch + cy, groundY(cx, cz) + 1), cz);
   if (shake > 0.01) {
     camera.position.x += (Math.random() - 0.5) * shake * 0.9;
     camera.position.y += (Math.random() - 0.5) * shake * 0.9;
@@ -3464,7 +3476,7 @@ function syncVisuals(dt, t) {
     shake *= Math.exp(-dt * 9);
   } else shake = 0;
   const pitch = cp.alive ? cp.pitch : 0;
-  camera.lookAt(cp.x + f[0] * 60, (fc ? 1.3 : C.SHELL_Y) + cy + Math.tan(pitch) * 60, cp.z + f[1] * 60);
+  camera.lookAt(cp.x + f[0] * 60, (fpOn ? 0.65 : fc ? 1.3 : C.SHELL_Y) + cy + Math.tan(pitch) * 60, cp.z + f[1] * 60);
   camera.getWorldPosition(camPos);
   light.position.set(camPos.x + 20, camPos.y + 40, camPos.z + 20);
   light.target.position.copy(camPos);
