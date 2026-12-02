@@ -397,8 +397,12 @@ const Aud = {
       this.fx('sine', 45 * r, 22 * r, 1.0, 1.0 * v);
       this.fxNoise(0.18, 0.5 * v, 'lowpass', 1800, 120, 1);
     } else if (id === 5) {
-      this.fx('sawtooth', 2400 * r, 500 * r, 0.25, 0.22 * v, this.grit());
-      this.fx('square', 2430 * r, 505 * r, 0.25, 0.08 * v);
+      this.fx('sine', 85 * r, 26 * r, 1.0, 1.0 * v);
+      this.fx('sawtooth', 700 * r, 48 * r, 0.85, 0.45 * v, this.grit());
+      this.fx('sawtooth', 712 * r, 50 * r, 0.85, 0.35 * v, this.grit());
+      this.fx('square', 350 * r, 34 * r, 0.7, 0.2 * v);
+      this.fx('sawtooth', 3200 * r, 180 * r, 0.18, 0.25 * v, this.grit());
+      this.fxNoise(0.3, 0.4 * v, 'lowpass', 1200, 90, 1);
     } else {
       this.fx('square', 900 * r, 200 * r, 0.2, 0.18 * v);
       this.fx('sine', 100 * r, 45 * r, 0.3, 0.5 * v);
