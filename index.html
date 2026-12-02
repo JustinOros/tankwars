@@ -378,6 +378,29 @@ const Aud = {
     o.start();
     o.stop(t0 + d);
   },
+  transform(up, v = 1) {
+    if (!this.ctx || v <= 0.01) return;
+    const at = (ms, fn) => setTimeout(fn, ms);
+    const clk = (ms, f, vv) => at(ms, () => { this.fxNoise(0.035, 0.5 * v * vv, 'bandpass', f * 1.6, f, 5); this.tone(f * 0.5, 0.03, 'square', 0.05 * v * vv, f * 0.3); });
+    if (up) {
+      this.fx('sawtooth', 150, 760, 0.85, 0.32 * v);
+      this.fx('square', 80, 340, 0.85, 0.16 * v);
+      this.fxNoise(0.8, 0.2 * v, 'bandpass', 600, 4200, 2);
+      [40, 130, 210, 275, 330, 378, 420, 458, 492, 522, 548].forEach((ms, i) => clk(ms, 2600 + (i % 3) * 700, 0.9));
+      at(330, () => this.tone(1900, 0.07, 'square', 0.09 * v, 1200));
+      at(560, () => { this.tone(1300, 0.06, 'square', 0.09 * v, 800); this.tone(700, 0.1, 'sawtooth', 0.06 * v, 300); });
+      at(850, () => { this.tone(120, 0.3, 'sine', 0.3 * v, 42); this.fxNoise(0.22, 0.35 * v, 'lowpass', 2600, 200, 1); });
+      at(900, () => this.tone(520, 0.4, 'triangle', 0.1 * v, 1500));
+    } else {
+      this.tone(1400, 0.3, 'triangle', 0.09 * v, 420);
+      this.fx('sawtooth', 700, 140, 0.7, 0.28 * v);
+      this.fx('square', 320, 70, 0.7, 0.14 * v);
+      this.fxNoise(0.65, 0.18 * v, 'bandpass', 3800, 500, 2);
+      [60, 95, 135, 185, 245, 320, 410, 520].forEach((ms, i) => clk(ms, 3000 - (i % 3) * 600, 0.9));
+      at(150, () => this.tone(1500, 0.07, 'square', 0.09 * v, 900));
+      at(700, () => { this.tone(1100, 0.05, 'square', 0.1 * v, 700); this.tone(140, 0.18, 'sine', 0.22 * v, 60); this.fxNoise(0.12, 0.25 * v, 'lowpass', 2200, 300, 1); });
+    }
+  },
   fx(type, f0, f1, d, vol, dest) {
     const c = this.ctx, t = c.currentTime;
     const o = c.createOscillator(), g = c.createGain();
@@ -2501,7 +2524,7 @@ function vol(x, z) {
 function handleEvent(e) {
   const k = e[0];
   if (k === 'swap') { const sq = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.35, sq ? sq.color : undefined); Aud.tone(260, 0.18, 'sawtooth', 0.1 * vol(e[2], e[3]), 760); }
-  else if (k === 'bike') { const ibq = V.players.get(e[1]); if (ibq) { if (e[4]) { ibq.bkT0 = now(); ibq.bkS = [e[2], e[3]]; ibq.bkD = e[5] || 0; ibq.bkYaw = e[6] || 0; ibq.dsT0 = 0; } else { ibq.bkT0 = 0; if (e[7]) { ibq.dsT0 = now(); ibq.dsS = [e[2], e[3]]; ibq.dsYaw = e[6] || 0; } else ibq.dsT0 = 0; } } if (e[1] === myId && e[4]) rumble(220, 0.4, 0.3); const bv = vol(e[2], e[3]); const bs = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.5, bs ? bs.color : undefined); if (e[4]) Aud.tone(180, 0.35, 'sawtooth', 0.12 * bv, 900); else Aud.tone(700, 0.3, 'sawtooth', 0.1 * bv, 120); }
+  else if (k === 'bike') { const ibq = V.players.get(e[1]); if (ibq) { if (e[4]) { ibq.bkT0 = now(); ibq.bkS = [e[2], e[3]]; ibq.bkD = e[5] || 0; ibq.bkYaw = e[6] || 0; ibq.dsT0 = 0; } else { ibq.bkT0 = 0; if (e[7]) { ibq.dsT0 = now(); ibq.dsS = [e[2], e[3]]; ibq.dsYaw = e[6] || 0; } else ibq.dsT0 = 0; } } if (e[1] === myId && e[4]) rumble(220, 0.4, 0.3); const bv = vol(e[2], e[3]); const bs = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.5, bs ? bs.color : undefined); if (e[4]) Aud.transform(true, bv); else if (e[7]) Aud.transform(false, bv); else Aud.tone(700, 0.3, 'sawtooth', 0.1 * bv, 120); }
   else if (k === 'gl') { const gv = vol(e[1], e[2]); Aud.fx('square', 160, 55, 0.22, 0.2 * gv); Aud.fxNoise(0.18, 0.12 * gv, 'lowpass', 900, 300, 1); if (e[3] === myId) rumble(90, 0.4, 0.5); }
   else if (k === 'mg') { if (e[3] !== myId) Aud.tone(240, 0.045, 'square', 0.05 * vol(e[1], e[2]), 110); }
   else if (k === 'dthrow') { const dv = vol(e[1], e[2]); Aud.tone(350, 0.24, 'triangle', 0.16 * dv, 1500); setTimeout(() => Aud.tone(500, 0.2, 'sine', 0.07 * dv, 900), 60); }
