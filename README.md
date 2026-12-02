@@ -7,7 +7,7 @@ Online multiplayer, in-browser version of the Python game-tankwars. Co-op agains
 ## Play
 
 1. Open the page and enter a name and color.
-2. PLAY creates a lobby with a 4 letter code. Share the code or the invite link.
+2. PLAY creates a lobby with a 4 letter code. Share the code or the invite link. In the lobby each player is listed in their color with a disc icon, and anyone can pick a different unused color until the host presses START.
 3. Friends press JOIN and type the code, or open the invite link.
 4. The host presses START.
 

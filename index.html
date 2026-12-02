@@ -37,7 +37,9 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #status{min-height:22px;color:#ffb000}
 #code{font-size:clamp(44px,12vw,84px);letter-spacing:14px;color:#ffb000;text-shadow:0 0 18px #ffb000aa}
 #plist{display:flex;flex-direction:column;gap:6px;min-width:240px}
-#plist div{padding:8px 14px;background:#00131f;border-left:8px solid #fff;text-align:left;box-shadow:0 0 10px #00e5ff22}
+#plist div{padding:8px 14px;background:#00131f;border-left:8px solid #fff;text-align:left;box-shadow:0 0 10px #00e5ff22;display:flex;align-items:center;gap:10px;font-size:18px}
+#plist svg{flex:none;filter:drop-shadow(0 0 4px currentColor)}
+#lobbySw .sw.taken{opacity:.2;cursor:not-allowed;box-shadow:none}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
 .hud-t{position:absolute;font-size:20px;font-weight:bold;text-shadow:0 0 8px #00e5ff,0 0 2px #000}
 #life{top:12px;left:16px;color:#7df9ff}
@@ -147,6 +149,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="code">----</div>
 <button id="copyBtn" class="ghost">COPY INVITE LINK</button>
 <div id="plist"></div>
+<div id="lobbySw" class="swatches"></div>
 <div class="row"><button id="startBtn" class="big">START</button><button id="leaveLobby" class="ghost">LEAVE</button></div>
 <div id="lobbyMsg" style="color:#8fd7e6"></div>
 </div>
@@ -2105,6 +2108,15 @@ function lobbyChime() {
   lobbyIds = now2;
   lobbyNames = new Map([...V.players.values()].map(q => [q.id, { name: q.name, color: q.color }]));
 }
+function pickLobbyColor(c) {
+  const mp = V.players.get(myId);
+  if (!mp || mode !== 'lobby' || mp.color === c) return;
+  if ([...V.players.values()].some(q => q.id !== myId && q.color === c)) return;
+  settings.color = c;
+  store.set('tw_color', c);
+  if (isHost) { mp.color = c; sendLobby(); }
+  else if (conn && conn.open) conn.send({ t: 'color', color: c });
+}
 function renderLobby() {
   lobbyChime();
   $('code').textContent = lobbyCode || '----';
@@ -2113,8 +2125,31 @@ function renderLobby() {
   for (const p of V.players.values()) {
     const d = document.createElement('div');
     d.style.borderLeftColor = p.color;
-    d.textContent = p.name + (p.id === 0 ? ' (host)' : '') + (p.id === myId ? ' (you)' : '');
+    d.style.color = p.color;
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', '22'); svg.setAttribute('height', '22'); svg.setAttribute('viewBox', '0 0 22 22');
+    const mk = (r, fill, stroke, sw) => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', '11'); c.setAttribute('cy', '11'); c.setAttribute('r', r); c.setAttribute('fill', fill); c.setAttribute('stroke', stroke); c.setAttribute('stroke-width', sw); svg.appendChild(c); };
+    mk('9', '#07131f', p.color, '2.2');
+    mk('5', 'none', p.color, '1.2');
+    mk('1.8', p.color, 'none', '0');
+    d.appendChild(svg);
+    const nm = document.createElement('span');
+    nm.textContent = p.name + (p.id === 0 ? ' (host)' : '') + (p.id === myId ? ' (you)' : '');
+    d.appendChild(nm);
     box.appendChild(d);
+  }
+  const sb = $('lobbySw');
+  sb.innerHTML = '';
+  const mine = V.players.get(myId);
+  for (const c of COLORS) {
+    const d = document.createElement('div');
+    const taken = [...V.players.values()].some(q => q.id !== myId && q.color === c);
+    d.className = 'sw' + (mine && mine.color === c ? ' sel' : '') + (taken ? ' taken' : '');
+    d.style.background = c;
+    d.style.color = c;
+    if (!taken) d.onclick = () => pickLobbyColor(c);
+    sb.appendChild(d);
   }
   $('startBtn').classList.toggle('hidden', !isHost);
   $('copyBtn').classList.toggle('hidden', !isHost);
@@ -2176,11 +2211,17 @@ function onHostMsg(c, m) {
     if (pp) pp.ping = clamp(+m.rtt || 0, 0, 5000);
     return;
   }
+  if (m.t === 'color') {
+    const q = V.players.get(c.pid);
+    if (q && !started && COLORS.includes(m.color) && ![...V.players.values()].some(o => o.id !== q.id && o.color === m.color)) { q.color = m.color; sendLobby(); }
+    return;
+  }
   if (m.t === 'join') {
     if (c.pid !== undefined) return;
     if (V.players.size >= C.MAX_PLAYERS) { c.send({ t: 'full' }); setTimeout(() => c.close(), 300); return; }
     const id = G.nextId++;
-    const color = COLORS.includes(m.color) ? m.color : COLORS[id % COLORS.length];
+    let color = COLORS.includes(m.color) ? m.color : COLORS[id % COLORS.length];
+    if ([...V.players.values()].some(o => o.color === color)) color = COLORS.find(cc => ![...V.players.values()].some(o => o.color === cc)) || color;
     const p = makePlayer(id, String(m.name || 'Tank').slice(0, 14), color);
     c.pid = id;
     V.players.set(id, p);
@@ -4253,11 +4294,11 @@ function clearPadSel() {
 }
 function menuItems() {
   if (mode === 'menu') return joinOpen ? ['codeIn', 'joinBtn', 'joinBack'] : ['nameIn', 'swatches', 'playBtn', 'showJoin', 'cogBtn'];
-  return isHost ? ['copyBtn', 'startBtn', 'leaveLobby'] : ['copyBtn', 'leaveLobby'];
+  return isHost ? ['copyBtn', 'lobbySw', 'startBtn', 'leaveLobby'] : ['copyBtn', 'lobbySw', 'leaveLobby'];
 }
 function menuPad() {
   const view = mode + joinOpen;
-  if (view !== mLast) { mLast = view; mSel = mode === 'menu' ? (joinOpen ? 0 : 2) : (isHost ? 1 : 0); codeEdit = false; clearPadSel(); }
+  if (view !== mLast) { mLast = view; mSel = mode === 'menu' ? (joinOpen ? 0 : 2) : (isHost ? 2 : 1); codeEdit = false; clearPadSel(); }
   const gp = stdPad();
   if (!gp) return;
   const dz = v => Math.abs(v) < 0.2 ? 0 : v;
@@ -4294,6 +4335,12 @@ function menuPad() {
     if (pressed.includes(0) || pressed.includes(1)) { codeEdit = false; $('codeIn').blur(); }
   } else {
     if (my) mSel = (mSel + (my > 0 ? 1 : items.length - 1)) % items.length;
+    else if (mx && mode === 'lobby' && id === 'lobbySw') {
+      const mp = V.players.get(myId);
+      const free = COLORS.filter(c => !(mp && c !== mp.color && [...V.players.values()].some(q => q.id !== myId && q.color === c)));
+      const i = free.indexOf(mp ? mp.color : '');
+      pickLobbyColor(free[(i + (mx > 0 ? 1 : free.length - 1) + free.length) % free.length]);
+    }
     else if (mx && mode === 'lobby') mSel = (mSel + (mx > 0 ? 1 : items.length - 1)) % items.length;
     else if (mx && id === 'swatches') {
       const i = COLORS.indexOf(settings.color);
@@ -4308,6 +4355,7 @@ function menuPad() {
         codeEdit = true;
         codePos = 0;
       } else if (id === 'swatches') mSel = 2;
+      else if (id === 'lobbySw') mSel = 2;
       else if (id === 'nameIn') $('nameIn').focus();
       else $(id).click();
     }
