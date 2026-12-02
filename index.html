@@ -196,7 +196,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#c6ff3d', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
-const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 4, FOOT_CAM_H: 1.5, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 20, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 2.5, WALL_DRAIN: 1, GRAV: 20, HOME_R: 20, BIKE_SLOPE: 0.85, FOOT_SLOPE: 0.38 };
+const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 4, FOOT_CAM_H: 1.5, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 20, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 2.5, WALL_DRAIN: 1, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, BIKE_SLOPE: 0.85, FOOT_SLOPE: 0.38 };
 
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
@@ -3004,7 +3004,7 @@ function syncVisuals(dt, t) {
 }
 
 const radar = $('radar').getContext('2d');
-let radarJam = false;
+let radarCause = '';
 function drawRadar(dt) {
   const rp = me();
   const rOff = !!(rp && rp.foot);
@@ -3021,12 +3021,17 @@ function drawRadar(dt) {
   radar.beginPath(); radar.arc(cx, cy, R / 3, 0, 2 * PI); radar.stroke();
   radar.beginPath(); radar.arc(cx, cy, R * 2 / 3, 0, 2 * PI); radar.stroke();
   radar.beginPath(); radar.moveTo(cx - R, cy); radar.lineTo(cx + R, cy); radar.moveTo(cx, cy - R); radar.lineTo(cx, cy + R); radar.stroke();
-  const jam = !!(rp && rp.alive && p === rp && rp.life <= 25);
-  if (radarJam !== jam) {
-    if (!jam && rp && rp.alive) { toast('RADAR REPAIRED', '#3dff7a'); Aud.tone(660, 0.16, 'square', 0.1, 1100); }
-    radarJam = jam;
+  let cause = '';
+  if (rp && rp.alive && p === rp) {
+    for (const e of V.enemies.values()) if (e.type === 'boss' && Math.hypot(e.x - p.x, e.z - p.z) < C.BOSS_JAM) { cause = 'b'; break; }
+    if (!cause && rp.life <= 25) cause = 'd';
   }
-  if (jam) {
+  if (radarCause !== cause) {
+    if (!cause && rp && rp.alive) { toast(radarCause === 'b' ? 'RADAR ONLINE' : 'RADAR REPAIRED', '#3dff7a'); Aud.tone(660, 0.16, 'square', 0.1, 1100); }
+    else if (cause === 'b' && !radarCause) { toast('BOSS IS JAMMING YOUR RADAR', '#ff5a2d'); Aud.tone(180, 0.25, 'sawtooth', 0.1, 90); }
+    radarCause = cause;
+  }
+  if (cause) {
     for (let i = 0; i < 260; i++) {
       const a = Math.random() * 2 * PI, d = Math.sqrt(Math.random()) * (R - 4);
       const g = 90 + Math.floor(Math.random() * 120);
@@ -3037,7 +3042,7 @@ function drawRadar(dt) {
     radar.beginPath(); radar.arc(cx, cy, R, 0, 2 * PI); radar.stroke();
     if (Math.sin(performance.now() / 160) > -0.3) {
       radar.fillStyle = '#ff5a2d'; radar.font = 'bold 13px monospace'; radar.textAlign = 'center';
-      radar.fillText('RADAR DAMAGED', cx, cy + 4);
+      radar.fillText(cause === 'b' ? 'RADAR JAMMED' : 'RADAR DAMAGED', cx, cy + 4);
     }
     return;
   }
