@@ -2566,7 +2566,7 @@ function flyerFire(e, T, tg) {
   const dx = tg.x - e.x, dz = tg.z - e.z;
   const d = Math.max(1, Math.hypot(dx, dz));
   const id = G.nextSid++;
-  V.shells.set(id, { id, x: e.x, y: FLY_Y, z: e.z, vx: dx / d * T.sv, vy: (C.SHELL_Y - FLY_Y) * T.sv / d, vz: dz / d * T.sv, life: C.SHELL_LIFE, own: -1, et: T.id, dmg: T.dmg });
+  V.shells.set(id, { id, x: e.x, y: FLY_Y, z: e.z, vx: dx / d * T.sv, vy: (C.SHELL_Y + (tg.foot ? 0 : tg.y || 0) - FLY_Y) * T.sv / d, vz: dz / d * T.sv, life: C.SHELL_LIFE, own: -1, et: T.id, dmg: T.dmg });
   emit(['cannon', e.x, e.z, -1, T.id]);
 }
 function updateFlyer(e, T, dt, best, bd, last) {
@@ -2773,10 +2773,12 @@ function updateShells(dt, t) {
             break;
           }
         }
-      } else if (s.y <= 4) {
+      } else {
         if (s.y < 2.6 && wallBlocked(s.x, s.z)) { emit(['spark', s.x, s.z]); gone = true; break; }
         for (const p of V.players.values()) {
           if (p.ride >= 0) continue;
+          const rel = s.y - (p.y || 0);
+          if (rel > 4 || (!p.foot && !p.bike && rel < -0.5)) continue;
           if (p.alive && segDist(p.x, p.z, ox, oz, s.x, s.z) < (p.foot ? C.RUN_HIT : C.HIT_R)) { gone = true; hitPlayer(p, s.dmg, t, s.et); break; }
         }
       }
