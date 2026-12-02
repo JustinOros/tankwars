@@ -4346,6 +4346,7 @@ function updateHud(dt) {
   bb.style.opacity = !p.bike && (p.bcdRem > 0 || p.bikeLost) ? 0.4 : 1;
   $('footBtn').textContent = p.foot && p.ride < 0 ? 'TANK' : 'EXIT';
   $('footBtn').style.display = !p.alive || p.spec || (p.foot && p.ride < 0) ? 'none' : '';
+  $('fireBtn').style.display = p.bike && p.alive ? 'none' : '';
   const dead = $('dead');
   dead.classList.toggle('hidden', p.alive);
   if (!p.alive) {
