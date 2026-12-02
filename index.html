@@ -2610,7 +2610,7 @@ function clusterSpawn(list, cx, cz) {
 }
 function revive(p) {
   p.y = 0; p.air = false; p.vy = 0; p.gvy = 0;
-  p.alive = true; p.spec = false; p.foot = false; p.bike = false; p.bikeLost = false; p.bcd = 0; p.bikeFuel = 0; p.ds = 0; p.ride = -1; p.gun = -1; p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
+  p.alive = true; p.spec = false; p.foot = false; p.bike = false; p.bcd = 0; p.bikeFuel = 0; p.ds = 0; p.ride = -1; p.gun = -1; p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
   p.homeShots = 0; p.rapidShots = 0; p.tripleShots = 0; p.shieldUntil = 0; p.shieldHp = 0; p.nitroUntil = 0; p.nitroFuel = 0;
 }
 
@@ -2869,8 +2869,8 @@ function toggleFoot(p, t) {
 }
 function rearOf(p) { const f = fwd(p.yaw); return [p.x - f[0] * 1.0, p.z - f[1] * 1.0]; }
 function startBike(p, t) {
-  if (!p.alive || !p.foot || p.ride >= 0 || p.bike || p.bikeLost || t < p.bcd) return false;
-  p.bike = true; p.bikeFuel = p.bikeFuel > 0 ? p.bikeFuel : C.BIKE_TIME; p.wallOn = false; p.wallGap = true;
+  if (!p.alive || !p.foot || p.ride >= 0 || p.bike || p.bikeLost) return false;
+  p.bike = true; p.wallOn = false; p.wallGap = true;
   resetDisc(p);
   emit(['bike', p.id, p.x, p.z, 1]);
   return true;
@@ -2878,7 +2878,6 @@ function startBike(p, t) {
 function endBike(p, t, hit, stow) {
   if (!p.bike) return;
   p.bike = false; p.wallOn = false;
-  if (!stow) { p.bcd = t + C.BIKE_CD; p.bikeFuel = 0; }
   emit(['bike', p.id, p.x, p.z, 0]);
   if (hit) { p.bikeLost = true; p.hitImm = t + 1.5; emit(['boom', p.x, p.z, 1, 1.1, p.color]); }
 }
@@ -3365,9 +3364,7 @@ function hostStep(dt, t) {
       if (!p.alive || !p.foot || p.ride >= 0) endBike(p, t, false, p.alive);
       else {
         p.wallOn = true;
-        p.bikeFuel -= dt * C.WALL_DRAIN;
-        if (p.bikeFuel <= 0) endBike(p, t, false);
-        else if (p.wallOn && !(p.y > 0.4)) {
+        if (p.wallOn && !(p.y > 0.4)) {
           const r = rearOf(p), l = p.bw[p.bw.length - 1];
           if (!l || p.wallGap || Math.hypot(r[0] - l.x, r[1] - l.z) >= C.WALL_GAP) {
             const pt = { x: r[0], z: r[1], t };
@@ -4351,7 +4348,7 @@ function updateHud(dt) {
     else if (p.foot) {
       const nd = Math.hypot(p.x - p.px, p.z - p.pz) < 8 ? null : nearbyDriver(p);
       const fd = !nd && !(Math.hypot(p.x - p.px, p.z - p.pz) < 8) ? nearbyDriver(p, true) : null;
-      hint = nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : fd ? fd.name + "'s tank is full (4 players max)" : 'ON FOOT: ' + (p.bikeLost ? (lostLeft > 0 ? 'light cycle destroyed until the next wave' : 'walk into your tank / F / X') : p.bcdRem > 0 ? 'light cycle ready in ' + Math.ceil(p.bcdRem) + ' seconds' : p.bikeRem > 0 && p.bikeRem < C.BIKE_TIME - 0.5 ? 'Q / Y for light cycle (' + Math.ceil(p.bikeRem) + ' seconds left)' : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
+      hint = nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : fd ? fd.name + "'s tank is full (4 players max)" : 'ON FOOT: ' + (p.bikeLost ? (lostLeft > 0 ? 'light cycle destroyed until the next wave' : 'walk into your tank / F / X') : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
     } else hint = 'F / X: leave tank';
   }
   $('modeHint').textContent = hint;
@@ -4359,11 +4356,8 @@ function updateHud(dt) {
   $('modeHint').style.opacity = p.bikeLost && p.foot && p.ride < 0 && !p.bike && lostLeft > 0 ? lostFade : '';
   let btTxt = '', btFrac = 0, btCol = p.color;
   if (!isTouch && p.alive && !p.spec) {
-    if (p.bike) { btTxt = ' '; btFrac = p.bikeRem / C.BIKE_TIME; }
-    else if (p.foot && p.ride < 0) {
+    if (p.foot && p.ride < 0 && !p.bike) {
       if (p.bikeLost) { if (lostLeft > 0) { btTxt = 'LIGHT CYCLE destroyed until the next wave'; btFrac = 0; btCol = '#ff3b3b'; } }
-      else if (p.bcdRem > 0) { btTxt = 'LIGHT CYCLE ready in ' + Math.ceil(p.bcdRem) + ' seconds'; btFrac = 1 - p.bcdRem / C.BIKE_CD; btCol = '#ff7a00'; }
-      else if (p.bikeRem > 0 && p.bikeRem < C.BIKE_TIME - 0.5) { btTxt = 'LIGHT CYCLE parked: ' + Math.ceil(p.bikeRem) + ' seconds left'; btFrac = p.bikeRem / C.BIKE_TIME; }
     }
   }
   const btEl = $('bikeTimer');
@@ -4388,8 +4382,8 @@ function updateHud(dt) {
   }
   const bb = $('bikeBtn');
   bb.style.display = isTouch && p.alive && !p.spec && p.foot && p.ride < 0 ? '' : 'none';
-  bb.textContent = p.bike ? 'PARK' : p.bikeLost ? 'LOST' : p.bcdRem > 0 ? String(Math.ceil(p.bcdRem)) : 'BIKE';
-  bb.style.opacity = !p.bike && (p.bcdRem > 0 || p.bikeLost) ? 0.4 : 1;
+  bb.textContent = p.bike ? 'PARK' : p.bikeLost ? 'LOST' : 'BIKE';
+  bb.style.opacity = !p.bike && p.bikeLost ? 0.4 : 1;
   $('footBtn').textContent = p.foot && p.ride < 0 ? 'TANK' : 'EXIT';
   $('footBtn').style.display = !p.alive || p.spec || (p.foot && p.ride < 0) ? 'none' : '';
   $('fireBtn').style.display = p.bike && p.alive ? 'none' : '';
