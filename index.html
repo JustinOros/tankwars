@@ -3178,7 +3178,8 @@ function updateDrone(e, T, dt, best, bd, last) {
       if (e.bt <= 0) { e.bt = 0.09; e.burst--; droneFire(e, T, best); }
     } else if (e.cd <= 0 && bd < T.range) { e.cd = T.cd * (G.diffCd || 1); e.burst = 6; e.bt = 0.2; }
   } else {
-    if (best && bd > 240) { e.wx = best.x; e.wz = best.z; e.hasW = true; }
+    if (!best && e.wTrack) { e.hasW = false; e.wTrack = false; }
+    if (best && bd > 240) { e.wx = best.x; e.wz = best.z; e.hasW = true; e.wTrack = true; }
     else if (!e.hasW || Math.hypot(e.wx - e.x, e.wz - e.z) < 15) { e.wx = rand(-240, 240); e.wz = rand(-240, 240); e.hasW = true; }
     want = headingTo(e.wx - e.x, e.wz - e.z);
     e.burst = 0;
@@ -3201,7 +3202,8 @@ function updateFlyer(e, T, dt, best, bd, last) {
     else want = to + e.orb * PI / 2;
     if (e.cd <= 0 && bd < T.range) { e.cd = T.cd * (G.diffCd || 1); flyerFire(e, T, best); }
   } else {
-    if (best && bd > 260) { e.wx = best.x; e.wz = best.z; e.hasW = true; }
+    if (!best && e.wTrack) { e.hasW = false; e.wTrack = false; }
+    if (best && bd > 260) { e.wx = best.x; e.wz = best.z; e.hasW = true; e.wTrack = true; }
     else if (!e.hasW || Math.hypot(e.wx - e.x, e.wz - e.z) < 20) { e.wx = rand(-260, 260); e.wz = rand(-260, 260); e.hasW = true; }
     want = headingTo(e.wx - e.x, e.wz - e.z);
   }
