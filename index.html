@@ -229,7 +229,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#c6ff3d', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
-const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 4, FOOT_CAM_H: 1.5, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 2.5, WALL_DRAIN: 1, RAPID_SHOTS: 20, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 80, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
+const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 4, FOOT_CAM_H: 1.5, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 60, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 20, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 3.6, WALL_DRAIN: 1, RAPID_SHOTS: 20, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 80, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
 
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
@@ -2873,7 +2873,7 @@ function startBike(p, t) {
   p.bike = true; p.wallOn = false; p.wallGap = true;
   p.bkStart = t; p.hitImm = Math.max(p.hitImm || 0, t + 1.1);
   const bf = fwd(p.yaw);
-  let bd = 2.1;
+  let bd = 3.2;
   while (bd > 0.1 && blocked(p, p.x + bf[0] * bd, p.z + bf[1] * bd)) bd -= 0.35;
   bd = Math.max(0, bd);
   resetDisc(p);
@@ -4017,7 +4017,7 @@ function introRender(q, rm, bm, t) {
   if (bm) {
     if (t >= 0.9) {
       bm.visible = true;
-      bm.scale.setScalar(Math.max(0.001, sm((t - 0.9) / 0.45)));
+      bm.scale.setScalar(Math.max(0.001, sm((t - 0.9) / 0.45)) * C.BIKE_SIZE);
       if (t < 1.28) { const bp = at(D, 0); bm.position.set(bp.x, q.y || gy, bp.z); bm.rotation.y = yaw; }
     } else { bm.visible = false; }
   }
@@ -4095,7 +4095,7 @@ function syncVisuals(dt, t) {
         }
       }
       if (introActive(q)) introRender(q, rm, tanks.get('k' + q.id), (now() - q.bkT0) / 0.8);
-      else { const ibm = tanks.get('k' + q.id); if (ibm && ibm.scale.x !== 1) ibm.scale.setScalar(1); }
+      else { const ibm = tanks.get('k' + q.id); if (ibm && ibm.scale.x !== C.BIKE_SIZE) ibm.scale.setScalar(C.BIKE_SIZE); }
       }
       if (q.ds !== 0 && q.ride < 0) {
         const dkey = 'd' + q.id;
