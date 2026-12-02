@@ -187,6 +187,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const $ = id => document.getElementById(id);
 const PI = Math.PI, DEG = PI / 180;
@@ -1004,6 +1005,92 @@ function animateRunner(rm, q) {
   u.armL.rotation.x = -sw;
   u.armR.rotation.x = sw;
 }
+const TR_STR = 3.6, TR_R = 0.5, TR_P = 2 * TR_STR + 2 * PI * TR_R, TR_N = Math.round(TR_P / 0.3), TR_STEP = TR_P / TR_N;
+const trD = new THREE.Object3D();
+let trkGeo = null;
+function getTrkGeo() {
+  if (trkGeo) return trkGeo;
+  const sh = new THREE.Shape();
+  sh.moveTo(-TR_STR / 2, -TR_R); sh.lineTo(TR_STR / 2, -TR_R);
+  sh.absarc(TR_STR / 2, 0, TR_R, -PI / 2, PI / 2, false);
+  sh.lineTo(-TR_STR / 2, TR_R);
+  sh.absarc(-TR_STR / 2, 0, TR_R, PI / 2, 3 * PI / 2, false);
+  const loop = sh.getPoints(14);
+  const body = [], rings = [], lp = [];
+  for (const sd of [-1, 1]) {
+    const cx = sd * 1.6;
+    body.push(new THREE.ExtrudeGeometry(sh, { depth: 0.8, bevelEnabled: false, curveSegments: 14 }).rotateY(PI / 2).translate(cx - 0.4, 0.5, 0));
+    for (const z of [-1.0, -0.33, 0.33, 1.0]) {
+      body.push(new THREE.CylinderGeometry(0.27, 0.27, 0.1, 16).rotateZ(PI / 2).translate(cx + sd * 0.43, 0.5, z).toNonIndexed());
+      rings.push(new THREE.TorusGeometry(0.2, 0.035, 6, 18).rotateY(PI / 2).translate(cx + sd * 0.5, 0.5, z).toNonIndexed());
+    }
+    for (const z of [-1.8, 1.8]) {
+      body.push(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 6).rotateZ(PI / 2).translate(cx + sd * 0.43, 0.5, z).toNonIndexed());
+      rings.push(new THREE.TorusGeometry(0.3, 0.04, 6, 6).rotateY(PI / 2).translate(cx + sd * 0.5, 0.5, z).toNonIndexed());
+    }
+    body.push(new THREE.BoxGeometry(0.9, 0.06, 3.9).translate(cx, 1.12, 0).toNonIndexed());
+    for (const dx of [-0.41, 0.41]) {
+      for (let i = 0; i < loop.length; i++) {
+        const a = loop[i], b = loop[(i + 1) % loop.length];
+        lp.push(cx + dx, a.y + 0.5, a.x, cx + dx, b.y + 0.5, b.x);
+      }
+    }
+  }
+  const lg = new THREE.BufferGeometry();
+  lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
+  trkGeo = { body: mergeGeometries(body), rings: mergeGeometries(rings), lines: lg, cleat: new THREE.BoxGeometry(0.86, 0.1, 0.17), rib: new THREE.BoxGeometry(0.88, 0.03, 0.05) };
+  return trkGeo;
+}
+function setTrackPhase(trk) {
+  for (let k = 0; k < 2; k++) {
+    const ph = k ? trk.pR : trk.pL, cx = k ? 1.6 : -1.6;
+    for (let i = 0; i < TR_N; i++) {
+      const sA = (((i * TR_STEP + ph) % TR_P) + TR_P) % TR_P;
+      let y, z, ang;
+      if (sA < TR_STR) { z = -TR_STR / 2 + sA; y = TR_R; ang = 0; }
+      else if (sA < TR_STR + PI * TR_R) { const a = (sA - TR_STR) / TR_R; z = TR_STR / 2 + Math.sin(a) * TR_R; y = Math.cos(a) * TR_R; ang = -a; }
+      else if (sA < 2 * TR_STR + PI * TR_R) { z = TR_STR / 2 - (sA - TR_STR - PI * TR_R); y = -TR_R; ang = PI; }
+      else { const a = (sA - 2 * TR_STR - PI * TR_R) / TR_R; z = -TR_STR / 2 - Math.sin(a) * TR_R; y = -Math.cos(a) * TR_R; ang = PI - a; }
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      trD.rotation.set(ang, 0, 0);
+      trD.position.set(cx, 0.5 + y + ca * 0.05, z - sa * 0.05);
+      trD.updateMatrix();
+      trk.cl.setMatrixAt(k * TR_N + i, trD.matrix);
+      trD.position.set(cx, 0.5 + y + ca * 0.105, z - sa * 0.105);
+      trD.updateMatrix();
+      trk.rb.setMatrixAt(k * TR_N + i, trD.matrix);
+    }
+  }
+  trk.cl.instanceMatrix.needsUpdate = true;
+  trk.rb.instanceMatrix.needsUpdate = true;
+}
+function buildTrackRig(g, bodyM, lineM, glowM) {
+  const T = getTrkGeo();
+  g.add(new THREE.Mesh(T.body, bodyM));
+  g.add(new THREE.LineSegments(T.lines, lineM));
+  g.add(new THREE.Mesh(T.rings, glowM));
+  const cl = new THREE.InstancedMesh(T.cleat, bodyM, TR_N * 2), rb = new THREE.InstancedMesh(T.rib, glowM, TR_N * 2);
+  cl.frustumCulled = false; rb.frustumCulled = false;
+  g.add(cl, rb);
+  const trk = { cl, rb, pL: 0, pR: 0, sL: 0, sR: 0, lx: null, lz: 0, ly: 0 };
+  setTrackPhase(trk);
+  return trk;
+}
+function animTracks(m, x, z, yaw) {
+  const trk = m.userData.trk;
+  if (!trk) return;
+  if (trk.lx === null) { trk.lx = x; trk.lz = z; trk.ly = yaw; return; }
+  const dx = x - trk.lx, dz = z - trk.lz;
+  trk.lx = x; trk.lz = z;
+  const f = fwd(yaw);
+  let d = dx * f[0] + dz * f[1];
+  const dy = normA(yaw - trk.ly);
+  trk.ly = yaw;
+  if (Math.abs(d) > 4) d = 0;
+  trk.pL = (trk.pL - (d - dy * 1.6)) % TR_P;
+  trk.pR = (trk.pR - (d + dy * 1.6)) % TR_P;
+  if (Math.abs(trk.pL - trk.sL) + Math.abs(trk.pR - trk.sR) > 0.03) { trk.sL = trk.pL; trk.sR = trk.pR; setTrackPhase(trk); }
+}
 function buildTank(accent, sc, halo) {
   const g = new THREE.Group();
   const mats = [];
@@ -1020,8 +1107,7 @@ function buildTank(accent, sc, halo) {
     parent.add(e);
   };
   add(hullGeo, 0, 0.9, 0, g);
-  add(trackGeo, -1.6, 0.45, 0, g);
-  add(trackGeo, 1.6, 0.45, 0, g);
+  const trk = buildTrackRig(g, bodyM, lineM, glowM);
   const strip = new THREE.Mesh(stripGeo, glowM);
   strip.position.set(0, 1.38, 0.2);
   g.add(strip);
@@ -1035,7 +1121,7 @@ function buildTank(accent, sc, halo) {
   tip.position.set(0, 0.45, -3.9);
   turret.add(tip);
   g.add(turret);
-  g.userData = { turret, mats, lineM, glowM, baseC: new THREE.Color(accent) };
+  g.userData = { turret, mats, lineM, glowM, trk, baseC: new THREE.Color(accent) };
   if (halo) {
     const hm = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map: getHaloTex(), color: accent, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
     hm.rotation.x = -PI / 2;
@@ -1509,7 +1595,7 @@ function stepElev(p, dt) {
     return;
   }
   if (p.bike && p.air) {
-    p.vy -= C.GRAV * dt;
+    p.vy -= C.GRAV * 0.6 * dt;
     p.y += p.vy * dt;
     if (p.y <= g) {
       const hard = -p.vy;
@@ -1520,7 +1606,7 @@ function stepElev(p, dt) {
   }
   if (p.bike && g < p.y - 0.05 && p.gvy > 2) {
     p.air = true;
-    p.vy = Math.min(p.gvy, 24);
+    p.vy = Math.min(p.gvy * 1.4, 34);
     p.y += p.vy * dt;
     return;
   }
@@ -3167,6 +3253,7 @@ function syncVisuals(dt, t) {
     m.rotation.order = 'YXZ';
     m.rotation.y = tyw;
     { const ff = fwd(tyw), tl = Math.atan2(groundY(tx0 + ff[0] * 2.1, tz0 + ff[1] * 2.1) - groundY(tx0 - ff[0] * 2.1, tz0 - ff[1] * 2.1), 4.2); m.rotation.x += (tl - m.rotation.x) * Math.min(1, dt * 10); }
+    if (m.visible && !q.foot) animTracks(m, tx0, tz0, tyw);
     const ud = m.userData;
     if (q.foot) {
       for (const mt of ud.mats) if (mt.opacity !== undefined) mt.opacity = 0.65;
@@ -3292,6 +3379,7 @@ function syncVisuals(dt, t) {
     for (const mt of m.userData.mats) mt.opacity = op;
     m.position.set(e.x, T.fly ? Math.sin(t * 1.4 + e.id) * 0.6 : 0, e.z);
     m.rotation.y = e.yaw;
+    if (!T.fly && m.visible) animTracks(m, e.x, e.z, e.yaw);
     if (!T.fly) { updateTrail({ alive: true, foot: false, x: e.x, z: e.z }, t, 'e' + e.id, T.color, 0.28 * Math.max(1, T.sc)); const etr = trails.get('e' + e.id); if (etr) etr.mesh.visible = m.visible; }
     if (m.userData.turret) m.userData.turret.rotation.y = normA(e.ty - e.yaw);
     if (m.userData.bar) {
@@ -3302,7 +3390,7 @@ function syncVisuals(dt, t) {
     }
   }
   if (Aud.bikeNodes) for (const hk in Aud.bikeNodes) if (hk !== 'me' && !humSeen.has(hk)) Aud.bikeHum(false, 0, hk);
-  for (const [key, m] of [...tanks.entries()]) if (!seen.has(key)) { scene.remove(m); tanks.delete(key); }
+  for (const [key, m] of [...tanks.entries()]) if (!seen.has(key)) { scene.remove(m); if (m.userData.trk) { m.userData.trk.cl.dispose(); m.userData.trk.rb.dispose(); } tanks.delete(key); }
   for (const [id, lb] of [...labels.entries()]) if (!V.players.has(id)) { lb.remove(); labels.delete(id); }
   for (const [id, tr] of [...trails.entries()]) if (typeof id === 'string' ? !trSeen.has(id) : !V.players.has(id)) { scene.remove(tr.mesh); tr.geo.dispose(); trails.delete(id); }
   for (const [id, w] of [...walls.entries()]) if (!V.players.has(id)) { scene.remove(w.mesh); w.geo.dispose(); walls.delete(id); }
