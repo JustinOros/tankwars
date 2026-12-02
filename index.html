@@ -482,6 +482,30 @@ const Aud = {
     b.f.frequency.setTargetAtTime(500 + sp * 2200, t, 0.1);
     b.g.gain.setTargetAtTime(on ? (0.05 + sp * 0.08) * v : 0, t, 0.12);
   },
+  droneBuzz(near) {
+    if (!this.ctx) return;
+    let b = this.dbz;
+    if (!b) {
+      const c = this.ctx;
+      const o1 = c.createOscillator(), o2 = c.createOscillator(), lf = c.createOscillator();
+      const am = c.createGain(), lg = c.createGain(), f = c.createBiquadFilter(), g = c.createGain();
+      o1.type = 'sawtooth'; o2.type = 'sawtooth'; lf.type = 'sine';
+      o1.frequency.value = 118; o2.frequency.value = 124; lf.frequency.value = 34;
+      am.gain.value = 0.55; lg.gain.value = 0.35;
+      f.type = 'bandpass'; f.frequency.value = 520; f.Q.value = 0.9;
+      g.gain.value = 0;
+      lf.connect(lg); lg.connect(am.gain);
+      o1.connect(am); o2.connect(am); am.connect(f); f.connect(g); g.connect(this.sfxGain);
+      o1.start(); o2.start(); lf.start();
+      b = this.dbz = { o1, o2, lf, f, g };
+    }
+    const t = this.ctx.currentTime;
+    b.o1.frequency.setTargetAtTime(112 + near * 34, t, 0.15);
+    b.o2.frequency.setTargetAtTime(118 + near * 36, t, 0.15);
+    b.lf.frequency.setTargetAtTime(30 + near * 12, t, 0.15);
+    b.f.frequency.setTargetAtTime(380 + near * 520, t, 0.15);
+    b.g.gain.setTargetAtTime(near > 0 ? 0.01 + 0.075 * near * near : 0, t, 0.2);
+  },
   derezz(v = 1) {
     if (!this.ctx) return;
     for (let i = 0; i < 7; i++) setTimeout(() => this.fx('square', rand(400, 2600), rand(70, 500), 0.05, 0.2 * v), i * 36);
@@ -4482,6 +4506,16 @@ function frame() {
   if (mode !== 'game') { menuPad(); return; }
   localUpdate(dt, t);
   updateMusic();
+  {
+    const bp = me();
+    let nr = 0;
+    if (bp && bp.alive && !lastPause && !settingsOpen) {
+      let bd = 1e9;
+      for (const e of V.enemies.values()) if (e.type === 'drone') { const d = Math.hypot(e.x - bp.x, e.z - bp.z); if (d < bd) bd = d; }
+      nr = clamp(1 - bd / 110, 0, 1);
+    }
+    Aud.droneBuzz(nr);
+  }
   if (isHost) {
     if (!frz) hostStep(dt, t);
     G.snapAcc += frz ? 1 / 60 : dt;
