@@ -3141,7 +3141,7 @@ function enterGame() {
 }
 
 const keys = new Set();
-let xhMode = '', crCam = 0;
+let xhMode = '', crCam = 0, lostAt = 0;
 const crossEl = $('cross');
 const input = { dx: 0, dy: 0, mouse: false, rmb: false, joy: [0, 0], aim: [0, 0], fire: false, run: false };
 let hideSelf = false;
@@ -3872,27 +3872,32 @@ function updateHud(dt) {
     }
   }
   }
+  if (p.bikeLost) { if (!lostAt) lostAt = now(); } else lostAt = 0;
+  const lostLeft = p.bikeLost ? 3 - (now() - lostAt) : 0;
+  const lostFade = clamp(lostLeft / 0.8, 0, 1);
   let hint = '';
   if (!isTouch && p.alive && !p.spec) {
     if (p.ride >= 0) hint = 'GUNNER: aim and fire the machine gun, F / X to jump out';
     else if (p.bike) hint = 'LIGHT CYCLE: its wall destroys enemies. Q / Y or F / X to park it';
     else if (p.foot) {
       const nd = Math.hypot(p.x - p.px, p.z - p.pz) < 8 ? null : nearbyDriver(p);
-      hint = nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : 'ON FOOT: ' + (p.bikeLost ? 'light cycle destroyed until the next wave' : p.bcdRem > 0 ? 'light cycle ready in ' + Math.ceil(p.bcdRem) + ' seconds' : p.bikeRem > 0 && p.bikeRem < C.BIKE_TIME - 0.5 ? 'Q / Y for light cycle (' + Math.ceil(p.bikeRem) + ' seconds left)' : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
+      hint = nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : 'ON FOOT: ' + (p.bikeLost ? (lostLeft > 0 ? 'light cycle destroyed until the next wave' : 'walk into your tank / F / X') : p.bcdRem > 0 ? 'light cycle ready in ' + Math.ceil(p.bcdRem) + ' seconds' : p.bikeRem > 0 && p.bikeRem < C.BIKE_TIME - 0.5 ? 'Q / Y for light cycle (' + Math.ceil(p.bikeRem) + ' seconds left)' : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
     } else hint = 'F / X: leave tank';
   }
   $('modeHint').textContent = hint;
+  $('modeHint').style.opacity = p.bikeLost && p.foot && p.ride < 0 && !p.bike && lostLeft > 0 ? lostFade : '';
   let btTxt = '', btFrac = 0, btCol = p.color;
   if (!isTouch && p.alive && !p.spec) {
     if (p.bike) { btTxt = ' '; btFrac = p.bikeRem / C.BIKE_TIME; }
     else if (p.foot && p.ride < 0) {
-      if (p.bikeLost) { btTxt = 'LIGHT CYCLE destroyed until the next wave'; btFrac = 0; btCol = '#ff3b3b'; }
+      if (p.bikeLost) { if (lostLeft > 0) { btTxt = 'LIGHT CYCLE destroyed until the next wave'; btFrac = 0; btCol = '#ff3b3b'; } }
       else if (p.bcdRem > 0) { btTxt = 'LIGHT CYCLE ready in ' + Math.ceil(p.bcdRem) + ' seconds'; btFrac = 1 - p.bcdRem / C.BIKE_CD; btCol = '#ff7a00'; }
       else if (p.bikeRem > 0 && p.bikeRem < C.BIKE_TIME - 0.5) { btTxt = 'LIGHT CYCLE parked: ' + Math.ceil(p.bikeRem) + ' seconds left'; btFrac = p.bikeRem / C.BIKE_TIME; }
     }
   }
   const btEl = $('bikeTimer');
   btEl.style.display = btTxt ? 'block' : 'none';
+  btEl.style.opacity = p.bikeLost && btTxt ? lostFade : '';
   if (btTxt) {
     btEl.style.color = btCol;
     $('bikeTxt').textContent = btTxt;
