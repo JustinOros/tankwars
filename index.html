@@ -959,10 +959,10 @@ function buildFlyer(accent, sc) {
 function makeDisc(color, r) {
   const g = new THREE.Group();
   const c = new THREE.Color(color);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.02, 8, 48), new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(2) }));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.92, 0.02, 8, 48), new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(2) }));
   rim.rotation.x = PI / 2;
   g.add(rim);
-  g.add(new THREE.Mesh(new THREE.RingGeometry(r * 0.2, r * 0.92, 36).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x07131f, side: THREE.DoubleSide })));
+  g.add(new THREE.Mesh(new THREE.RingGeometry(r * 0.36, r * 0.92, 48).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x07131f, side: THREE.DoubleSide })));
   const ig = new THREE.TorusGeometry(r * 0.55, 0.03, 6, 192);
   const ipos = ig.attributes.position, icol = new Float32Array(ipos.count * 3), lit = new THREE.Color(1, 1, 1), dim = new THREE.Color(0.18, 0.18, 0.18);
   for (let i = 0; i < ipos.count; i++) {
