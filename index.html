@@ -1242,7 +1242,7 @@ function startMaterialize(m, color, sc, fly) {
   const nt = now();
   if (nt - lastRez > 0.25) { lastRez = nt; const p = me(); Aud.rez(p ? vol(m.position.x, m.position.z) : 1); }
 }
-let waveMax = 0, lastWaveSeen = -1, gridP = 0, gridDone = false, gridMode = +store.get('tw_grid', '1');
+let gridReset = false, waveMax = 0, lastWaveSeen = -1, gridP = 0, gridDone = false, gridMode = +store.get('tw_grid', '1');
 const GRID_W = { boss: 5, heavy: 2, arty: 1.5 };
 const badC = new THREE.Color(1, 0.12, 0.08), goodG = new THREE.Color(0.2, 1, 0.4), goodC = new THREE.Color(0, 0.78, 1), tmpC = new THREE.Color();
 const ePos = [];
@@ -1293,9 +1293,10 @@ function tronUpdate(dt, t) {
   ePos.sort((a, b) => a[0] - b[0]);
   for (let i = 0; i < 6; i++) { const p = ePos[i]; if (p) U.uE.value[i].set(p[1], p[2], p[3], 0); else U.uE.value[i].set(0, 0, 0, 0); }
   beam.material.opacity = 0.1 + 0.05 * Math.sin(t * 1.3);
-  if (V.wave !== lastWaveSeen) { lastWaveSeen = V.wave; waveMax = 0; gridDone = false; }
+  if (V.wave !== lastWaveSeen) { lastWaveSeen = V.wave; gridReset = true; }
   let wsum = 0;
   for (const e of V.enemies.values()) wsum += GRID_W[e.type] || 1;
+  if (gridReset && wsum > 0) { gridReset = false; waveMax = 0; gridDone = false; }
   waveMax = Math.max(waveMax, wsum);
   const gt = waveMax > 0 ? 1 - wsum / waveMax : 0;
   gridP += (gt - gridP) * Math.min(1, dt * (gt < gridP ? 4 : 0.9));
@@ -1568,7 +1569,7 @@ function clearScene() {
 function resetState() {
   hideStats();
   V.players.clear(); V.enemies.clear(); V.shells.clear(); V.pickups.clear();
-  V.wave = 1; V.cleared = 0; waveMax = 0; lastWaveSeen = -1; gridP = 0; gridDone = false;
+  V.wave = 1; V.cleared = 0; waveMax = 0; lastWaveSeen = -1; gridReset = false; gridP = 0; gridDone = false;
   conns.clear();
   started = false;
   G = null;
