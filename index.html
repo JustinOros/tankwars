@@ -152,6 +152,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="code">----</div>
 <button id="copyBtn" class="ghost">COPY INVITE LINK</button>
 <div id="plist"></div>
+<input id="lobbyName" maxlength="14" placeholder="Your name" autocomplete="off">
 <div id="lobbySw" class="swatches"></div>
 <div class="row"><button id="startBtn" class="big">START</button><button id="leaveLobby" class="ghost">LEAVE</button></div>
 <div id="lobbyMsg" style="color:#8fd7e6"></div>
@@ -2274,6 +2275,19 @@ function lobbyChime() {
   lobbyIds = now2;
   lobbyNames = new Map([...V.players.values()].map(q => [q.id, { name: q.name, color: q.color }]));
 }
+function pickLobbyName() {
+  const el = $('lobbyName');
+  const mp = V.players.get(myId);
+  if (!mp || mode !== 'lobby') return;
+  let n = el.value.trim().slice(0, 14);
+  if (!n) { el.value = mp.name; return; }
+  el.value = n;
+  if (n === mp.name) return;
+  settings.name = n;
+  store.set('tw_name', n);
+  if (isHost) { mp.name = n; sendLobby(); }
+  else if (conn && conn.open) conn.send({ t: 'name', name: n });
+}
 function pickLobbyColor(c) {
   const mp = V.players.get(myId);
   if (!mp || mode !== 'lobby' || mp.color === c) return;
@@ -2308,6 +2322,7 @@ function renderLobby() {
   const sb = $('lobbySw');
   sb.innerHTML = '';
   const mine = V.players.get(myId);
+  if (mine && document.activeElement !== $('lobbyName')) $('lobbyName').value = mine.name;
   for (const c of COLORS) {
     const d = document.createElement('div');
     const taken = [...V.players.values()].some(q => q.id !== myId && q.color === c);
@@ -2321,6 +2336,8 @@ function renderLobby() {
   $('copyBtn').classList.toggle('hidden', !isHost);
   $('lobbyMsg').textContent = isHost ? 'Share the code or invite link, then press START' : 'Waiting for the host to start';
 }
+$('lobbyName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('lobbyName').blur(); });
+$('lobbyName').addEventListener('blur', pickLobbyName);
 function sendLobby() {
   const m = { t: 'lobby', code: lobbyCode, list: lobbyList() };
   for (const c of conns.values()) if (c.open) c.send(m);
@@ -2375,6 +2392,12 @@ function onHostMsg(c, m) {
     try { c.send({ t: 'pn', ts: m.ts }); } catch (e) {}
     const pp = V.players.get(c.pid);
     if (pp) pp.ping = clamp(+m.rtt || 0, 0, 5000);
+    return;
+  }
+  if (m.t === 'name') {
+    const q = V.players.get(c.pid);
+    const n = String(m.name || '').trim().slice(0, 14);
+    if (q && !started && n) { q.name = n; sendLobby(); }
     return;
   }
   if (m.t === 'color') {
