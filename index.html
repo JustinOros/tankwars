@@ -221,6 +221,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const $ = id => document.getElementById(id);
 const PI = Math.PI, DEG = PI / 180;
@@ -952,7 +953,21 @@ const barGeo = new THREE.CylinderGeometry(0.18, 0.18, 3.2, 8).rotateX(PI / 2);
 const stripGeo = new THREE.BoxGeometry(1.5, 0.05, 2.6);
 const tipGeo = new THREE.BoxGeometry(0.3, 0.3, 0.3);
 const edgeCache = new Map();
-const edgesOf = g => { let e = edgeCache.get(g); if (!e) { e = new THREE.EdgesGeometry(g); edgeCache.set(g, e); } return e; };
+const edgesOf = g => { let e = edgeCache.get(g); if (!e && g.userData.lines) { e = g.userData.lines; edgeCache.set(g, e); } if (!e) { e = new THREE.EdgesGeometry(g); edgeCache.set(g, e); } return e; };
+function roundBox(w, h, d, r, seg) {
+  const g = new RoundedBoxGeometry(w, h, d, seg, r);
+  const o = 0.25 * r, hx = w / 2 - o, hy = h / 2 - o, hz = d / 2 - o, P = [];
+  const lx = w / 2 - r, ly = h / 2 - r, lz = d / 2 - r;
+  for (const sy of [-1, 1]) for (const sz of [-1, 1]) P.push(-lx, sy * hy, sz * hz, lx, sy * hy, sz * hz);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) P.push(sx * hx, -ly, sz * hz, sx * hx, ly, sz * hz);
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) P.push(sx * hx, sy * hy, -lz, sx * hx, sy * hy, lz);
+  const lg = new THREE.BufferGeometry();
+  lg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.userData.lines = lg;
+  return g;
+}
+const hullGeoR = roundBox(2.6, 0.9, 4.2, 0.32, 4);
+const turGeoR = roundBox(1.9, 0.75, 2.2, 0.32, 4);
 const bodyColor = 0x050b14;
 
 let haloTex = null;
@@ -2248,14 +2263,14 @@ function buildTank(accent, sc, halo, seedv) {
     e.position.set(x, y, z);
     parent.add(e);
   };
-  add(hullGeo, 0, 0.9, 0, g);
+  add(halo ? hullGeoR : hullGeo, 0, 0.9, 0, g);
   const trk = buildTrackRig(g, bodyM, lineM, glowM);
   const strip = new THREE.Mesh(stripGeo, glowM);
   strip.position.set(0, 1.38, 0.2);
   g.add(strip);
   const turret = new THREE.Group();
   turret.position.y = 1.35;
-  add(turGeo, 0, 0.4, 0, turret);
+  add(halo ? turGeoR : turGeo, 0, 0.4, 0, turret);
   const barrel = new THREE.Mesh(barGeo, shellM);
   barrel.position.set(0, 0.45, -2.3);
   turret.add(barrel);
