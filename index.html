@@ -922,13 +922,43 @@ function buildDrone(accent) {
     body.add(blade);
     rot.push(blade);
   }
+  const gun = new THREE.Group();
+  gun.position.set(0, -0.4, -0.2);
+  body.add(gun);
+  const addG = (geo, x, y, z) => {
+    const m = new THREE.Mesh(geo, bodyM);
+    m.position.set(x, y, z);
+    gun.add(m);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineM);
+    e.position.set(x, y, z);
+    gun.add(e);
+  };
   for (const sx of [-0.45, 0.45]) {
-    add(new THREE.CylinderGeometry(0.08, 0.1, 1.5, 8).rotateX(Math.PI / 2), sx, -0.4, -0.95);
-    add(new THREE.CylinderGeometry(0.14, 0.14, 0.25, 8).rotateX(Math.PI / 2), sx, -0.4, -0.35);
+    addG(new THREE.CylinderGeometry(0.08, 0.1, 1.5, 8).rotateX(Math.PI / 2), sx, 0, -0.75);
+    addG(new THREE.CylinderGeometry(0.14, 0.14, 0.25, 8).rotateX(Math.PI / 2), sx, 0, -0.15);
   }
-  add(new THREE.BoxGeometry(1.3, 0.3, 0.7), 0, -0.4, -0.2);
-  g.userData = { mats, lineM, glowM, baseC: new THREE.Color(accent), fly: true, rot };
+  addG(new THREE.BoxGeometry(1.3, 0.3, 0.7), 0, 0, 0);
+  g.userData = { mats, lineM, glowM, baseC: new THREE.Color(accent), fly: true, rot, gun, gunYaw: 0, gunPitch: 0 };
   return g;
+}
+const gunV = new THREE.Vector3();
+function aimDroneGun(m, tgt, dt) {
+  const ud = m.userData, gun = ud.gun;
+  if (!gun) return;
+  let ty = 0, tp = 0;
+  if (tgt) {
+    m.updateMatrixWorld(true);
+    gun.getWorldPosition(gunV);
+    const dx = tgt.x - gunV.x, dy = tgt.y - gunV.y, dz = tgt.z - gunV.z;
+    const yw = m.rotation.y, c = Math.cos(yw), sn = Math.sin(yw);
+    const lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+    ty = Math.atan2(-lx, -lz);
+    tp = clamp(Math.atan2(dy, Math.hypot(lx, lz)), -1.2, 1.2);
+  }
+  const k = Math.min(1, dt * 12);
+  ud.gunYaw += normA(ty - ud.gunYaw) * k;
+  ud.gunPitch += (tp - ud.gunPitch) * k;
+  gun.rotation.set(ud.gunPitch, ud.gunYaw, 0, 'YXZ');
 }
 function buildTurret(accent) {
   const g = new THREE.Group();
@@ -2735,6 +2765,7 @@ function applySnap(m) {
     let d = V.drones.get(a[0]);
     if (!d) { d = { id: a[0], x: a[1], y: a[2], z: a[3], yaw: a[4] }; V.drones.set(a[0], d); }
     d.nx = a[1]; d.ny = a[2]; d.nz = a[3]; d.nyaw = a[4]; d.ammo = a[5];
+    d.gt = a[6] ? { x: a[7], y: a[8], z: a[9] } : null;
   }
   for (const id of [...V.drones.keys()]) if (!dset.has(id)) V.drones.delete(id);
   for (const e of m.ev) handleEvent(e);
@@ -3730,6 +3761,7 @@ function updateDrones(dt, t) {
       if (dd < bd) { bd = dd; tg = e; }
     }
     d.cd -= dt;
+    d.gt = tg ? { x: tg.x, y: tg.fly ? FLY_Y : (tg.y || 0) + 1.4, z: tg.z } : null;
     if (tg) {
       d.yaw = headingTo(tg.x - d.x, tg.z - d.z);
       if (d.cd <= 0 && d.ammo > 0) {
@@ -3846,7 +3878,7 @@ function sendSnap() {
   for (const p of V.players.values()) if (p.wf) bw.push([p.id, p.wf]);
   G.sq = (G.sq || 0) + 1;
   const dr = [];
-  for (const d of V.drones.values()) dr.push([d.id, r2(d.x), r2(d.y), r2(d.z), r2(d.yaw), d.ammo]);
+  for (const d of V.drones.values()) dr.push([d.id, r2(d.x), r2(d.y), r2(d.z), r2(d.yaw), d.ammo, d.gt ? 1 : 0, d.gt ? r2(d.gt.x) : 0, d.gt ? r2(d.gt.y) : 0, d.gt ? r2(d.gt.z) : 0]);
   const rd = [];
   for (const p of V.players.values()) if (p.rdy) rd.push(p.id);
   const m = { t: 's', sq: G.sq, w: G.wave, c: G.cleared, pl, en, sh, pk, bw, dr, it: G.inter ? 1 : 0, rd, ev: G.ev };
@@ -4712,6 +4744,15 @@ function syncVisuals(dt, t) {
     m.position.set(e.x, T.fly ? Math.sin(t * 1.4 + e.id) * 0.6 : T.turret ? (e.y || 0) : 0, e.z);
     m.rotation.y = e.yaw;
     if (m.userData.rot) for (const bl of m.userData.rot) bl.rotation.y += dt * 40;
+    if (T.drone) {
+      let bp = null, bdd = T.detect;
+      for (const q of V.players.values()) {
+        if (!q.alive || q.spec) continue;
+        const dd = Math.hypot(q.x - e.x, q.z - e.z);
+        if (dd < bdd) { bdd = dd; bp = q; }
+      }
+      aimDroneGun(m, bp ? { x: bp.x, y: (bp.y || 0) + 1.5, z: bp.z } : null, dt);
+    }
     {
       const ud = m.userData, hd = ud.hitBig ? 0.3 : 0.16;
       let hk = clamp(1 - (t - (ud.hitT || -9)) / hd, 0, 1);
@@ -4851,6 +4892,7 @@ function syncVisuals(dt, t) {
     m.position.set(d.x, d.y - FLY_Y * 0.4, d.z);
     m.rotation.y = d.yaw;
     if (m.userData.rot) for (const bl of m.userData.rot) bl.rotation.y += dt * 40;
+    aimDroneGun(m, d.gt || null, dt);
   }
   for (const [id, m] of [...droneMeshes.entries()]) if (!V.drones.has(id)) { scene.remove(m); droneMeshes.delete(id); }
   updateFx(dt);
