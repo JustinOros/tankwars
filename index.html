@@ -234,7 +234,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#c6ff3d', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
-const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, FOOT_VIS: 0.79, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 9, FOOT_CAM_H: 3.2, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 75, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 30, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 3.6, WALL_DRAIN: 1, RAPID_SHOTS: 20, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 80, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
+const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, FOOT_VIS: 0.79, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 9, FOOT_CAM_H: 3.2, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 75, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 30, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 3.6, WALL_DRAIN: 1, RAPID_SHOTS: 20, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 80, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, DRONE_AMMO: 1000, DRONE_CD: 0.1, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
 
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
@@ -253,7 +253,8 @@ const PU = [
   { key: 'triple', label: 'TRIPLE SHOT', color: '#00e5ff', shots: true },
   { key: 'shield', label: 'SHIELD', color: '#6f9bff' },
   { key: 'nitro', label: 'NITROUS', color: '#ff2bd6' },
-  { key: 'heat', label: 'HEAT SYNC', color: '#ff7a1a', shots: true }
+  { key: 'heat', label: 'HEAT SYNC', color: '#ff7a1a', shots: true },
+  { key: 'drone', label: 'WINGMAN DRONE', color: '#7dffb0', shots: true }
 ];
 
 const store = {
@@ -1827,6 +1828,7 @@ function updateFx(dt) {
 const pickGeo = new THREE.OctahedronGeometry(1.1);
 const pickRingGeo = new THREE.RingGeometry(1.5, 1.8, 24).rotateX(-PI / 2);
 const pickMeshes = new Map();
+const droneMeshes = new Map();
 
 let circ = null;
 let obs = [];
@@ -2073,7 +2075,7 @@ function obsHit(x, z, r) {
   return null;
 }
 
-const V = { players: new Map(), enemies: new Map(), shells: new Map(), pickups: new Map(), wave: 1, cleared: 0 };
+const V = { players: new Map(), enemies: new Map(), shells: new Map(), pickups: new Map(), drones: new Map(), wave: 1, cleared: 0 };
 let mode = 'menu';
 let lastSq = 0, myPing = 0, linkRelay = false, pingAcc = 0, pingN = 0, stSq = 0, ghostN = 0;
 let isHost = false, myId = 0, peer = null, conn = null, G = null, lobbyCode = '';
@@ -2095,6 +2097,8 @@ function clearScene() {
   for (const m of grRings.values()) scene.remove(m);
   grRings.clear();
   for (const m of pickMeshes.values()) scene.remove(m);
+  for (const m of droneMeshes.values()) scene.remove(m);
+  droneMeshes.clear();
   for (const f of fx) { for (const p of f.parts) scene.remove(p.m); scene.remove(f.ring); }
   for (const t of trails.values()) { scene.remove(t.mesh); t.geo.dispose(); t.mesh.material.dispose(); }
   for (const w of walls.values()) { scene.remove(w.mesh); w.geo.dispose(); w.mesh.material.dispose(); }
@@ -2106,7 +2110,7 @@ function clearScene() {
 
 function resetState() {
   hideStats();
-  V.players.clear(); V.enemies.clear(); V.shells.clear(); V.pickups.clear();
+  V.players.clear(); V.enemies.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear();
   V.wave = 1; V.cleared = 0; waveMax = 0; lastWaveSeen = -1; gridReset = false; gridP = 0; farP = 0; gridDone = false;
   conns.clear();
   started = false;
@@ -2603,6 +2607,14 @@ function applySnap(m) {
   const ps = new Set();
   for (const a of m.pk) { ps.add(a[0]); if (!V.pickups.has(a[0])) V.pickups.set(a[0], { id: a[0], x: a[1], z: a[2], type: a[3] }); }
   for (const id of [...V.pickups.keys()]) if (!ps.has(id)) V.pickups.delete(id);
+  const dset = new Set();
+  for (const a of m.dr || []) {
+    dset.add(a[0]);
+    let d = V.drones.get(a[0]);
+    if (!d) { d = { id: a[0], x: a[1], y: a[2], z: a[3], yaw: a[4] }; V.drones.set(a[0], d); }
+    d.nx = a[1]; d.ny = a[2]; d.nz = a[3]; d.nyaw = a[4]; d.ammo = a[5];
+  }
+  for (const id of [...V.drones.keys()]) if (!dset.has(id)) V.drones.delete(id);
   for (const e of m.ev) handleEvent(e);
 }
 
@@ -2626,6 +2638,7 @@ function handleEvent(e) {
   if (k === 'swap') { const sq = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.35, sq ? sq.color : undefined); Aud.tone(260, 0.18, 'sawtooth', 0.1 * vol(e[2], e[3]), 760); }
   else if (k === 'bike') { const ibq = V.players.get(e[1]); if (ibq) { if (e[4]) { ibq.bkT0 = now(); ibq.bkS = [e[2], e[3]]; ibq.bkD = e[5] || 0; ibq.bkYaw = e[6] || 0; ibq.dsT0 = 0; } else { ibq.bkT0 = 0; if (e[7]) { ibq.dsT0 = now(); ibq.dsS = [e[2], e[3]]; ibq.dsYaw = e[6] || 0; } else ibq.dsT0 = 0; } } if (e[1] === myId && e[4]) rumble(220, 0.4, 0.3); const bv = vol(e[2], e[3]); const bs = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.5, bs ? bs.color : undefined); if (e[4]) Aud.transform(true, bv); else if (e[7]) Aud.transform(false, bv); else Aud.tone(700, 0.3, 'sawtooth', 0.1 * bv, 120); }
   else if (k === 'gl') { const gv = vol(e[1], e[2]); Aud.fx('square', 160, 55, 0.22, 0.2 * gv); Aud.fxNoise(0.18, 0.12 * gv, 'lowpass', 900, 300, 1); if (e[3] === myId) rumble(90, 0.4, 0.5); }
+  else if (k === 'dg') { Aud.tone(620, 0.03, 'square', 0.03 * vol(e[1], e[2]), 380); }
   else if (k === 'mg') { if (e[3] !== myId) Aud.tone(240, 0.045, 'square', 0.05 * vol(e[1], e[2]), 110); }
   else if (k === 'dthrow') { const dv = vol(e[1], e[2]); Aud.tone(350, 0.24, 'triangle', 0.16 * dv, 1500); setTimeout(() => Aud.tone(500, 0.2, 'sine', 0.07 * dv, 900), 60); }
   else if (k === 'zap') { const zv = vol(e[1], e[2]); Aud.tone(1500, 0.32, 'sawtooth', 0.09 * zv, 200); setTimeout(() => Aud.tone(300, 0.3, 'square', 0.06 * zv, 90), 40); }
@@ -2760,7 +2773,7 @@ function clusterSpawn(list, cx, cz) {
 }
 function revive(p) {
   p.y = 0; p.air = false; p.vy = 0; p.gvy = 0;
-  p.alive = true; p.spec = false; p.foot = false; p.bike = false; p.bcd = 0; p.bikeFuel = 0; p.ds = 0; p.ride = -1; p.gun = -1; p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
+  p.alive = true; p.spec = false; p.foot = false; p.bike = false; p.bcd = 0; p.bikeFuel = 0; p.ds = 0; p.ride = -1; p.gun = -1; V.drones.delete(p.id); p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
   p.homeShots = 0; p.rapidShots = 0; p.tripleShots = 0; p.shieldUntil = 0; p.shieldHp = 0; p.nitroUntil = 0; p.nitroFuel = 0;
 }
 
@@ -2887,7 +2900,7 @@ function startGameHost() {
   G.wave = 1; G.cleared = 0;
   G.seed = Math.floor(Math.random() * 1e9) + 1;
   genObstacles(G.seed);
-  V.enemies.clear(); V.shells.clear(); V.pickups.clear();
+  V.enemies.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear();
   const list = [...V.players.values()];
   list.forEach(p => { p.kills = 0; p.deaths = 0; p.score = 0; p.combo = 0; p.wk = 0; });
   clusterSpawn(list, 0, 0);
@@ -2902,7 +2915,7 @@ function respawnPlayer(p, t) {
     if (!placeOutsideHorde(p)) placeNear(p, others[Math.floor(Math.random() * others.length)]);
     revive(p);
   } else {
-    V.enemies.clear(); V.shells.clear(); V.pickups.clear();
+    V.enemies.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear();
     G.betweenUntil = 0; G.waveActive = false;
     clusterSpawn([p], 0, 0);
     spawnWave();
@@ -3364,7 +3377,7 @@ function segDist(px, pz, ax, az, bx, bz) {
 
 function dropPickup(x, z, force) {
   const r = Math.random() * 100;
-  const type = force !== undefined ? force : r < 26 ? 0 : r < 43 ? 1 : r < 60 ? 2 : r < 74 ? 3 : r < 87 ? 4 : 5;
+  const type = force !== undefined ? force : r < 24 ? 0 : r < 40 ? 1 : r < 56 ? 2 : r < 69 ? 3 : r < 81 ? 4 : r < 91 ? 5 : 6;
   const id = G.nextPid++;
   V.pickups.set(id, { id, x, z, type, life: C.PICK_LIFE });
 }
@@ -3402,6 +3415,7 @@ function hitPlayer(p, dmg, t, et) {
     emit(['pdie', p.id, et === undefined ? -1 : et]);
     emit(['dz', p.x, p.z, p.color, p.foot ? 0.3 : 1, 0]);
     ejectGunner(p);
+    V.drones.delete(p.id);
     p.life = 0; p.alive = false; p.foot = false; p.bike = false; p.ds = 0; p.deaths++;
     const solo = V.players.size <= 1;
     p.respawnAt = solo ? t : t + C.RESPAWN; p.rem = solo ? 0 : C.RESPAWN;
@@ -3509,11 +3523,16 @@ function updatePickups(dt, t) {
     if (pk.life <= 0) { V.pickups.delete(id); continue; }
     for (const p of V.players.values()) {
       if (!p.alive || p.foot || Math.hypot(p.x - pk.x, p.z - pk.z) > C.PICK_R) continue;
+      if (pk.type === 6 && (p.ride >= 0 || p.bike)) continue;
       if (pk.type === 0) { const tp = lifeOf(p); tp.life = Math.min(tankMax(tp), tp.life + 50); }
       else if (pk.type === 1) p.rapidShots = C.RAPID_SHOTS;
       else if (pk.type === 2) p.tripleShots = C.TRIPLE_SHOTS;
       else if (pk.type === 3) p.shieldHp = C.SHIELD_HP;
       else if (pk.type === 4) p.nitroFuel = C.NITRO_TIME;
+      else if (pk.type === 6) {
+        const f = fwd(p.yaw);
+        V.drones.set(p.id, { id: p.id, x: p.x + f[0] * 3, y: 9, z: p.z + f[1] * 3, yaw: p.yaw, ammo: C.DRONE_AMMO, cd: 0.3, ax: p.x, az: p.z, ayaw: p.yaw });
+      }
       else p.homeShots = C.HOME_SHOTS;
       emit(['pick', p.id, pk.type]);
       V.pickups.delete(id);
@@ -3522,6 +3541,41 @@ function updatePickups(dt, t) {
   }
 }
 
+function updateDrones(dt, t) {
+  for (const [id, d] of [...V.drones.entries()]) {
+    const p = V.players.get(id);
+    if (!p || !p.alive) { V.drones.delete(id); continue; }
+    if (!p.foot && !p.bike && p.ride < 0) { d.ax = p.x; d.az = p.z; d.ayaw = p.yaw; }
+    const r = [Math.cos(d.ayaw), -Math.sin(d.ayaw)], f = fwd(d.ayaw);
+    const tx = d.ax + r[0] * 5 - f[0] * 1.5, tz = d.az + r[1] * 5 - f[1] * 1.5, ty = 9 + Math.sin(t * 2 + id) * 0.5;
+    const kk = Math.min(1, dt * 3);
+    d.x += (tx - d.x) * kk; d.z += (tz - d.z) * kk; d.y += (ty - d.y) * kk;
+    let tg = null, bd = 130;
+    for (const e of V.enemies.values()) {
+      const dd = Math.hypot(e.x - d.ax, e.z - d.az);
+      if (dd < bd) { bd = dd; tg = e; }
+    }
+    d.cd -= dt;
+    if (tg) {
+      d.yaw = headingTo(tg.x - d.x, tg.z - d.z);
+      if (d.cd <= 0 && d.ammo > 0) {
+        d.cd = C.DRONE_CD;
+        const gy = tg.fly ? FLY_Y : 1.4;
+        const dx = tg.x - d.x, dy = gy - d.y, dz = tg.z - d.z;
+        const dl = Math.hypot(dx, dy, dz) || 1;
+        const sx = rand(-0.02, 0.02), sz = rand(-0.02, 0.02);
+        const sid = G.nextSid++;
+        V.shells.set(sid, { id: sid, x: d.x, y: d.y, z: d.z, vx: (dx / dl + sx) * C.MG_SPEED, vy: dy / dl * C.MG_SPEED, vz: (dz / dl + sz) * C.MG_SPEED, life: C.MG_LIFE, own: id, et: -1, dmg: 0, pw: C.MG_PW, mg: 1 });
+        d.ammo--;
+        emit(['dg', d.x, d.z, id]);
+      }
+    } else d.yaw = d.ayaw;
+    if (d.ammo <= 0) {
+      emit(['dz', d.x, d.z, p.color, 0.6, 1]);
+      V.drones.delete(id);
+    }
+  }
+}
 function isJammed(p, t) {
   if (!G || !G.flares) return false;
   for (const f of G.flares) if (t >= f.t0 && t < f.until && Math.hypot(p.x - f.x, p.z - f.z) < f.r) return true;
@@ -3594,6 +3648,7 @@ function hostStep(dt, t) {
   updateWalls(t);
   updateShells(dt, t);
   updatePickups(dt, t);
+  updateDrones(dt, t);
   if (G.waveActive && V.enemies.size === 0) {
     G.waveActive = false;
     let top = null;
@@ -3616,7 +3671,9 @@ function sendSnap() {
   const bw = [];
   for (const p of V.players.values()) if (p.wf) bw.push([p.id, p.wf]);
   G.sq = (G.sq || 0) + 1;
-  const m = { t: 's', sq: G.sq, w: G.wave, c: G.cleared, pl, en, sh, pk, bw, ev: G.ev };
+  const dr = [];
+  for (const d of V.drones.values()) dr.push([d.id, r2(d.x), r2(d.y), r2(d.z), r2(d.yaw), d.ammo]);
+  const m = { t: 's', sq: G.sq, w: G.wave, c: G.cleared, pl, en, sh, pk, bw, dr, ev: G.ev };
   for (const c of conns.values()) if (c.open) c.send(m);
   G.ev = [];
 }
@@ -4551,6 +4608,25 @@ function syncVisuals(dt, t) {
     m.userData.core.position.y = 3 + Math.sin(t * 1.6 + k.id) * 1.4;
   }
   for (const [id, m] of [...pickMeshes.entries()]) if (!ps.has(id)) { scene.remove(m); pickMeshes.delete(id); }
+  for (const d of V.drones.values()) {
+    if (d.nx !== undefined) {
+      const k2 = Math.min(1, dt * 12);
+      d.x += (d.nx - d.x) * k2; d.y += (d.ny - d.y) * k2; d.z += (d.nz - d.z) * k2;
+      d.yaw += normA(d.nyaw - d.yaw) * k2;
+    }
+    let m = droneMeshes.get(d.id);
+    if (!m) {
+      const ow = V.players.get(d.id);
+      m = buildDrone(ow ? ow.color : '#7dffb0');
+      m.scale.setScalar(0.4);
+      scene.add(m);
+      droneMeshes.set(d.id, m);
+    }
+    m.position.set(d.x, d.y - FLY_Y * 0.4, d.z);
+    m.rotation.y = d.yaw;
+    if (m.userData.rot) for (const bl of m.userData.rot) bl.rotation.y += dt * 40;
+  }
+  for (const [id, m] of [...droneMeshes.entries()]) if (!V.drones.has(id)) { scene.remove(m); droneMeshes.delete(id); }
   updateFx(dt);
   updateFlareFx(dt);
   const cp = camTarget() || p;
@@ -4721,6 +4797,7 @@ function updateHud(dt) {
   if (p.shieldRem > 0) pus.push([PU[3], p.shieldRem]);
   if (p.nitroRem > 0) pus.push([PU[4], p.nitroRem]);
   if (p.homeRem > 0) pus.push([PU[5], p.homeRem]);
+  { const md = V.drones.get(myId); if (md && md.ammo > 0) pus.push([PU[6], md.ammo]); }
   const key = pus.map(a => a[0].key + Math.ceil(a[1])).join(',');
   if ($('pus').dataset.k !== key) {
     $('pus').dataset.k = key;
