@@ -2913,6 +2913,13 @@ function tryRespawn(p, t) {
 }
 
 function resetDisc(p) { p.ds = 0; p.dhit = null; }
+function tankMax(d) {
+  let n = 1;
+  for (const g of V.players.values()) if (g.ride === d.id && g.alive) n++;
+  return 100 * n;
+}
+function lifeOf(p) { return p.ride >= 0 ? (V.players.get(p.ride) || p) : p; }
+function lifePct(p) { const o = lifeOf(p); return clamp(o.life / tankMax(o) * 100, 0, 100); }
 function tankFull(d) {
   let n = 0;
   for (const g of V.players.values()) if (g.ride === d.id && g.alive) n++;
@@ -2930,6 +2937,13 @@ function nearbyDriver(p, any) {
 }
 function leaveSeat(g, place) {
   const d = V.players.get(g.ride);
+  if (d && d.alive && d.life > 0 && g.alive) {
+    let n = 1;
+    for (const q of V.players.values()) if (q.ride === d.id && q.alive) n++;
+    const share = Math.min(100, Math.max(1, Math.round(d.life / n)));
+    g.life = share;
+    d.life = Math.max(1, Math.min(d.life - share, 100 * (n - 1)));
+  }
   g.ride = -1;
   g.nextFire = 0;
   if (d) {
@@ -2946,6 +2960,7 @@ function ejectGunner(d) {
 }
 function boardTank(p, d) {
   p.ride = d.id;
+  if (d.alive && p.alive) d.life = Math.min(tankMax(d), d.life + p.life);
   p.x = d.x; p.z = d.z; p.yaw = d.yaw; p.pitch = 0; p.rs++;
   p.nextFire = 0;
   resetDisc(p);
@@ -3494,7 +3509,7 @@ function updatePickups(dt, t) {
     if (pk.life <= 0) { V.pickups.delete(id); continue; }
     for (const p of V.players.values()) {
       if (!p.alive || p.foot || Math.hypot(p.x - pk.x, p.z - pk.z) > C.PICK_R) continue;
-      if (pk.type === 0) p.life = Math.min(100, p.life + 50);
+      if (pk.type === 0) { const tp = lifeOf(p); tp.life = Math.min(tankMax(tp), tp.life + 50); }
       else if (pk.type === 1) p.rapidShots = C.RAPID_SHOTS;
       else if (pk.type === 2) p.tripleShots = C.TRIPLE_SHOTS;
       else if (pk.type === 3) p.shieldHp = C.SHIELD_HP;
@@ -3585,7 +3600,7 @@ function hostStep(dt, t) {
     for (const p of V.players.values()) if (p.wk > 0 && (!top || p.wk > top.wk)) top = p;
     emit(['clear', G.wave, top ? top.id : -1, top ? top.wk : 0, [...V.players.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths).map(q => [q.id, q.kills, q.deaths])]);
     G.cleared++; G.wave++;
-    for (const p of V.players.values()) if (p.alive) p.life = 100;
+    for (const p of V.players.values()) if (p.alive) p.life = p.ride >= 0 ? 100 : tankMax(p);
     G.betweenUntil = t + C.WAVE_DELAY;
   }
   V.wave = G.wave; V.cleared = G.cleared;
@@ -3866,7 +3881,7 @@ function localUpdate(dt, t) {
   if (!isHost) {
     if (!p.alive) p.rem = Math.max(0, p.rem - dt);
   }
-  const lowNow = p.alive && p.life <= 25 && p.life > 0;
+  const lowNow = p.alive && lifePct(p) <= 25 && lifeOf(p).life > 0;
   if (lowNow && !lowPlayed) Aud.play('alarm', 0.8);
   lowPlayed = lowNow;
   if (!p.alive) { p.blk = false; p.crouch = false; Aud.loop('move', false, 0.6); Aud.bikeHum(false, 0); return; }
@@ -4390,7 +4405,7 @@ function syncVisuals(dt, t) {
       }
       lb._nm.textContent = q.name;
       lb.style.color = q.color;
-      const lf = clamp(q.life, 0, 100);
+      const lf = lifePct(q);
       lb._fill.style.width = lf + '%';
       lb._fill.style.background = lf > 50 ? '#3dff7a' : lf > 25 ? '#ffe14a' : '#ff3b3b';
       projV.set(q.x, q.foot ? 1.1 : 3.6, q.z).project(camera);
@@ -4638,7 +4653,7 @@ function drawRadar(dt) {
   let cause = '';
   if (rp && rp.alive && p === rp) {
     for (const e of V.enemies.values()) if (e.type === 'boss' && Math.hypot(e.x - p.x, e.z - p.z) < C.BOSS_JAM) { cause = 'b'; break; }
-    if (!cause && rp.life <= 25) cause = 'd';
+    if (!cause && lifePct(rp) <= 25) cause = 'd';
   }
   if (radarCause !== cause) {
     if (!cause && rp && rp.alive) { toast(radarCause === 'b' ? 'RADAR ONLINE' : 'RADAR REPAIRED', '#3dff7a'); Aud.tone(660, 0.16, 'square', 0.1, 1100); }
@@ -4687,10 +4702,11 @@ function drawRadar(dt) {
 function updateHud(dt) {
   const p = me();
   if (!p) return;
-  const low = p.life <= 25;
-  $('life').textContent = 'Life: ' + Math.max(0, p.life) + '%';
+  const lo = lifeOf(p), lmx = tankMax(lo), lpc = lifePct(p);
+  const low = lpc <= 25;
+  $('life').textContent = lmx > 100 ? 'Life: ' + Math.max(0, Math.round(lo.life)) + ' / ' + lmx : 'Life: ' + Math.max(0, Math.round(lo.life)) + '%';
   $('life').style.color = low ? '#ff5a2d' : '#7df9ff';
-  $('lifefill').style.width = Math.max(0, p.life) + '%';
+  $('lifefill').style.width = lpc + '%';
   $('lifefill').style.background = low ? '#ff5a2d' : '#00e5ff';
   $('lifefill').style.boxShadow = low ? '0 0 10px #ff5a2d' : '0 0 10px #00e5ff';
   $('enemies').textContent = 'Enemies: ' + V.enemies.size;
@@ -4930,9 +4946,9 @@ function soloFreeze() {
 const smokeP = [], smokeAcc = new Map();
 function updateSmoke(dt) {
   for (const q of V.players.values()) {
-    const on = mode === 'game' && q.alive && !q.spec && !q.foot && !q.bike && q.ride < 0 && q.life > 0 && q.life <= 25;
+    const on = mode === 'game' && q.alive && !q.spec && !q.foot && !q.bike && q.ride < 0 && q.life > 0 && lifePct(q) <= 25;
     if (!on) { smokeAcc.delete(q.id); continue; }
-    let a = (smokeAcc.get(q.id) || 0) + dt * (5 + (25 - q.life) * 0.2);
+    let a = (smokeAcc.get(q.id) || 0) + dt * (5 + (25 - lifePct(q)) * 0.2);
     while (a >= 1 && smokeP.length < 160) {
       a -= 1;
       const f = fwd(q.yaw);
