@@ -2984,6 +2984,7 @@ function pickType(w) {
 function spawnWave() {
   for (const q of V.players.values()) { q.bikeLost = false; q.flares = 3; q.gren = 6; }
   G.flares = []; G.flareQ = [];
+  for (const [did, dd] of [...V.drones.entries()]) { const dp = V.players.get(did); emit(['dz', dd.x, dd.z, dp ? dp.color : '#7dffb0', 0.6, 1]); V.drones.delete(did); }
   for (const p of [...V.players.values()].filter(q => q.spec)) {
     const o = [...V.players.values()].filter(q => q.alive && !q.spec && q !== p);
     if (o.length) { placeNear(p, o[Math.floor(Math.random() * o.length)]); revive(p); }
