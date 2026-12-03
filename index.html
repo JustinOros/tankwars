@@ -1509,10 +1509,6 @@ function makeFlyerTpl() {
     gun.add(mz);
     add(new THREE.CylinderGeometry(1.2, 1.4, 4.4, 8).rotateX(PI / 2), sx * 4.6, FLY_Y + 0.6, 6.4);
     add(new THREE.CircleGeometry(1.0, 14), sx * 4.6, FLY_Y + 0.6, 8.62, heatM);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.8, 5.4, 12, 1, true), jetM);
-    cone.rotation.x = PI;
-    cone.position.set(sx * 5.0, FLY_Y - 3.3, 1.2);
-    g.add(cone);
     add(new THREE.CylinderGeometry(1.0, 1.0, 0.9, 10), sx * 5.0, FLY_Y - 0.7, 1.2);
     const eyeS = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.16, 0.36), eyeM);
     eyeS.position.set(sx * 0.9, FLY_Y + 1.35, -6.0);
