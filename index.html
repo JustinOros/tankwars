@@ -1600,10 +1600,6 @@ function makeFlyerTpl() {
     add(new THREE.CylinderGeometry(1.2, 1.4, 4.4, 8).rotateX(PI / 2), sx * 4.6, FLY_Y + 0.6, 6.4);
     add(new THREE.CircleGeometry(1.0, 14), sx * 4.6, FLY_Y + 0.6, 8.62, heatM);
     add(new THREE.CylinderGeometry(1.0, 1.0, 0.9, 10), sx * 5.0, FLY_Y - 0.7, 1.2);
-    const eyeS = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.16, 0.36), eyeM);
-    eyeS.position.set(sx * 0.9, FLY_Y + 1.35, -6.0);
-    eyeS.rotation.y = sx * 0.45;
-    g.add(eyeS);
     const tf = add(vert([[-1.6, 0], [1.8, 0], [1.8, 4.6]], 0.3), sx * 2.2, FLY_Y + 0.9, 7.4);
     tf.rotation.z = -sx * 0.3;
   }
