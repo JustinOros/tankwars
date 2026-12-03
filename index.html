@@ -3450,7 +3450,7 @@ function isJammed(p, t) {
   return false;
 }
 function hostFlare(p, t) {
-  if (!p.alive || p.spec || p.foot || p.bike || p.ride >= 0 || (p.flares || 0) <= 0 || t - (p.flHost || 0) < 0.8 || t < (p.flUntil || 0)) return;
+  if (!p.alive || p.spec || p.foot || p.bike || p.ride >= 0 || (p.flares || 0) <= 0 || t - (p.flHost || 0) < 0.8 || t < (p.flUntil || 0) - 1) return;
   p.flHost = t;
   p.flUntil = t + 0.9 + FLARE_J;
   p.flares--;
@@ -3585,7 +3585,7 @@ function requestFlare() {
   if (t - (p.flT || 0) < 1) return;
   p.flT = t;
   if ((p.flares || 0) <= 0) { toast('No flares left this wave', '#ff9a3d'); return; }
-  if (t < (p.flUntil || 0)) { toast('Flare still active: ' + Math.ceil(p.flUntil - t) + ' seconds left', '#ff9a3d'); return; }
+  if (t < (p.flUntil || 0) - 1) { toast('Flare still active: ' + Math.ceil(p.flUntil - t - 1) + ' seconds left', '#ff9a3d'); return; }
   if (isHost) hostFlare(p, t);
   else if (conn && conn.open) { p.flUntil = t + 0.9 + FLARE_J; conn.send({ t: 'flare', x: r2(p.x), z: r2(p.z) }); }
 }
