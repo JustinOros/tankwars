@@ -529,7 +529,7 @@ const Aud = {
     b.o1.frequency.setTargetAtTime(fr, t, 0.09);
     b.o2.frequency.setTargetAtTime(fr * 2.01, t, 0.09);
     b.f.frequency.setTargetAtTime(500 + sp * 2200, t, 0.1);
-    b.g.gain.setTargetAtTime(on ? (0.05 + sp * 0.08) * v : 0, t, 0.12);
+    b.g.gain.setTargetAtTime(on ? (0.05 + sp * 0.08) * v * 0.5 : 0, t, 0.12);
   },
   bulletTick(v = 1) {
     if (!this.ctx) return;
