@@ -152,7 +152,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="code">----</div>
 <button id="copyBtn" class="ghost">COPY INVITE LINK</button>
 <div id="plist"></div>
-<input id="lobbyName" maxlength="14" placeholder="Your name" autocomplete="off">
+<div class="row"><input id="lobbyName" maxlength="14" placeholder="Your name" autocomplete="off" style="width:170px"><button id="nameBtn" class="ghost">SET NAME</button></div>
 <div id="lobbySw" class="swatches"></div>
 <div class="row"><button id="startBtn" class="big">START</button><button id="leaveLobby" class="ghost">LEAVE</button></div>
 <div id="lobbyMsg" style="color:#8fd7e6"></div>
@@ -2336,8 +2336,8 @@ function renderLobby() {
   $('copyBtn').classList.toggle('hidden', !isHost);
   $('lobbyMsg').textContent = isHost ? 'Share the code or invite link, then press START' : 'Waiting for the host to start';
 }
-$('lobbyName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('lobbyName').blur(); });
-$('lobbyName').addEventListener('blur', pickLobbyName);
+$('lobbyName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { pickLobbyName(); $('lobbyName').blur(); } });
+$('nameBtn').onclick = () => { pickLobbyName(); toast('Name set', '#00e5ff'); };
 function sendLobby() {
   const m = { t: 'lobby', code: lobbyCode, list: lobbyList() };
   for (const c of conns.values()) if (c.open) c.send(m);
