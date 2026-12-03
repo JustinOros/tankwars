@@ -1568,16 +1568,12 @@ function makeFlyerTpl() {
     geo.rotateY(PI / 2);
     return geo;
   };
-  const half = [[0, -10], [3.4, -4.4], [16.0, 4.2], [17.4, 9.4], [9.4, 6.4], [4.2, 9.6], [0, 7]];
+  const half = [[1.5, -6.5], [17.4, 3.8], [17.4, 4.7], [12.8, 8.4], [9.6, 6.6], [6.2, 9.8], [3.0, 7.6], [0, 10.6]];
   const outline = [];
   for (const p of half) outline.push([p[0], p[1]]);
-  for (let i = half.length - 2; i >= 1; i--) outline.push([-half[i][0], half[i][1]]);
+  for (let i = half.length - 2; i >= 0; i--) outline.push([-half[i][0], half[i][1]]);
   add(flat(outline, 1.0), 0, FLY_Y, 0);
-  const hump = new THREE.BoxGeometry(3.6, 1.8, 8);
-  add(hump, 0, FLY_Y + 1.2, 1.4);
-  add(new THREE.BoxGeometry(3.7, 0.7, 0.7), 0, FLY_Y + 1.25, -2.75);
-  add(new THREE.BoxGeometry(3.1, 0.26, 0.12), 0, FLY_Y + 1.25, -3.14, eyeM);
-  add(new THREE.BoxGeometry(2.9, 0.1, 0.12), 0, FLY_Y + 1.25, -3.2, heatM);
+  add(new THREE.BoxGeometry(3.0, 0.12, 0.22), 0, FLY_Y + 0.55, -6.45, glowM);
   const gun = new THREE.Group();
   gun.name = 'fgun';
   gun.position.set(0, FLY_Y - 1.7, -1.2);
@@ -1595,10 +1591,10 @@ function makeFlyerTpl() {
   gun.add(hub);
   gun.add(new THREE.LineSegments(edgesOf(hub.geometry), lineM));
   for (const sx of [-1, 1]) {
-    const len = Math.hypot(12.6, 8.6);
+    const len = Math.hypot(15.9, 10.3);
     const strip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, len), glowM);
-    strip.position.set(sx * 9.7, FLY_Y + 0.55, 0.1);
-    strip.rotation.y = sx * Math.atan2(12.6, 8.6);
+    strip.position.set(sx * 9.45, FLY_Y + 0.55, -1.35);
+    strip.rotation.y = sx * Math.atan2(15.9, 10.3);
     g.add(strip);
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 6.4, 6).rotateX(PI / 2), bodyM);
     bar.position.set(sx * 1.5, 0, -3.5);
@@ -1639,15 +1635,11 @@ function makeFlyerTpl() {
     tf.rotation.z = -sx * 0.3;
     g.children[g.children.length - 1].rotation.z = -sx * 0.3;
   }
-  const glowTop = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 6.4), glowM);
-  glowTop.position.set(0, FLY_Y + 2.15, 1.4);
-  g.add(glowTop);
   const LT = [
-    { x: -17.1, y: FLY_Y + 0.4, z: 9.0, c: 0xff2a2a, k: 0, r: 0.4 },
-    { x: 17.1, y: FLY_Y + 0.4, z: 9.0, c: 0xff2a2a, k: 0, r: 0.4 },
-    { x: 0, y: FLY_Y + 2.35, z: 1.4, c: 0xffffff, k: 1, r: 0.45 },
-    { x: 0, y: FLY_Y - 0.9, z: 3.6, c: 0xff2a2a, k: 2, r: 0.4 },
-    { x: 0, y: FLY_Y + 1.25, z: -3.3, c: 0xff2a2a, k: 3, r: 0.05 }
+    { x: -17.6, y: FLY_Y, z: 4.25, c: 0xff2a2a, k: 0, r: 0.4 },
+    { x: 17.6, y: FLY_Y, z: 4.25, c: 0xff2a2a, k: 0, r: 0.4 },
+    { x: 0, y: FLY_Y, z: -6.7, c: 0xffffff, k: 1, r: 0.45 },
+    { x: 0, y: FLY_Y - 0.9, z: 3.6, c: 0xff2a2a, k: 2, r: 0.4 }
   ];
   LT.forEach((d, i) => {
     const core = new THREE.Mesh(new THREE.SphereGeometry(d.r, 10, 8), new THREE.MeshBasicMaterial({ color: d.c, transparent: true }));
