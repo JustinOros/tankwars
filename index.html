@@ -4162,7 +4162,7 @@ function hostStep(dt, t) {
     }
     if (p.foot && !p.bike && p.ride < 0 && p.alive && t - p.exitT > 1.2 && Math.hypot(p.x - p.px, p.z - p.pz) < C.ENTER_R) enterTank(p);
   }
-  if (G.interAt && t >= G.interAt) { G.interAt = 0; G.inter = true; for (const q of V.players.values()) q.rdy = false; }
+  if (G.interAt && t >= G.interAt) { G.interAt = 0; G.inter = true; for (const q of V.players.values()) q.rdy = false; if (V.players.size === 1) endIntermission(); }
   G.walls = buildWalls(t);
   updateEnemies(dt);
   updateWalls(t);
