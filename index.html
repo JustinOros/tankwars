@@ -6374,6 +6374,25 @@ function updateSmoke(dt) {
     }
     smokeAcc.set(q.id, a);
   }
+  if (mode === 'game') for (const e of V.enemies.values()) {
+    const key = 'e' + e.id;
+    if (e.type !== 'flyer' || e.dying !== undefined || !(e.hp > 0 && e.hp <= 1.0001)) { smokeAcc.delete(key); continue; }
+    let a = (smokeAcc.get(key) || 0) + dt * 34;
+    const f = fwd(e.yaw), cs = Math.cos(e.yaw), sn = Math.sin(e.yaw);
+    const side = e.id % 2 ? 1 : -1;
+    const lx = side * 7.4 * 1.19, lz = 3.0 * 1.19;
+    const wx = lx * cs + lz * sn, wz = -lx * sn + lz * cs;
+    while (a >= 1 && smokeP.length < 220) {
+      a -= 1;
+      const g = 0.03 + Math.random() * 0.07;
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: getHaloTex(), color: new THREE.Color(g, g, g), transparent: true, opacity: 0, depthWrite: false }));
+      spr.position.set(e.x + wx + (Math.random() - 0.5) * 2, FLY_Y + 1.2 + Math.random(), e.z + wz + (Math.random() - 0.5) * 2);
+      spr.scale.setScalar(2);
+      scene.add(spr);
+      smokeP.push({ spr, age: 0, life: 2.2 + Math.random() * 1.4, vx: -f[0] * 3 + (Math.random() - 0.5) * 2, vz: -f[1] * 3 + (Math.random() - 0.5) * 2, vy: 1.2 + Math.random() * 1.2, s0: 2.2 + Math.random() * 0.8, k: 7, op: 0.9 });
+    }
+    smokeAcc.set(key, a);
+  }
   for (let i = smokeP.length - 1; i >= 0; i--) {
     const m = smokeP[i];
     m.age += dt;
@@ -6381,8 +6400,8 @@ function updateSmoke(dt) {
     if (k >= 1) { scene.remove(m.spr); m.spr.material.dispose(); smokeP.splice(i, 1); continue; }
     m.spr.position.x += m.vx * dt; m.spr.position.y += m.vy * dt; m.spr.position.z += m.vz * dt;
     m.vy *= 1 - dt * 0.35;
-    m.spr.scale.setScalar(m.s0 + k * 4.2);
-    m.spr.material.opacity = (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85) * 0.36;
+    m.spr.scale.setScalar(m.s0 + k * (m.k || 4.2));
+    m.spr.material.opacity = (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85) * (m.op || 0.36);
   }
 }
 function syncInterUi() {
