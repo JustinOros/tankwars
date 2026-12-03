@@ -2972,17 +2972,27 @@ function hostGrenade(p, t) {
   for (const e of V.enemies.values()) {
     if (e.fly) continue;
     const dx = e.x - d.x, dz = e.z - d.z, dist = Math.hypot(dx, dz);
-    if (dist < 8 || dist > 95) continue;
+    if (dist < 8 || dist > 190) continue;
     const a = Math.abs(normA(Math.atan2(dx, dz) - p.yaw));
     if (a < ba) { ba = a; best = e; }
   }
   const x0 = d.x + f[0] * 2.4, z0 = d.z + f[1] * 2.4, y0 = 2.8 + (d.y || 0);
   let tx, tz;
   if (best) { tx = best.x; tz = best.z; }
-  else { const rg = clamp(35 + p.pitch * 60, 12, 90); tx = d.x + f[0] * rg; tz = d.z + f[1] * rg; }
-  const T = clamp(Math.hypot(tx - x0, tz - z0) / 32, 0.9, 2.3);
+  else {
+    const rg = clamp(70 + p.pitch * 120, 24, 180);
+    tx = d.x + f[0] * rg; tz = d.z + f[1] * rg;
+    let nb = 35;
+    for (const e of V.enemies.values()) {
+      if (e.fly) continue;
+      const dd = Math.hypot(e.x - tx, e.z - tz);
+      if (dd < nb) { nb = dd; best = e; }
+    }
+    if (best) { tx = best.x; tz = best.z; }
+  }
+  const T = clamp(Math.hypot(tx - x0, tz - z0) / 45, 0.9, 3.2);
   const id = G.nextSid++;
-  V.shells.set(id, { id, x: x0, y: y0, z: z0, vx: (tx - x0) / T, vy: (C.GR_G * T * T / 2 - y0) / T, vz: (tz - z0) / T, life: T + 2, own: p.id, et: 0, dmg: 0, gr: 1, pg: 1, tx, tz });
+  V.shells.set(id, { id, x: x0, y: y0, z: z0, vx: (tx - x0) / T, vy: (C.GR_G * T * T / 2 - y0) / T, vz: (tz - z0) / T, life: T + 2, own: p.id, et: 0, dmg: 0, gr: 1, pg: 1, tx, tz, tg: best ? best.id : undefined, tm: T });
   emit(['gl', x0, z0, p.id]);
   return true;
 }
@@ -3388,6 +3398,17 @@ function hitPlayer(p, dmg, t, et) {
 function updateShells(dt, t) {
   for (const [id, s] of [...V.shells.entries()]) {
     if (s.gr) {
+      if (s.pg && s.tg !== undefined && s.tm > 0) {
+        const tgt = V.enemies.get(s.tg);
+        if (tgt && !tgt.fly) {
+          const r = Math.max(0.2, s.tm);
+          const kk = Math.min(1, dt * 7);
+          s.vx += ((tgt.x - s.x) / r - s.vx) * kk;
+          s.vz += ((tgt.z - s.z) / r - s.vz) * kk;
+          s.vy += ((0.3 - s.y + 0.5 * C.GR_G * r * r) / r - s.vy) * kk;
+        }
+        s.tm -= dt;
+      }
       s.vy -= C.GR_G * dt;
       s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
       s.life -= dt;
