@@ -960,6 +960,126 @@ function aimDroneGun(m, tgt, dt) {
   ud.gunPitch += (tp - ud.gunPitch) * k;
   gun.rotation.set(ud.gunPitch, ud.gunYaw, 0, 'YXZ');
 }
+function buildBoss(accent, sc) {
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 1.7;
+  g.add(body);
+  const top = new THREE.Group();
+  body.add(top);
+  const mats = [];
+  const reg = m => { mats.push(m); return m; };
+  const bodyM = reg(new THREE.MeshLambertMaterial({ color: bodyColor, transparent: true }));
+  const lineM = reg(new THREE.LineBasicMaterial({ color: accent, transparent: true }));
+  const glowM = reg(new THREE.MeshBasicMaterial({ color: accent, transparent: true }));
+  const redM = reg(new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true }));
+  const add = (geo, x, y, z, parent, mat) => {
+    const m = new THREE.Mesh(geo, mat || bodyM);
+    m.position.set(x, y, z);
+    (parent || body).add(m);
+    if (!mat) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineM); e.position.set(x, y, z); (parent || body).add(e); }
+    return m;
+  };
+  const oct = (rt, rb, h) => new THREE.CylinderGeometry(rt, rb, h, 8).rotateY(PI / 8);
+  add(oct(3.4, 3.7, 0.9), 0, 0.95, 0);
+  add(oct(3.75, 3.75, 0.1), 0, 0.95, 0, body, glowM);
+  add(oct(2.5, 3.2, 0.8), 0, 1.75, 0, top);
+  add(oct(3.3, 2.9, 0.5), 0, 0.3, 0);
+  for (let i = 0; i < 8; i++) {
+    const a = PI / 4 + i * PI / 4;
+    const sp = add(new THREE.ConeGeometry(0.26, 1.2, 4), Math.sin(a) * 3.55, 1.45, Math.cos(a) * 3.55, body);
+    sp.rotation.z = -Math.sin(a) * 0.9;
+    sp.rotation.x = Math.cos(a) * 0.9;
+  }
+  for (const sx of [-1, 1]) {
+    const sh = add(new THREE.ConeGeometry(0.42, 3.0, 5), sx * 2.2, 3.1, 1.3, top);
+    sh.rotation.z = -sx * 0.28; sh.rotation.x = 0.25;
+  }
+  const tur = new THREE.Group();
+  tur.position.y = 2.1;
+  top.add(tur);
+  add(new THREE.CylinderGeometry(1.6, 1.9, 0.8, 8), 0, 0.4, 0, tur);
+  add(oct(1.7, 1.7, 0.7), 0, 1.0, 0, tur);
+  add(new THREE.BoxGeometry(0.9, 0.5, 1.2), 0, 1.6, 0.2, tur);
+  add(new THREE.CylinderGeometry(0.5, 0.7, 0.35, 8), 0, 1.95, 0.2, tur);
+  add(new THREE.CylinderGeometry(0.34, 0.4, 5.4, 10).rotateX(PI / 2), 0, 0.95, -3.3, tur);
+  add(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 10).rotateX(PI / 2), 0, 0.95, -5.55, tur);
+  add(new THREE.TorusGeometry(0.46, 0.07, 6, 16), 0, 0.95, -6.05, tur, glowM);
+  for (const sx of [-1, 1]) {
+    add(new THREE.CylinderGeometry(0.16, 0.2, 3.6, 8).rotateX(PI / 2), sx * 1.05, 0.75, -2.8, tur);
+    add(new THREE.TorusGeometry(0.2, 0.05, 6, 12), sx * 1.05, 0.75, -4.65, tur, glowM);
+    add(new THREE.BoxGeometry(1.0, 0.95, 1.8), sx * 2.2, 0.9, 0.1, tur);
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.12, 8).rotateX(PI / 2), redM);
+      t.position.set(sx * 2.2 - 0.3 + c * 0.3, 0.65 + r * 0.42, -0.82);
+      tur.add(t);
+    }
+  }
+  const limbGeo = (len, r) => new THREE.CylinderGeometry(r, r * 0.8, len, 6);
+  const limb = (parent, ax, ay, bx, by, r) => {
+    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+    const geo = limbGeo(len, r);
+    const m = new THREE.Mesh(geo, bodyM);
+    m.position.set((ax + bx) / 2, (ay + by) / 2, 0);
+    m.rotation.z = Math.atan2(-dx, dy);
+    parent.add(m);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineM);
+    e.position.copy(m.position); e.rotation.copy(m.rotation);
+    parent.add(e);
+  };
+  const legs = [];
+  [-62, -28, 28, 62].forEach((deg, i) => {
+    for (const sx of [-1, 1]) {
+      const a = deg * PI / 180;
+      const rx = sx * Math.cos(a), rz = Math.sin(a) * 1.15;
+      const n = Math.hypot(rx, rz);
+      const hipG = new THREE.Group();
+      hipG.position.set(rx * 3.3, 2.0, rz * 3.3);
+      const baseYaw = -Math.atan2(rz, rx);
+      hipG.rotation.y = baseYaw;
+      g.add(hipG);
+      const up = new THREE.Group();
+      hipG.add(up);
+      limb(up, 0, 0, 3.63 * n, 1.69, 0.34);
+      const hj = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), glowM);
+      up.add(hj);
+      const knee = new THREE.Group();
+      knee.position.set(3.63 * n, 1.69, 0);
+      up.add(knee);
+      limb(knee, 0, 0, 1.57 * n, -3.64, 0.26);
+      const kj = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), glowM);
+      knee.add(kj);
+      const ft = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.9, 5), bodyM);
+      ft.position.set(1.57 * n, -3.34, 0);
+      ft.rotation.z = PI;
+      knee.add(ft);
+      const fe = new THREE.LineSegments(new THREE.EdgesGeometry(ft.geometry), lineM);
+      fe.position.copy(ft.position); fe.rotation.z = PI;
+      knee.add(fe);
+      legs.push({ hipG, up, knee, baseYaw, sx, grp: (i + (sx > 0 ? 1 : 0)) % 2 });
+    }
+  });
+  g.userData = { turret: top, mats, lineM, glowM, baseC: new THREE.Color(accent), legs, body, gait: { ph: 0, amp: 0, lx: null, lz: 0, ly: 0 } };
+  g.scale.setScalar(sc || 1);
+  return g;
+}
+function animBoss(m, x, z, yaw, dt) {
+  const ud = m.userData, gt = ud.gait;
+  if (gt.lx === null) { gt.lx = x; gt.lz = z; gt.ly = yaw; }
+  const d = Math.min(8, Math.hypot(x - gt.lx, z - gt.lz)), dy = Math.abs(normA(yaw - gt.ly));
+  gt.lx = x; gt.lz = z; gt.ly = yaw;
+  const mv = d > 0.004 || dy > 0.002;
+  gt.amp += ((mv ? 1 : 0) - gt.amp) * Math.min(1, dt * 6);
+  gt.ph += d * 0.9 + dy * 3.2;
+  for (const L of ud.legs) {
+    const ph = gt.ph + L.grp * PI;
+    const lift = Math.max(0, Math.cos(ph)) * gt.amp;
+    L.hipG.rotation.y = L.baseYaw + L.sx * Math.sin(ph) * 0.34 * gt.amp;
+    L.up.rotation.z = lift * 0.4;
+    L.knee.rotation.z = -lift * 0.65;
+  }
+  ud.body.position.y = 1.7 + Math.abs(Math.sin(gt.ph)) * 0.12 * gt.amp;
+}
 function buildTurret(accent) {
   const g = new THREE.Group();
   const mats = [];
@@ -3384,7 +3504,7 @@ function stepDisc(p, dt, t) {
   if (dob && p.dy < (dob.k ? slopeH(dob, p.dx, p.dz) : dob.h)) { p.ds = 2; emit(['spark', p.dx, p.dz, dob.c]); return; }
   for (const e of V.enemies.values()) {
     if (p.dhit.has(e.id)) continue;
-    if (ETYPES[e.type].fly ? Math.abs(p.dy - FLY_Y) > 5 : p.dy > 4 + (p.y || 0)) continue;
+    if (ETYPES[e.type].fly ? Math.abs(p.dy - FLY_Y) > 5 : p.dy > (e.type === 'boss' ? 12 : 4) + (p.y || 0)) continue;
     const r = (ETYPES[e.type].hit || C.HIT_R * e.sc) + 0.8;
     if (segDist(e.x, e.z, ox, oz, p.dx, p.dz) < r) {
       p.dhit.add(e.id);
@@ -3415,12 +3535,20 @@ function hostFire(p, t) {
   return true;
 }
 
-function enemyFire(e, T) {
-  const offs = e.type === 'boss' ? [-0.14, 0, 0.14] : [0];
+function enemyFire(e, T, tg) {
+  const boss = e.type === 'boss';
+  const offs = boss ? [-0.14, 0, 0.14] : [0];
   for (const o of offs) {
     const f = fwd(e.ty + o);
     const id = G.nextSid++;
-    V.shells.set(id, { id, x: e.x + f[0] * 3.2 * e.sc, y: C.SHELL_Y, z: e.z + f[1] * 3.2 * e.sc, vx: f[0] * T.sv, vy: 0, vz: f[1] * T.sv, life: C.SHELL_LIFE, own: -1, et: T.id, dmg: T.dmg });
+    const mo = (boss ? 6 : 3.2) * e.sc;
+    const y0 = boss ? 10 : C.SHELL_Y;
+    let vy = 0;
+    if (boss && tg) {
+      const hd = Math.max(8, Math.hypot(tg.x - e.x, tg.z - e.z) - mo);
+      vy = (C.SHELL_Y + (tg.y || 0) - y0) / hd * T.sv;
+    }
+    V.shells.set(id, { id, x: e.x + f[0] * mo, y: y0, z: e.z + f[1] * mo, vx: f[0] * T.sv, vy, vz: f[1] * T.sv, life: C.SHELL_LIFE, own: -1, et: T.id, dmg: T.dmg });
   }
   emit(['cannon', e.x, e.z, -1, T.id]);
 }
@@ -3596,7 +3724,7 @@ function updateEnemies(dt) {
       const near = T.keep && bd < T.keep;
       if (Math.abs(diff) < 45 * DEG && !near) moveEnemy(e, spd);
       if (e.stuck > 20) { e.detourT = 1.5; e.detourDir = Math.random() < 0.5 ? -1 : 1; e.stuck = 0; }
-      if (Math.abs(normA(true0 - e.yaw)) < 15 * DEG && bd < T.range && e.cd <= 0) { e.cd = T.cd * (G.diffCd || 1); enemyFire(e, T); }
+      if ((e.type === 'boss' || Math.abs(normA(true0 - e.yaw)) < 15 * DEG) && bd < T.range && e.cd <= 0) { e.cd = T.cd * (G.diffCd || 1); enemyFire(e, T, best); }
     } else if (best && bd > 300) {
       const diff = normA(headingTo(best.x - e.x, best.z - e.z) - e.yaw);
       const step = 120 * DEG * dt;
@@ -3738,7 +3866,7 @@ function updateShells(dt, t) {
       if (s.own >= 0) {
         for (const e of V.enemies.values()) {
           if (ETYPES[e.type].turret) { if (s.y < (e.y || 0) - 0.4 || s.y > (e.y || 0) + 3.4) continue; }
-          else if (e.fly ? s.y > 13 : s.y > 4) continue;
+          else if (e.fly ? s.y > 13 : s.y > (e.type === 'boss' ? 12 : 4)) continue;
           if (segDist(e.x, e.z, ox, oz, s.x, s.z) < (ETYPES[e.type].hit || C.HIT_R * e.sc)) {
             gone = true;
             hurtEnemy(e, s.pw || 1);
@@ -4182,7 +4310,7 @@ function computeAim(p) {
   if (dy < -1e-4) best = Math.min(best, -oy / dy);
   for (const e of V.enemies.values()) {
     const T = ETYPES[e.type];
-    const cyE = (e.y || 0) + (T.fly ? FLY_Y : T.turret ? 1.9 : 1.6);
+    const cyE = (e.y || 0) + (T.fly ? FLY_Y : T.turret ? 1.9 : e.type === 'boss' ? 5 : 1.6);
     const rr = (T.hit || 2.2) * (e.sc || 1) + 0.4;
     const lx = e.x - ox, ly = cyE - oy, lz = e.z - oz;
     const tc = lx * dx + ly * dy + lz * dz;
@@ -4775,9 +4903,10 @@ function syncVisuals(dt, t) {
     let m = tanks.get(key);
     const T = ETYPES[e.type];
     if (!m) {
-      m = T.turret ? buildTurret(T.color) : T.drone ? buildDrone(T.color) : T.fly ? buildFlyer(T.color, T.sc) : buildTank(T.color, T.sc);
+      m = T.turret ? buildTurret(T.color) : T.drone ? buildDrone(T.color) : T.fly ? buildFlyer(T.color, T.sc) : e.type === 'boss' ? buildBoss(T.color, T.sc) : buildTank(T.color, T.sc);
       if (e.maxhp > 1) addHealthBar(m);
       if (T.fly && m.userData.bar) m.userData.bar.position.y = FLY_Y + 3.6;
+      if (e.type === 'boss' && m.userData.bar) m.userData.bar.position.y = 6.4;
       scene.add(m);
       tanks.set(key, m);
       m.position.set(e.x, T.turret ? (e.y || 0) : 0, e.z);
@@ -4812,8 +4941,9 @@ function syncVisuals(dt, t) {
         m.scale.setScalar(T.sc * (1 + 0.07 * hk));
       }
     }
-    if (!T.fly && !T.turret && m.visible) animTracks(m, e.x, e.z, e.yaw);
-    if (!T.fly && !T.turret) { updateTrail({ alive: true, foot: false, x: e.x, z: e.z }, t, 'e' + e.id, T.color, 0.28 * Math.max(1, T.sc)); const etr = trails.get('e' + e.id); if (etr) etr.mesh.visible = m.visible; }
+    if (e.type === 'boss') animBoss(m, e.x, e.z, e.yaw, dt);
+    else if (!T.fly && !T.turret && m.visible) animTracks(m, e.x, e.z, e.yaw);
+    if (!T.fly && !T.turret && e.type !== 'boss') { updateTrail({ alive: true, foot: false, x: e.x, z: e.z }, t, 'e' + e.id, T.color, 0.28 * Math.max(1, T.sc)); const etr = trails.get('e' + e.id); if (etr) etr.mesh.visible = m.visible; }
     if (m.userData.turret) m.userData.turret.rotation.y = normA(e.ty - e.yaw);
     if (e.msh > 0) {
       const skey = 'bs' + e.id;
@@ -4837,7 +4967,7 @@ function syncVisuals(dt, t) {
         bg.userData.fill.material.opacity = 0.05 + 0.07 * fr + 0.25 * fl;
         bg.userData.lines.material.opacity = 0.25 + 0.2 * fr + 0.35 * fl;
         const rr = 3.9 * e.sc * (1 + 0.02 * Math.sin(t * 4 + e.id));
-        bg.position.set(e.x, 1.3 * e.sc, e.z);
+        bg.position.set(e.x, (e.type === 'boss' ? 3.1 : 1.3) * e.sc, e.z);
         bg.rotation.y = e.yaw;
         bg.scale.set(rr, rr * 0.78, rr * 1.3);
       }
