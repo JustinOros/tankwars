@@ -234,7 +234,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#c6ff3d', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
-const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, FOOT_VIS: 0.79, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 9, FOOT_CAM_H: 3.2, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 75, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 30, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 3.6, WALL_DRAIN: 1, RAPID_SHOTS: 20, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 80, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, DRONE_AMMO: 1000, DRONE_CD: 0.1, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
+const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, FOOT_VIS: 0.79, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 9, FOOT_CAM_H: 3.2, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 100, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 30, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 3.6, WALL_DRAIN: 1, RAPID_SHOTS: 20, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 80, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, DRONE_AMMO: 1000, DRONE_CD: 0.1, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
 
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
@@ -4642,7 +4642,7 @@ function syncVisuals(dt, t) {
       startMaterialize(m, T.color, T.sc, !!T.fly, T.turret ? (e.y || 0) : 0);
     }
     const d = Math.hypot(e.x - myPos.x, e.z - myPos.z);
-    const vr = T.fly ? 230 : T.turret ? 190 : 150;
+    const vr = T.fly ? 300 : T.turret ? 250 : 200;
     m.visible = d < vr;
     const op = d > vr - 20 ? clamp((vr - d) / 20, 0, 1) : 1;
     for (const mt of m.userData.mats) mt.opacity = op;
