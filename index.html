@@ -4371,6 +4371,39 @@ function updateFlyer(e, T, dt, best, bd, last) {
   e.x += f[0] * T.speed * dt;
   e.z += f[1] * T.speed * dt;
 }
+function bossTurret(e, dt) {
+  const want = e.state === 'hunt' && e.tt !== undefined ? e.tt : e.yaw;
+  const sp = (e.enr ? 200 : 150) * DEG * dt;
+  e.ty += clamp(normA(want - e.ty), -sp, sp);
+}
+function bossHunt(e, T, dt, al, tnow, best, spd) {
+  let tg = null;
+  for (const p of al) if (p.id === e.bpid && !isJammed(p, tnow)) tg = p;
+  if (!tg || !e.bph) { tg = best; e.bpid = best.id; e.bph = 'walk'; e.bphT = 0; e.arc = (Math.random() < 0.5 ? -1 : 1) * rand(35, 65) * DEG; }
+  const dist = Math.hypot(tg.x - e.x, tg.z - e.z);
+  const toward = headingTo(tg.x - e.x, tg.z - e.z);
+  e.tt = toward;
+  e.bphT += dt;
+  if (e.bph === 'walk') {
+    const want = toward + (e.arc || 0) + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
+    const diff = normA(want - e.yaw);
+    const step = T.turn * DEG * dt;
+    e.yaw += clamp(diff, -step, step);
+    if (Math.abs(diff) < 45 * DEG) moveEnemy(e, spd);
+    if (e.stuck > 20) { e.detourT = 1.5; e.detourDir = Math.random() < 0.5 ? -1 : 1; e.stuck = 0; }
+    if ((e.bphT >= 3.5 && dist < T.range * 0.9) || e.bphT > 9) { e.bph = 'aim'; e.bphT = 0; }
+  } else if (e.bph === 'aim') {
+    if ((Math.abs(normA(e.ty - toward)) < 4 * DEG && e.bphT >= 0.5) || e.bphT > 3) { e.bph = 'fire'; e.bphT = 0; e.bshots = e.enr ? 3 : 2; e.bfT = 0; }
+  } else {
+    e.bfT -= dt;
+    if (e.bshots > 0 && e.bfT <= 0) { enemyFire(e, T, tg); e.bshots--; e.bfT = 0.6; }
+    else if (e.bshots <= 0 && e.bfT <= 0) {
+      const others = al.filter(p => p.id !== e.bpid && !isJammed(p, tnow));
+      const nt = others.length ? others[Math.floor(Math.random() * others.length)] : tg;
+      e.bpid = nt.id; e.bph = 'walk'; e.bphT = 0; e.arc = (Math.random() < 0.5 ? -1 : 1) * rand(35, 65) * DEG;
+    }
+  }
+}
 function bossRockets(e, dt, best, bd) {
   if (e.grT === undefined) e.grT = rand(15, 40);
   e.grT -= dt;
@@ -4465,7 +4498,8 @@ function updateEnemies(dt) {
       if (T.drone) updateDrone(e, T, dt, best, bd, last); else updateFlyer(e, T, dt, best, bd, last);
       continue;
     }
-    if (best) e.ty = headingTo(best.x - e.x, best.z - e.z);
+    if (e.type === 'boss') bossTurret(e, dt);
+    else if (best) e.ty = headingTo(best.x - e.x, best.z - e.z);
     const spd = T.speed * dt * (e.enr ? 1.5 : 1);
     if (rb) {
       const wantR = headingTo(rb.x - e.x, rb.z - e.z) + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
@@ -4477,7 +4511,9 @@ function updateEnemies(dt) {
       if (best && bd < T.range && e.cd <= 0 && Math.abs(normA(headingTo(best.x - e.x, best.z - e.z) - e.yaw)) < 15 * DEG) { e.cd = T.cd * (G.diffCd || 1); enemyFire(e, T, best); }
       continue;
     }
-    if (e.state === 'hunt') {
+    if (e.type === 'boss' && e.state === 'hunt') {
+      bossHunt(e, T, dt, al, tnow, best, spd);
+    } else if (e.state === 'hunt') {
       const true0 = headingTo(best.x - e.x, best.z - e.z);
       const want = true0 + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
       const diff = normA(want - e.yaw);
