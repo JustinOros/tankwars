@@ -949,6 +949,44 @@ function buildDrone(accent) {
   g.userData = { mats, lineM, glowM, baseC: new THREE.Color(accent), fly: true, rot, gun, gunYaw: 0, gunPitch: 0 };
   return g;
 }
+const bossBeams = [];
+function addBossBeams(eid, x, z) {
+  const grp = new THREE.Group();
+  const mats = [];
+  for (let i = 0; i < 3; i++) {
+    const ph = i * 2 * PI / 3 + 0.5;
+    const pv = new THREE.Group();
+    pv.rotation.x = Math.sin(ph) * 0.16;
+    pv.rotation.z = -Math.cos(ph) * 0.16;
+    const mt = new THREE.MeshBasicMaterial({ color: 0xff2030, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const core = new THREE.MeshBasicMaterial({ color: 0xffb0b8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 320, 8, 1, true), mt);
+    bm.position.y = 160;
+    const cm = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 320, 6, 1, true), core);
+    cm.position.y = 160;
+    pv.add(bm, cm);
+    grp.add(pv);
+    mats.push(mt, core);
+  }
+  grp.position.set(x, 10, z);
+  scene.add(grp);
+  bossBeams.push({ eid, grp, mats, t0: now(), x, z });
+}
+function updateBossBeams() {
+  const t = now();
+  for (let i = bossBeams.length - 1; i >= 0; i--) {
+    const b = bossBeams[i], a = t - b.t0;
+    const en = V.enemies.get(b.eid);
+    if (en) { b.x = en.x; b.z = en.z; }
+    b.grp.position.set(b.x, 10, b.z);
+    if (a > 2.1) { scene.remove(b.grp); for (const mm of b.mats) mm.dispose(); bossBeams.splice(i, 1); continue; }
+    const k = Math.min(1, a / 0.25, (2.1 - a) / 0.4);
+    const fl = 0.8 + 0.2 * Math.sin(a * 40);
+    b.mats[0].opacity = 0.35 * k * fl; b.mats[1].opacity = 0.35 * k * fl;
+    b.mats[2].opacity = 0.35 * k * fl; b.mats[3].opacity = 0.9 * k;
+    b.mats[4].opacity = 0.35 * k * fl; b.mats[5].opacity = 0.9 * k;
+  }
+}
 const gunV = new THREE.Vector3();
 function aimDroneGun(m, tgt, dt) {
   const ud = m.userData, gun = ud.gun;
@@ -1089,7 +1127,12 @@ function animBoss(m, x, z, yaw, dt) {
     L.up.rotation.z = lift * 0.4;
     L.knee.rotation.z = -lift * 0.65;
   }
-  ud.body.position.y = 1.7 + Math.abs(Math.sin(gt.ph)) * 0.12 * gt.amp;
+  let bob = 0;
+  if (ud.bobT !== undefined) {
+    const bt = now() - ud.bobT;
+    if (bt >= 0 && bt < 2.4) bob = Math.sin(bt * 11) * 0.5 * Math.min(1, bt * 6, (2.4 - bt) * 3);
+  }
+  ud.body.position.y = 1.7 + Math.abs(Math.sin(gt.ph)) * 0.12 * gt.amp + bob;
 }
 function buildTurret(accent) {
   const g = new THREE.Group();
@@ -2897,7 +2940,7 @@ function applySnap(m) {
     es.add(a[0]);
     let e = V.enemies.get(a[0]);
     if (!e) { e = { id: a[0], x: a[1], z: a[2], yaw: a[3], ty: a[4], type: ETYPE_IDS[a[5]], sc: ETYPES[ETYPE_IDS[a[5]]].sc, fly: !!ETYPES[ETYPE_IDS[a[5]]].fly, y: ETYPES[ETYPE_IDS[a[5]]].turret ? blockTopAt(a[1], a[2]) : 0 }; V.enemies.set(a[0], e); }
-    e.nx = a[1]; e.nz = a[2]; e.nyaw = a[3]; e.nty = a[4]; e.hp = a[6]; e.maxhp = a[7]; e.sh = a[8] || 0; e.msh = a[9] || 0;
+    e.nx = a[1]; e.nz = a[2]; e.nyaw = a[3]; e.nty = a[4]; e.hp = a[6]; e.maxhp = a[7]; e.sh = a[8] || 0; e.msh = a[9] || 0; e.alt = a[10] || 0;
   }
   for (const id of [...V.enemies.keys()]) if (!es.has(id)) V.enemies.delete(id);
   const ss = new Set();
@@ -2965,6 +3008,15 @@ function handleEvent(e) {
   else if (k === 'cannon') { if (e[3] !== myId) { const cv = vol(e[1], e[2]); if (e[3] >= 0) Aud.cannon(cv); else Aud.enemyShot(e[4] === undefined ? 0 : e[4], cv); } }
   else if (k === 'boom') { spawnBoom(e[1], e[2], e[3], e[4], e[5]); floorRipple(e[1], e[2], -clamp(e[4] || 1, 0.4, 1.2)); e[6] ? Aud.bulletTick(vol(e[1], e[2])) : Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
   else if (k === 'esh') { const ee = V.enemies.get(e[1]); if (ee) ee.shT = now(); const sv = vol(e[2], e[3]); spawnBoom(e[2], e[3], 1, e[4] ? 1.3 : 0.4, '#6f9bff'); if (e[4]) { Aud.fx('sawtooth', 700, 90, 0.6, 0.3 * sv); Aud.fxNoise(0.5, 0.25 * sv, 'bandpass', 1800, 4000, 1); } else Aud.fx('sine', 1200, 700, 0.12, 0.12 * sv); }
+  else if (k === 'bcall') {
+    const bm = tanks.get('e' + e[1]);
+    if (bm) bm.userData.bobT = now();
+    addBossBeams(e[1], e[2], e[3]);
+    const bv = vol(e[2], e[3]);
+    Aud.fx('sawtooth', 160, 1100, 0.9, 0.5 * bv);
+    Aud.fx('square', 90, 380, 1.2, 0.3 * bv);
+    Aud.fxNoise(0.9, 0.3 * bv, 'bandpass', 400, 2600, 1);
+  }
   else if (k === 'spark') { spawnBoom(e[1], e[2], 0, 0.3, e[3]); }
   else if (k === 'flarel') { launchFlareFx(e[2], e[3]); const fv = vol(e[2], e[3]); Aud.fx('sawtooth', 240, 1100, 0.7, 0.14 * fv); Aud.fxNoise(0.6, 0.12 * fv, 'bandpass', 1200, 3000, 1); }
   else if (k === 'flare') { popFlareFx(e[1], e[2]); const fv = vol(e[1], e[2]); Aud.fxNoise(0.9, 0.3 * fv, 'highpass', 2500, 7000, 1); Aud.fx('sine', 900, 260, 0.5, 0.2 * fv); }
@@ -3358,6 +3410,7 @@ function hostGrenade(p, t) {
   return true;
 }
 function hurtEnemy(e, amt, floor) {
+  e.hitT = now();
   if (e.sh > 0) {
     const a = Math.min(amt, e.sh);
     e.sh -= a; amt -= a;
@@ -3605,6 +3658,7 @@ function droneFire(e, T, tg) {
 function updateDrone(e, T, dt, best, bd, last) {
   if (best) e.ty = headingTo(best.x - e.x, best.z - e.z);
   let want;
+  if (e.alt > 0) e.alt = Math.max(0, e.alt - 16 * dt);
   let escW = null;
   if (e.esc !== undefined) {
     const eb = V.enemies.get(e.esc);
@@ -3621,7 +3675,7 @@ function updateDrone(e, T, dt, best, bd, last) {
     if (e.burst > 0) {
       e.bt -= dt;
       if (e.bt <= 0) { e.bt = 0.09; e.burst--; droneFire(e, T, best); }
-    } else if (e.cd <= 0 && bd < T.range) { e.cd = T.cd * (G.diffCd || 1); e.burst = 6; e.bt = 0.2; }
+    } else if (e.cd <= 0 && bd < T.range && !(e.alt > 0)) { e.cd = T.cd * (G.diffCd || 1); e.burst = 6; e.bt = 0.2; }
   } else {
     if (!best && e.wTrack) { e.hasW = false; e.wTrack = false; }
     if (best && bd > 240) { e.wx = best.x; e.wz = best.z; e.hasW = true; e.wTrack = true; }
@@ -3718,7 +3772,21 @@ function updateEnemies(dt) {
     for (const p of al) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (d > 8 && isJammed(p, tnow)) continue; if (d < bd) { bd = d; best = p; } }
     e.cd -= dt;
     if (T.turret) { updateTurret(e, T, dt, best, bd); continue; }
-    if (e.type === 'boss') bossRockets(e, dt, best, bd);
+    if (e.type === 'boss') {
+      bossRockets(e, dt, best, bd);
+      if (e.hitT !== undefined && tnow - e.hitT < 4) {
+        e.atk = (e.atk || 0) + dt;
+        if (e.atk >= 30) { e.atk = 0; e.callGo = tnow + 2.0; emit(['bcall', e.id, e.x, e.z]); }
+      }
+      if (e.callGo && tnow >= e.callGo) {
+        e.callGo = 0;
+        const DT = ETYPES.drone, ra = rand(0, 2 * PI);
+        for (let k = 0; k < 3; k++) {
+          const ka = ra + k * 2 * PI / 3, did = G.nextEid++;
+          V.enemies.set(did, { id: did, type: 'drone', fly: true, hp: DT.hp, maxhp: DT.hp, sc: DT.sc, x: e.x + Math.cos(ka) * 16, z: e.z + Math.sin(ka) * 16, yaw: ka, ty: ka, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: k % 2 ? -1 : 1, cd: rand(2, 4), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1, esc: e.id, alt: 110 });
+        }
+      }
+    }
     if (e.detourT > 0) e.detourT -= dt;
     if (best && (bd < T.detect || last)) {
       if (e.state !== 'hunt') { e.state = 'hunt'; if (!e.warned) { e.warned = true; emit(['warn', best.id]); } }
@@ -3944,7 +4012,7 @@ function updateDrones(dt, t) {
     let tg = null, bd = 130;
     for (const e of V.enemies.values()) {
       const dd = Math.hypot(e.x - d.ax, e.z - d.az);
-      if (dd < bd) { bd = dd; tg = e; }
+      if (dd < bd && !(e.alt > 0)) { bd = dd; tg = e; }
     }
     d.cd -= dt;
     d.gt = tg ? { x: tg.x, y: tg.fly ? FLY_Y : (tg.y || 0) + 1.4, z: tg.z } : null;
@@ -4057,7 +4125,7 @@ function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
   for (const p of V.players.values()) { if (!p.alive) p.flUntil = 0; }
   for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0]);
-  for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp, r2(e.sh || 0), e.msh || 0]);
+  for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp, r2(e.sh || 0), e.msh || 0, r2(e.alt || 0)]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0), s.pg ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type, r2(k.life)]);
   const bw = [];
@@ -4321,7 +4389,7 @@ function computeAim(p) {
   if (dy < -1e-4) best = Math.min(best, -oy / dy);
   for (const e of V.enemies.values()) {
     const T = ETYPES[e.type];
-    const cyE = (e.y || 0) + (T.fly ? FLY_Y : T.turret ? 1.9 : e.type === 'boss' ? 5 : 1.6);
+    const cyE = (e.y || 0) + (e.alt || 0) + (T.fly ? FLY_Y : T.turret ? 1.9 : e.type === 'boss' ? 5 : 1.6);
     const rr = (T.hit || 2.2) * (e.sc || 1) + 0.4;
     const lx = e.x - ox, ly = cyE - oy, lz = e.z - oz;
     const tc = lx * dx + ly * dy + lz * dz;
@@ -4921,14 +4989,14 @@ function syncVisuals(dt, t) {
       scene.add(m);
       tanks.set(key, m);
       m.position.set(e.x, T.turret ? (e.y || 0) : 0, e.z);
-      startMaterialize(m, T.color, T.sc, !!T.fly, T.turret ? (e.y || 0) : 0);
+      if (!(e.alt > 0)) startMaterialize(m, T.color, T.sc, !!T.fly, T.turret ? (e.y || 0) : 0);
     }
     const d = Math.hypot(e.x - myPos.x, e.z - myPos.z);
     const vr = T.fly ? 300 : T.turret ? 250 : 200;
     m.visible = d < vr;
     const op = d > vr - 20 ? clamp((vr - d) / 20, 0, 1) : 1;
     for (const mt of m.userData.mats) mt.opacity = op;
-    m.position.set(e.x, T.fly ? Math.sin(t * 1.4 + e.id) * 0.6 : T.turret ? (e.y || 0) : 0, e.z);
+    m.position.set(e.x, T.fly ? Math.sin(t * 1.4 + e.id) * 0.6 + (e.alt || 0) : T.turret ? (e.y || 0) : 0, e.z);
     m.rotation.y = e.yaw;
     if (m.userData.rot) for (const bl of m.userData.rot) bl.rotation.y += dt * 40;
     if (T.drone || (T.fly && m.userData.gun)) {
@@ -5127,6 +5195,7 @@ function syncVisuals(dt, t) {
   }
   for (const [id, m] of [...droneMeshes.entries()]) if (!V.drones.has(id)) { scene.remove(m); droneMeshes.delete(id); }
   updateFx(dt);
+  updateBossBeams();
   updateFlareFx(dt);
   const cp = camTarget() || p;
   let yaw = cp.yaw;
