@@ -6376,20 +6376,21 @@ function updateSmoke(dt) {
   }
   if (mode === 'game') for (const e of V.enemies.values()) {
     const key = 'e' + e.id;
-    if (e.type !== 'flyer' || e.dying !== undefined || !(e.hp > 0 && e.hp <= 1.0001)) { smokeAcc.delete(key); continue; }
-    let a = (smokeAcc.get(key) || 0) + dt * 34;
+    const isF = e.type === 'flyer', isB = e.type === 'boss';
+    if (!(isF || isB) || e.dying !== undefined || !(isF ? e.hp > 0 && e.hp <= 1.0001 : e.hp > 0 && e.hp <= e.maxhp * 0.25)) { smokeAcc.delete(key); continue; }
+    let a = (smokeAcc.get(key) || 0) + dt * (isB ? 46 : 34);
     const f = fwd(e.yaw), cs = Math.cos(e.yaw), sn = Math.sin(e.yaw);
-    const side = e.id % 2 ? 1 : -1;
-    const lx = side * 7.4 * 1.19, lz = 3.0 * 1.19;
-    const wx = lx * cs + lz * sn, wz = -lx * sn + lz * cs;
-    while (a >= 1 && smokeP.length < 220) {
+    while (a >= 1 && smokeP.length < 260) {
       a -= 1;
+      const side = isF ? (e.id % 2 ? 1 : -1) : (Math.random() < 0.5 ? 1 : -1);
+      const lx = isF ? side * 7.4 * 1.19 : side * 2.6, lz = isF ? 3.0 * 1.19 : 4.2;
+      const wx = lx * cs + lz * sn, wz = -lx * sn + lz * cs;
       const g = 0.03 + Math.random() * 0.07;
       const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: getHaloTex(), color: new THREE.Color(g, g, g), transparent: true, opacity: 0, depthWrite: false }));
-      spr.position.set(e.x + wx + (Math.random() - 0.5) * 2, FLY_Y + 1.2 + Math.random(), e.z + wz + (Math.random() - 0.5) * 2);
+      spr.position.set(e.x + wx + (Math.random() - 0.5) * 2, (isF ? FLY_Y + 1.2 : 6.2) + Math.random(), e.z + wz + (Math.random() - 0.5) * 2);
       spr.scale.setScalar(2);
       scene.add(spr);
-      smokeP.push({ spr, age: 0, life: 2.2 + Math.random() * 1.4, vx: -f[0] * 3 + (Math.random() - 0.5) * 2, vz: -f[1] * 3 + (Math.random() - 0.5) * 2, vy: 1.2 + Math.random() * 1.2, s0: 2.2 + Math.random() * 0.8, k: 7, op: 0.9 });
+      smokeP.push({ spr, age: 0, life: 2.2 + Math.random() * 1.4, vx: -f[0] * 3 + (Math.random() - 0.5) * 2, vz: -f[1] * 3 + (Math.random() - 0.5) * 2, vy: (isB ? 2.2 : 1.2) + Math.random() * 1.2, s0: (isB ? 3.4 : 2.2) + Math.random() * 0.8, k: isB ? 10 : 7, op: 0.35 });
     }
     smokeAcc.set(key, a);
   }
