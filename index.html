@@ -25,6 +25,8 @@ h2{margin:0;color:#00e5ff;letter-spacing:6px;text-shadow:0 0 12px #00e5ff}
 input{background:#00131f;border:1px solid #00e5ff88;color:#e8ffff;padding:12px 14px;font:inherit;font-size:18px;border-radius:2px;text-align:center;width:240px;box-shadow:inset 0 0 12px #00e5ff22}
 input:focus{outline:none;border-color:#00e5ff;box-shadow:0 0 14px #00e5ff66}
 input#codeIn{text-transform:uppercase;letter-spacing:6px;width:150px}
+html.night #c{filter:brightness(0.5) saturate(0.75) contrast(1.05)}
+html.night #hud,html.night #lobby,html.night #menu{opacity:0.85}
 button{background:#00131f;border:1px solid #00e5ff;color:#e8ffff;padding:12px 26px;font:inherit;font-size:18px;letter-spacing:3px;border-radius:2px;cursor:pointer;text-shadow:0 0 8px #00e5ff;box-shadow:0 0 12px #00e5ff44,inset 0 0 12px #00e5ff22}
 button:hover{background:#00334a;box-shadow:0 0 22px #00e5ffaa,inset 0 0 14px #00e5ff44}
 button.big{font-size:22px;padding:14px 40px}
@@ -200,10 +202,12 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 
 <div id="settings" class="hidden">
 <h2>SETTINGS</h2>
+<div class="row" style="margin-bottom:14px"><input id="setName" maxlength="14" placeholder="Your name" autocomplete="off" style="width:170px"><button id="setNameBtn" class="ghost">SET NAME</button></div>
 <div class="srow"><label>Music volume <span id="musicVal">25%</span></label><input id="musicIn" type="range" min="0" max="100" step="1"></div>
 <div class="srow"><label>Sound effects volume <span id="sfxVal">50%</span></label><input id="sfxIn" type="range" min="0" max="100" step="1"></div>
 <div class="srow"><label>Aim sensitivity <span id="sensVal">100%</span></label><input id="sensIn" type="range" min="25" max="300" step="5"></div>
 <div class="srow"><label>Controller rumble <span id="rumbleVal">On</span></label><input id="rumbleIn" type="range" min="0" max="1" step="1"></div>
+<div class="srow"><label>Night mode <span id="nightVal">Off</span></label><input id="nightIn" type="range" min="0" max="1" step="1"></div>
 <div class="srow"><label>Crosshair color <span id="xhcVal">White</span></label><input id="xhcIn" type="range" min="0" max="7" step="1"></div>
 <div id="settingsHint"></div>
 <button id="settingsDone" class="big">DONE</button>
@@ -2076,7 +2080,7 @@ let isHost = false, myId = 0, peer = null, conn = null, G = null, lobbyCode = ''
 let started = false;
 const conns = new Map();
 const me = () => V.players.get(myId);
-const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', ''), music: clamp(+store.get('tw_music', '25') || 0, 0, 100), sfx: clamp(+store.get('tw_sfx', '50') || 0, 0, 100), sens: clamp(+store.get('tw_sens', '100') || 100, 25, 300), rumble: store.get('tw_rumble', '1') === '1' ? 1 : 0, xhc: clamp(+store.get('tw_xhc', '0') || 0, 0, 7) };
+const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', ''), music: clamp(+store.get('tw_music', '25') || 0, 0, 100), sfx: clamp(+store.get('tw_sfx', '50') || 0, 0, 100), sens: clamp(+store.get('tw_sens', '100') || 100, 25, 300), rumble: store.get('tw_rumble', '1') === '1' ? 1 : 0, xhc: clamp(+store.get('tw_xhc', '0') || 0, 0, 7), night: store.get('tw_night', '0') === '1' ? 1 : 0 };
 const XH_COLORS = [['White', '#e8ffff'], ['Cyan', '#00e5ff'], ['Green', '#3dff7a'], ['Yellow', '#ffe600'], ['Orange', '#ff9a1a'], ['Red', '#ff3b3b'], ['Pink', '#ff4fd8'], ['Purple', '#b24dff']];
 if (!COLORS.includes(settings.color)) settings.color = COLORS[Math.floor(Math.random() * COLORS.length)];
 
@@ -2275,19 +2279,21 @@ function lobbyChime() {
   lobbyIds = now2;
   lobbyNames = new Map([...V.players.values()].map(q => [q.id, { name: q.name, color: q.color }]));
 }
-function pickLobbyName() {
-  const el = $('lobbyName');
+function applyName(raw) {
+  const n = String(raw || '').trim().slice(0, 14);
   const mp = V.players.get(myId);
-  if (!mp || mode !== 'lobby') return;
-  let n = el.value.trim().slice(0, 14);
-  if (!n) { el.value = mp.name; return; }
-  el.value = n;
-  if (n === mp.name) return;
+  if (!n) { const cur = (mp && mp.name) || settings.name || ''; $('lobbyName').value = cur; $('setName').value = cur; return; }
+  $('lobbyName').value = n;
+  $('setName').value = n;
+  $('nameIn').value = n;
+  if (mp && n === mp.name) return;
   settings.name = n;
   store.set('tw_name', n);
+  if (!mp || (mode !== 'lobby' && mode !== 'game')) return;
   if (isHost) { mp.name = n; sendLobby(); }
   else if (conn && conn.open) conn.send({ t: 'name', name: n });
 }
+function pickLobbyName() { applyName($('lobbyName').value); }
 function pickLobbyColor(c) {
   const mp = V.players.get(myId);
   if (!mp || mode !== 'lobby' || mp.color === c) return;
@@ -2338,6 +2344,9 @@ function renderLobby() {
 }
 $('lobbyName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { pickLobbyName(); $('lobbyName').blur(); } });
 $('nameBtn').onclick = () => { pickLobbyName(); toast('Name set', '#00e5ff'); };
+$('setName').value = settings.name || $('nameIn').value;
+$('setName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { applyName($('setName').value); $('setName').blur(); toast('Name set', '#00e5ff'); } });
+$('setNameBtn').onclick = () => { applyName($('setName').value); toast('Name set', '#00e5ff'); };
 function sendLobby() {
   const m = { t: 'lobby', code: lobbyCode, list: lobbyList() };
   for (const c of conns.values()) if (c.open) c.send(m);
@@ -2397,7 +2406,7 @@ function onHostMsg(c, m) {
   if (m.t === 'name') {
     const q = V.players.get(c.pid);
     const n = String(m.name || '').trim().slice(0, 14);
-    if (q && !started && n) { q.name = n; sendLobby(); }
+    if (q && n) { q.name = n; sendLobby(); }
     return;
   }
   if (m.t === 'color') {
@@ -4987,6 +4996,18 @@ $('rumbleIn').addEventListener('input', () => {
   $('rumbleVal').textContent = settings.rumble ? 'On' : 'Off';
   store.set('tw_rumble', String(settings.rumble));
   if (settings.rumble) rumble(180, 0.6, 0.6);
+});
+function applyNight() {
+  document.documentElement.classList.toggle('night', !!settings.night);
+  $('nightVal').textContent = settings.night ? 'On' : 'Off';
+  if (bloomPass) bloomPass.strength = settings.night ? 0.3 : 0.7;
+}
+$('nightIn').value = settings.night;
+applyNight();
+$('nightIn').addEventListener('input', () => {
+  settings.night = +$('nightIn').value ? 1 : 0;
+  store.set('tw_night', String(settings.night));
+  applyNight();
 });
 function applyXhColor() {
   const c = XH_COLORS[settings.xhc] || XH_COLORS[0];
