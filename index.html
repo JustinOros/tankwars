@@ -3396,7 +3396,7 @@ function killEnemy(e, sp, t) {
   }
   if (e.type === 'boss') {
     for (let i = 0; i < 6; i++) dropPickup(e.x + rand(-6, 6), e.z + rand(-6, 6), i);
-  } else if (Math.random() < C.DROP) dropPickup(e.x, e.z);
+  } else if (Math.random() < Math.min(0.65, C.DROP + 0.03 * Math.max(0, G.wave - 1))) dropPickup(e.x, e.z);
 }
 
 function hitPlayer(p, dmg, t, et) {
