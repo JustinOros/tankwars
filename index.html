@@ -2265,9 +2265,11 @@ function buildTank(accent, sc, halo, seedv) {
   };
   add(halo ? hullGeoR : hullGeo, 0, 0.9, 0, g);
   const trk = buildTrackRig(g, bodyM, lineM, glowM);
-  const strip = new THREE.Mesh(stripGeo, glowM);
-  strip.position.set(0, 1.38, 0.2);
-  g.add(strip);
+  if (!halo) {
+    const strip = new THREE.Mesh(stripGeo, glowM);
+    strip.position.set(0, 1.38, 0.2);
+    g.add(strip);
+  }
   const turret = new THREE.Group();
   turret.position.y = 1.35;
   add(halo ? turGeoR : turGeo, 0, 0.4, 0, turret);
