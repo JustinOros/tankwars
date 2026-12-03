@@ -2006,14 +2006,6 @@ function getTrkGeo() {
   for (const sd of [-1, 1]) {
     const cx = sd * 1.6;
     body.push(new THREE.ExtrudeGeometry(sh, { depth: 0.8, bevelEnabled: false, curveSegments: 14 }).rotateY(PI / 2).translate(cx - 0.4, 0.5, 0));
-    for (const z of [-1.0, -0.33, 0.33, 1.0]) {
-      body.push(new THREE.CylinderGeometry(0.27, 0.27, 0.1, 16).rotateZ(PI / 2).translate(cx + sd * 0.43, 0.5, z).toNonIndexed());
-      rings.push(new THREE.TorusGeometry(0.2, 0.035, 6, 18).rotateY(PI / 2).translate(cx + sd * 0.5, 0.5, z).toNonIndexed());
-    }
-    for (const z of [-1.8, 1.8]) {
-      body.push(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 6).rotateZ(PI / 2).translate(cx + sd * 0.43, 0.5, z).toNonIndexed());
-      rings.push(new THREE.TorusGeometry(0.3, 0.04, 6, 6).rotateY(PI / 2).translate(cx + sd * 0.5, 0.5, z).toNonIndexed());
-    }
     body.push(new THREE.BoxGeometry(0.9, 0.06, 3.9).translate(cx, 1.12, 0).toNonIndexed());
     for (const dx of [-0.41, 0.41]) {
       for (let i = 0; i < loop.length; i++) {
@@ -2024,7 +2016,7 @@ function getTrkGeo() {
   }
   const lg = new THREE.BufferGeometry();
   lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
-  trkGeo = { body: mergeGeometries(body), rings: mergeGeometries(rings), lines: lg, cleat: new THREE.BoxGeometry(0.86, 0.1, 0.17), rib: new THREE.BoxGeometry(0.88, 0.03, 0.05) };
+  trkGeo = { body: mergeGeometries(body), wSm: new THREE.CylinderGeometry(0.27, 0.27, 0.1, 16).rotateZ(PI / 2), wHx: new THREE.CylinderGeometry(0.4, 0.4, 0.1, 6).rotateZ(PI / 2), rSm: new THREE.TorusGeometry(0.2, 0.035, 6, 18).rotateY(PI / 2), rHx: new THREE.TorusGeometry(0.3, 0.04, 6, 6).rotateY(PI / 2), lines: lg, cleat: new THREE.BoxGeometry(0.86, 0.1, 0.17), rib: new THREE.BoxGeometry(0.88, 0.03, 0.05) };
   return trkGeo;
 }
 function setTrackPhase(trk) {
@@ -2049,16 +2041,44 @@ function setTrackPhase(trk) {
   }
   trk.cl.instanceMatrix.needsUpdate = true;
   trk.rb.instanceMatrix.needsUpdate = true;
+  for (let k = 0; k < 2; k++) {
+    const u = k ? trk.uR : trk.uL, sd = k ? 1 : -1, cx = sd * 1.6;
+    for (let j = 0; j < 4; j++) {
+      const z = [-1.0, -0.33, 0.33, 1.0][j];
+      trD.rotation.set(u / 0.27, 0, 0);
+      trD.position.set(cx + sd * 0.43, 0.5, z);
+      trD.updateMatrix();
+      trk.wSm.setMatrixAt(k * 4 + j, trD.matrix);
+      trD.rotation.set(u / 0.27, 0, 0);
+      trD.position.set(cx + sd * 0.5, 0.5, z);
+      trD.updateMatrix();
+      trk.rSm.setMatrixAt(k * 4 + j, trD.matrix);
+    }
+    for (let j = 0; j < 2; j++) {
+      const z = j ? 1.8 : -1.8;
+      trD.rotation.set(u / 0.4, 0, 0);
+      trD.position.set(cx + sd * 0.43, 0.5, z);
+      trD.updateMatrix();
+      trk.wHx.setMatrixAt(k * 2 + j, trD.matrix);
+      trD.position.set(cx + sd * 0.5, 0.5, z);
+      trD.updateMatrix();
+      trk.rHx.setMatrixAt(k * 2 + j, trD.matrix);
+    }
+  }
+  trk.wSm.instanceMatrix.needsUpdate = true; trk.wHx.instanceMatrix.needsUpdate = true;
+  trk.rSm.instanceMatrix.needsUpdate = true; trk.rHx.instanceMatrix.needsUpdate = true;
 }
 function buildTrackRig(g, bodyM, lineM, glowM) {
   const T = getTrkGeo();
   g.add(new THREE.Mesh(T.body, bodyM));
   g.add(new THREE.LineSegments(T.lines, lineM));
-  g.add(new THREE.Mesh(T.rings, glowM));
   const cl = new THREE.InstancedMesh(T.cleat, bodyM, TR_N * 2), rb = new THREE.InstancedMesh(T.rib, glowM, TR_N * 2);
   cl.frustumCulled = false; rb.frustumCulled = false;
   g.add(cl, rb);
-  const trk = { cl, rb, pL: 0, pR: 0, sL: 0, sR: 0, lx: null, lz: 0, ly: 0 };
+  const wSm = new THREE.InstancedMesh(T.wSm, bodyM, 8), wHx = new THREE.InstancedMesh(T.wHx, bodyM, 4);
+  const rSm = new THREE.InstancedMesh(T.rSm, glowM, 8), rHx = new THREE.InstancedMesh(T.rHx, glowM, 4);
+  for (const im of [wSm, wHx, rSm, rHx]) { im.frustumCulled = false; g.add(im); }
+  const trk = { cl, rb, wSm, wHx, rSm, rHx, pL: 0, pR: 0, uL: 0, uR: 0, sL: 0, sR: 0, lx: null, lz: 0, ly: 0 };
   setTrackPhase(trk);
   return trk;
 }
@@ -2073,8 +2093,9 @@ function animTracks(m, x, z, yaw) {
   const dy = normA(yaw - trk.ly);
   trk.ly = yaw;
   if (Math.abs(d) > 4) d = 0;
-  trk.pL = (trk.pL - (d - dy * 1.6)) % TR_P;
-  trk.pR = (trk.pR - (d + dy * 1.6)) % TR_P;
+  trk.uL -= d - dy * 1.6; trk.uR -= d + dy * 1.6;
+  trk.pL = trk.uL % TR_P;
+  trk.pR = trk.uR % TR_P;
   if (Math.abs(trk.pL - trk.sL) + Math.abs(trk.pR - trk.sR) > 0.03) { trk.sL = trk.pL; trk.sR = trk.pR; setTrackPhase(trk); }
 }
 function makeCamoTex(color, seedv) {
@@ -5688,7 +5709,7 @@ function syncVisuals(dt, t) {
   }
   if (Aud.bikeNodes) for (const hk in Aud.bikeNodes) if (hk !== 'me' && !humSeen.has(hk)) Aud.bikeHum(false, 0, hk);
   introCleanup();
-  for (const [key, m] of [...tanks.entries()]) if (!seen.has(key)) { scene.remove(m); if (m.userData.trk) { m.userData.trk.cl.dispose(); m.userData.trk.rb.dispose(); } tanks.delete(key); }
+  for (const [key, m] of [...tanks.entries()]) if (!seen.has(key)) { scene.remove(m); if (m.userData.trk) { m.userData.trk.cl.dispose(); m.userData.trk.rb.dispose(); for (const k of ['wSm', 'wHx', 'rSm', 'rHx']) m.userData.trk[k].dispose(); } tanks.delete(key); }
   for (const [id, lb] of [...labels.entries()]) if (!V.players.has(id)) { lb.remove(); labels.delete(id); }
   for (const [id, tr] of [...trails.entries()]) if (typeof id === 'string' ? !trSeen.has(id) : !V.players.has(id)) { scene.remove(tr.mesh); tr.geo.dispose(); trails.delete(id); }
   for (const [id, w] of [...walls.entries()]) if (!V.players.has(id)) { scene.remove(w.mesh); w.geo.dispose(); walls.delete(id); }
