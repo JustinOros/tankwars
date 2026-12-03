@@ -1639,17 +1639,18 @@ function makeFlyerTpl() {
     const mz = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.08, 6, 12), glowM);
     mz.position.set(sx * 1.5, 0, -6.7);
     gun.add(mz);
+    for (const fl of [1, -1]) {
     const rg = new THREE.Group();
-    rg.position.set(sx * 7.4, FLY_Y + 0.52, 3.0);
-    rg.add(new THREE.Mesh(new THREE.CircleGeometry(2.65, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x02050a })));
+    rg.position.set(sx * 7.4, FLY_Y + 0.52 * fl, 3.0);
+    rg.add(new THREE.Mesh(new THREE.CircleGeometry(2.65, 28).rotateX(-PI / 2 * fl), new THREE.MeshBasicMaterial({ color: 0x02050a })));
     const duct = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.14, 6, 32), glowM);
     duct.rotation.x = PI / 2;
-    duct.position.y = 0.08;
+    duct.position.y = 0.08 * fl;
     rg.add(duct);
     const rot = new THREE.Group();
     rot.name = 'frot';
     rot.userData.dir = sx;
-    rot.position.y = 0.5;
+    rot.position.y = 0.5 * fl;
     for (const a of [0, PI / 2]) {
       const bl = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.07, 0.34), bodyM);
       bl.rotation.y = a;
@@ -1660,10 +1661,11 @@ function makeFlyerTpl() {
     }
     rot.add(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.3, 10), bodyM));
     rg.add(rot);
-    const blur = new THREE.Mesh(new THREE.CircleGeometry(2.55, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false }));
-    blur.position.y = 0.52;
+    const blur = new THREE.Mesh(new THREE.CircleGeometry(2.55, 28).rotateX(-PI / 2 * fl), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false }));
+    blur.position.y = 0.52 * fl;
     rg.add(blur);
     g.add(rg);
+    }
     const tf = add(vert([[1.8, 0], [-1.6, 0], [-1.6, 4.6]], 0.3), sx * 2.2, FLY_Y + 0.9, 6.5);
     tf.rotation.z = -sx * 0.3;
     g.children[g.children.length - 1].rotation.z = -sx * 0.3;
