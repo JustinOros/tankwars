@@ -3020,6 +3020,11 @@ function spawnWave() {
     let hp = T.hp + (type === 'heavy' && P >= 4 ? 1 : 0);
     if (type === 'boss') hp = 10 + G.wave + 3 * (P - 1);
     V.enemies.set(id, { id, type, hp, maxhp: hp, sh: type === 'boss' ? hp : 0, msh: type === 'boss' ? hp : 0, sc: T.sc, x: pos[0], z: pos[1], yaw, ty: yaw, state: 'rot', timer: 0, targetYaw: rand(-PI, PI), cd: rand(1.5, 3.5), warned: false, stuck: 0, detourT: 0, detourDir: 1 });
+    if (type === 'boss') {
+      const DT = ETYPES.drone;
+      const did = G.nextEid++;
+      V.enemies.set(did, { id: did, type: 'drone', fly: true, hp: DT.hp, maxhp: DT.hp, sc: DT.sc, x: pos[0] + 10, z: pos[1], yaw, ty: yaw, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: Math.random() < 0.5 ? -1 : 1, cd: rand(2, 4), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1, esc: id });
+    }
   }
   for (let i = 0; i < G.wave + (P >= 4 ? 1 : 0); i++) {
     const T = ETYPES.flyer;
@@ -3438,12 +3443,19 @@ function droneFire(e, T, tg) {
 function updateDrone(e, T, dt, best, bd, last) {
   if (best) e.ty = headingTo(best.x - e.x, best.z - e.z);
   let want;
+  let escW = null;
+  if (e.esc !== undefined) {
+    const eb = V.enemies.get(e.esc);
+    if (!eb) e.esc = undefined;
+    else { const ea = now() * 0.7 + e.id; escW = headingTo(eb.x + Math.cos(ea) * 16 * e.orb - e.x, eb.z + Math.sin(ea) * 16 - e.z); }
+  }
   if (best && (bd < T.detect || last)) {
     if (!e.warned) { e.warned = true; emit(['warn', best.id]); }
     const to = headingTo(best.x - e.x, best.z - e.z);
     if (bd > T.keep + 10) want = to;
     else if (bd < T.keep - 10) want = to + PI;
     else want = to + e.orb * PI / 2;
+    if (escW !== null) want = escW;
     if (e.burst > 0) {
       e.bt -= dt;
       if (e.bt <= 0) { e.bt = 0.09; e.burst--; droneFire(e, T, best); }
@@ -3452,7 +3464,7 @@ function updateDrone(e, T, dt, best, bd, last) {
     if (!best && e.wTrack) { e.hasW = false; e.wTrack = false; }
     if (best && bd > 240) { e.wx = best.x; e.wz = best.z; e.hasW = true; e.wTrack = true; }
     else if (!e.hasW || Math.hypot(e.wx - e.x, e.wz - e.z) < 15) { e.wx = rand(-240, 240); e.wz = rand(-240, 240); e.hasW = true; }
-    want = headingTo(e.wx - e.x, e.wz - e.z);
+    want = escW !== null ? escW : headingTo(e.wx - e.x, e.wz - e.z);
     e.burst = 0;
   }
   const diff = normA(want - e.yaw);
