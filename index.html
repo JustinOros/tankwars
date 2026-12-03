@@ -2670,7 +2670,7 @@ function applySnap(m) {
   const gn = now();
   for (const [id, sh] of [...V.shells.entries()]) if (!ss.has(id) && !(sh.ghost && gn - sh.ghost < 0.4)) V.shells.delete(id);
   const ps = new Set();
-  for (const a of m.pk) { ps.add(a[0]); if (!V.pickups.has(a[0])) V.pickups.set(a[0], { id: a[0], x: a[1], z: a[2], type: a[3] }); }
+  for (const a of m.pk) { ps.add(a[0]); if (!V.pickups.has(a[0])) V.pickups.set(a[0], { id: a[0], x: a[1], z: a[2], type: a[3] }); V.pickups.get(a[0]).life = a[4]; }
   for (const id of [...V.pickups.keys()]) if (!ps.has(id)) V.pickups.delete(id);
   const dset = new Set();
   for (const a of m.dr || []) {
@@ -3777,7 +3777,7 @@ function sendSnap() {
   for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0), s.pg ? 1 : 0]);
-  for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type]);
+  for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type, r2(k.life)]);
   const bw = [];
   for (const p of V.players.values()) if (p.wf) bw.push([p.id, p.wf]);
   G.sq = (G.sq || 0) + 1;
@@ -4719,6 +4719,10 @@ function syncVisuals(dt, t) {
     m.position.set(k.x, 0, k.z);
     m.userData.core.rotation.y = t * 2.2;
     m.userData.core.position.y = 3 + Math.sin(t * 1.6 + k.id) * 1.4;
+    const lf = k.life === undefined ? 99 : k.life;
+    let op = 1;
+    if (lf <= 10) op = clamp(lf / 10, 0, 1) * (Math.sin(t * (9 + (10 - lf) * 1.6)) > 0 ? 1 : 0.12);
+    for (const ch of m.children) { const mt = ch.material; if (mt.opacity !== op) { mt.transparent = true; mt.opacity = op; } }
   }
   for (const [id, m] of [...pickMeshes.entries()]) if (!ps.has(id)) { scene.remove(m); pickMeshes.delete(id); }
   for (const d of V.drones.values()) {
