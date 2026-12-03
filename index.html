@@ -243,7 +243,7 @@ const ETYPES = {
   scout: { id: 1, hp: 1, speed: 11, cd: 2.6, dmg: 15, sc: 0.75, color: '#ffb000', sv: 70, range: 80, pts: 150, turn: 140, detect: 200 },
   heavy: { id: 2, hp: 3, speed: 1.4, cd: 2.4, dmg: 35, sc: 1.5, color: '#ff2a2a', sv: 55, range: 55, pts: 300, turn: 60, detect: 100 },
   arty: { id: 3, hp: 1, speed: 1.5, cd: 4, dmg: 30, sc: 1.1, color: '#c8102e', sv: 38, range: 140, pts: 250, turn: 70, detect: 140, keep: 90 },
-  flyer: { id: 5, hp: 5, speed: 3.5, cd: 2.8, dmg: 50, sc: 1.4, color: '#ff5a1a', sv: 55, range: 190, pts: 400, turn: 40, detect: 230, keep: 100, fly: true, hit: 8 },
+  flyer: { id: 5, hp: 5, speed: 3.5, cd: 2.8, dmg: 50, sc: 1.4, color: '#ff5a1a', sv: 55, range: 190, pts: 400, turn: 40, detect: 230, keep: 100, fly: true, hit: 14 },
   drone: { id: 6, hp: 1, speed: 9, cd: 3.2, dmg: 3, sc: 1, color: '#ff7a00', sv: 80, range: 70, pts: 200, turn: 130, detect: 120, keep: 32, fly: true, drone: true, hit: 2.6 },
   turret: { id: 7, hp: 1, speed: 0, cd: 2.4, dmg: 4, sc: 1, color: '#ffd21a', sv: 90, range: 100, pts: 200, turn: 0, detect: 110, hit: 1.7, turret: true },
   boss: { id: 4, hp: 12, speed: 1.6, cd: 1.3, dmg: 25, sc: 2.2, color: '#ff0044', sv: 60, range: 90, pts: 1500, turn: 80, detect: 200 }
@@ -4599,17 +4599,18 @@ function updateShells(dt, t) {
           s.vx = nx / nl * spd; s.vy = ny / nl * spd; s.vz = nz / nl * spd;
         }
       }
-      const ox = s.x, oz = s.z;
+      const ox = s.x, oz = s.z, oy = s.y;
       s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h;
       if (s.y < 0) { gone = true; break; }
       const o = obsHit(s.x, s.z, 0.35);
       const htg = s.hm && s.tg !== undefined ? V.enemies.get(s.tg) : null;
       if (o && o !== s.ob && !(htg && htg.ob === o) && s.y < (o.k ? slopeH(o, s.x, s.z) : o.h)) { emit(['spark', s.x, s.z, o.c]); gone = true; break; }
-      if (s.y > 20) continue;
+      if (s.y > FLY_Y + 8) continue;
       if (s.own >= 0) {
         for (const e of V.enemies.values()) {
           if (ETYPES[e.type].turret) { if (s.y < (e.y || 0) - 0.4 || s.y > (e.y || 0) + 3.4) continue; }
-          else if (e.fly ? s.y > FLY_Y + 5 : s.y > (e.type === 'boss' ? 12 : 4)) continue;
+          else if (e.fly) { if (Math.max(s.y, oy) < FLY_Y - 5 || Math.min(s.y, oy) > FLY_Y + 5) continue; }
+          else if (s.y > (e.type === 'boss' ? 12 : 4)) continue;
           if (segDist(e.x, e.z, ox, oz, s.x, s.z) < (ETYPES[e.type].hit || C.HIT_R * e.sc)) {
             gone = true;
             hurtEnemy(e, s.pw || 1);
@@ -5065,7 +5066,7 @@ function computeAim(p) {
   for (const e of V.enemies.values()) {
     const T = ETYPES[e.type];
     const cyE = (e.y || 0) + (e.alt || 0) + (T.fly ? FLY_Y : T.turret ? 1.9 : e.type === 'boss' ? 5 : 1.6);
-    const rr = (T.hit || 2.2) * (e.sc || 1) + 0.4;
+    const rr = (T.hit || 2.2) * (T.fly ? 1 : (e.sc || 1)) + 0.4;
     const lx = e.x - ox, ly = cyE - oy, lz = e.z - oz;
     const tc = lx * dx + ly * dy + lz * dz;
     if (tc < 0) continue;
@@ -5692,7 +5693,7 @@ function syncVisuals(dt, t) {
     m.visible = d < vr;
     const op = d > vr - 20 ? clamp((vr - d) / 20, 0, 1) : 1;
     for (const mt of m.userData.mats) mt.opacity = op;
-    m.position.set(e.x, T.fly ? Math.sin(t * 1.4 + e.id) * 0.6 + (e.alt || 0) : T.turret ? (e.y || 0) : 0, e.z);
+    m.position.set(e.x, T.fly ? Math.sin(t * 1.4 + e.id) * 0.6 + (e.alt || 0) - (T.drone ? 0 : FLY_Y * (m.scale.y - 1)) : T.turret ? (e.y || 0) : 0, e.z);
     m.rotation.y = e.yaw;
     if (m.userData.rot) for (const bl of m.userData.rot) bl.rotation.y += dt * 40;
     if (T.fly) updateFlyerLights(m, t, e.id, dt);
