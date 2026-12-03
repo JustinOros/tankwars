@@ -243,9 +243,10 @@ const ETYPES = {
   arty: { id: 3, hp: 1, speed: 1.5, cd: 4, dmg: 30, sc: 1.1, color: '#c8102e', sv: 38, range: 140, pts: 250, turn: 70, detect: 140, keep: 90 },
   flyer: { id: 5, hp: 5, speed: 3.5, cd: 2.8, dmg: 50, sc: 1.4, color: '#ff5a1a', sv: 45, range: 110, pts: 400, turn: 40, detect: 130, keep: 60, fly: true, hit: 8 },
   drone: { id: 6, hp: 1, speed: 9, cd: 3.2, dmg: 3, sc: 1, color: '#ff7a00', sv: 80, range: 70, pts: 200, turn: 130, detect: 120, keep: 32, fly: true, drone: true, hit: 2.6 },
+  turret: { id: 7, hp: 1, speed: 0, cd: 2.4, dmg: 4, sc: 1, color: '#ffd21a', sv: 90, range: 100, pts: 200, turn: 0, detect: 110, hit: 1.7, turret: true },
   boss: { id: 4, hp: 12, speed: 1.6, cd: 1.3, dmg: 25, sc: 2.2, color: '#ff0044', sv: 60, range: 90, pts: 1500, turn: 80, detect: 130 }
 };
-const ETYPE_IDS = ['grunt', 'scout', 'heavy', 'arty', 'boss', 'flyer', 'drone'];
+const ETYPE_IDS = ['grunt', 'scout', 'heavy', 'arty', 'boss', 'flyer', 'drone', 'turret'];
 const FLY_Y = 8;
 const PU = [
   { key: 'hp', label: 'HEALTH', color: '#3dff7a' },
@@ -927,6 +928,43 @@ function buildDrone(accent) {
   }
   add(new THREE.BoxGeometry(1.3, 0.3, 0.7), 0, -0.4, -0.2);
   g.userData = { mats, lineM, glowM, baseC: new THREE.Color(accent), fly: true, rot };
+  return g;
+}
+function buildTurret(accent) {
+  const g = new THREE.Group();
+  const mats = [];
+  const reg = m => { mats.push(m); return m; };
+  const bodyM = reg(new THREE.MeshLambertMaterial({ color: bodyColor, transparent: true }));
+  const lineM = reg(new THREE.LineBasicMaterial({ color: accent, transparent: true }));
+  const glowM = reg(new THREE.MeshBasicMaterial({ color: accent, transparent: true }));
+  const add = (geo, x, y, z) => {
+    const m = new THREE.Mesh(geo, bodyM);
+    m.position.set(x, y, z);
+    g.add(m);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineM);
+    e.position.set(x, y, z);
+    g.add(e);
+    return m;
+  };
+  add(new THREE.CylinderGeometry(1.25, 1.4, 0.5, 24), 0, 0.25, 0);
+  add(new THREE.CylinderGeometry(0.95, 1.05, 2.1, 24), 0, 1.55, 0);
+  add(new THREE.CylinderGeometry(1.1, 1.1, 0.35, 24), 0, 2.75, 0);
+  for (const y of [0.62, 2.1]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.03, 0.06, 6, 28), glowM);
+    ring.rotation.x = PI / 2;
+    ring.position.y = y;
+    g.add(ring);
+  }
+  for (const sx of [-0.4, 0.4]) {
+    add(new THREE.CylinderGeometry(0.13, 0.16, 2.4, 10).rotateX(PI / 2), sx, 1.9, -1.7);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.2, 10).rotateX(PI / 2), glowM);
+    tip.position.set(sx, 1.9, -2.95);
+    g.add(tip);
+  }
+  const eye = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.16, 0.06), glowM);
+  eye.position.set(0, 2.35, -0.99);
+  g.add(eye);
+  g.userData = { mats, lineM, glowM, baseC: new THREE.Color(accent) };
   return g;
 }
 function buildFlyer(accent, sc) {
@@ -1632,7 +1670,7 @@ function spawnDerez(x, z, color, sc, fly) {
   dzList.push({ im, mat, cells, t: 0 });
   floorRipple(x, z, -Math.min(1.2, 0.5 + sc * 0.3));
 }
-function startMaterialize(m, color, sc, fly) {
+function startMaterialize(m, color, sc, fly, y0) {
   const mats = [];
   m.traverse(o => { const a = o.material; if (a) for (const mt of Array.isArray(a) ? a : [a]) if (mats.indexOf(mt) < 0) mats.push(mt); });
   const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
@@ -1641,7 +1679,7 @@ function startMaterialize(m, color, sc, fly) {
   const ring = new THREE.Mesh(ringGeo, rm);
   ring.scale.setScalar(2.6 * (sc || 1));
   scene.add(ring);
-  mzList.push({ m, mats, plane, ring, rm, t: 0, top: fly ? FLY_Y + 7 : 5.5 * (sc || 1), base: 0 });
+  mzList.push({ m, mats, plane, ring, rm, t: 0, top: fly ? FLY_Y + 7 : 5.5 * (sc || 1), base: y0 || 0 });
   const nt = now();
   if (nt - lastRez > 0.25) { lastRez = nt; const p = me(); Aud.rez(p ? vol(m.position.x, m.position.z) : 1); }
 }
@@ -1678,7 +1716,7 @@ function tronUpdate(dt, t) {
     const z = mzList[i];
     z.t += dt;
     const k = Math.min(1, z.t / 0.85);
-    const cy = k * z.top;
+    const cy = (z.base || 0) + k * z.top;
     z.plane.constant = cy;
     const alive = z.m.parent === scene;
     z.ring.visible = alive && z.m.visible;
@@ -2590,7 +2628,7 @@ function applySnap(m) {
   for (const a of m.en) {
     es.add(a[0]);
     let e = V.enemies.get(a[0]);
-    if (!e) { e = { id: a[0], x: a[1], z: a[2], yaw: a[3], ty: a[4], type: ETYPE_IDS[a[5]], sc: ETYPES[ETYPE_IDS[a[5]]].sc, fly: !!ETYPES[ETYPE_IDS[a[5]]].fly }; V.enemies.set(a[0], e); }
+    if (!e) { e = { id: a[0], x: a[1], z: a[2], yaw: a[3], ty: a[4], type: ETYPE_IDS[a[5]], sc: ETYPES[ETYPE_IDS[a[5]]].sc, fly: !!ETYPES[ETYPE_IDS[a[5]]].fly, y: ETYPES[ETYPE_IDS[a[5]]].turret ? blockTopAt(a[1], a[2]) : 0 }; V.enemies.set(a[0], e); }
     e.nx = a[1]; e.nz = a[2]; e.nyaw = a[3]; e.nty = a[4]; e.hp = a[6]; e.maxhp = a[7];
   }
   for (const id of [...V.enemies.keys()]) if (!es.has(id)) V.enemies.delete(id);
@@ -2638,6 +2676,7 @@ function handleEvent(e) {
   if (k === 'swap') { const sq = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.35, sq ? sq.color : undefined); Aud.tone(260, 0.18, 'sawtooth', 0.1 * vol(e[2], e[3]), 760); }
   else if (k === 'bike') { const ibq = V.players.get(e[1]); if (ibq) { if (e[4]) { ibq.bkT0 = now(); ibq.bkS = [e[2], e[3]]; ibq.bkD = e[5] || 0; ibq.bkYaw = e[6] || 0; ibq.dsT0 = 0; } else { ibq.bkT0 = 0; if (e[7]) { ibq.dsT0 = now(); ibq.dsS = [e[2], e[3]]; ibq.dsYaw = e[6] || 0; } else ibq.dsT0 = 0; } } if (e[1] === myId && e[4]) rumble(220, 0.4, 0.3); const bv = vol(e[2], e[3]); const bs = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.5, bs ? bs.color : undefined); if (e[4]) Aud.transform(true, bv); else if (e[7]) Aud.transform(false, bv); else Aud.tone(700, 0.3, 'sawtooth', 0.1 * bv, 120); }
   else if (k === 'gl') { const gv = vol(e[1], e[2]); Aud.fx('square', 160, 55, 0.22, 0.2 * gv); Aud.fxNoise(0.18, 0.12 * gv, 'lowpass', 900, 300, 1); if (e[3] === myId) rumble(90, 0.4, 0.5); }
+  else if (k === 'tg') { Aud.tone(330, 0.04, 'square', 0.05 * vol(e[1], e[2]), 150); }
   else if (k === 'dg') { Aud.tone(620, 0.03, 'square', 0.03 * vol(e[1], e[2]), 380); }
   else if (k === 'mg') { if (e[3] !== myId) Aud.tone(240, 0.045, 'square', 0.05 * vol(e[1], e[2]), 110); }
   else if (k === 'dthrow') { const dv = vol(e[1], e[2]); Aud.tone(350, 0.24, 'triangle', 0.16 * dv, 1500); setTimeout(() => Aud.tone(500, 0.2, 'sine', 0.07 * dv, 900), 60); }
@@ -2812,6 +2851,10 @@ function placeOutsideHorde(p) {
   return false;
 }
 
+function blockTopAt(x, z) {
+  for (const o of obs) if (!o.k && Math.abs(x - o.x) <= o.hw && Math.abs(z - o.z) <= o.hd) return o.h;
+  return 0;
+}
 function pickType(w) {
   const wts = [['grunt', 10]];
   if (w >= 2) wts.push(['scout', 3]);
@@ -2889,6 +2932,20 @@ function spawnWave() {
     const yaw = rand(-PI, PI);
     const id = G.nextEid++;
     V.enemies.set(id, { id, type: 'drone', fly: true, hp: T.hp, maxhp: T.hp, sc: T.sc, x: pos[0], z: pos[1], yaw, ty: yaw, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: Math.random() < 0.5 ? -1 : 1, cd: rand(2, 4), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1 });
+  }
+  if (G.wave >= 2) {
+    let tall = obs.filter(o => !o.k && o.h >= 10);
+    if (!tall.length) tall = obs.filter(o => !o.k).sort((a, b) => b.h - a.h).slice(0, 3);
+    const far = tall.filter(o => al.every(p => Math.hypot(p.x - o.x, p.z - o.z) >= C.SPAWN_MIN));
+    const pool = (far.length ? far : tall).sort(() => Math.random() - 0.5);
+    const nt = Math.min(pool.length, 1 + Math.floor((G.wave - 2) / 2) + (P >= 3 ? 1 : 0));
+    const T = ETYPES.turret;
+    for (let i = 0; i < nt; i++) {
+      const o = pool[i];
+      const id = G.nextEid++;
+      const yaw = rand(-PI, PI);
+      V.enemies.set(id, { id, type: 'turret', hp: T.hp, maxhp: T.hp, sc: 1, x: o.x, z: o.z, y: o.h, ob: o, yaw, ty: yaw, state: 'idle', timer: 0, cd: rand(1.5, 3), warned: false, burst: 0, bt: 0, stuck: 0, detourT: 0, detourDir: 1 });
+    }
   }
   G.waveActive = true;
   emit(['wave', G.wave, boss ? 1 : 0]);
@@ -3319,6 +3376,30 @@ function rocketBlast(x, z, t) {
   }
 }
 
+function turretFire(e, T, tg) {
+  const y0 = (e.y || 0) + 1.9;
+  const ty = (tg.y || 0) + (tg.foot && !tg.bike ? 1.1 : 1.7);
+  const dx = tg.x - e.x, dy = ty - y0, dz = tg.z - e.z;
+  const dl = Math.hypot(dx, dy, dz) || 1;
+  const sp = 0.08;
+  const id = G.nextSid++;
+  V.shells.set(id, { id, x: e.x, y: y0, z: e.z, vx: (dx / dl + rand(-sp, sp)) * T.sv, vy: (dy / dl + rand(-sp, sp)) * T.sv, vz: (dz / dl + rand(-sp, sp)) * T.sv, life: 2.5, own: -1, et: T.id, dmg: T.dmg, ob: e.ob });
+  emit(['tg', e.x, e.z]);
+}
+function updateTurret(e, T, dt, best, bd) {
+  if (best && bd < T.detect) {
+    if (!e.warned) { e.warned = true; emit(['warn', best.id]); }
+    const want = headingTo(best.x - e.x, best.z - e.z);
+    const diff = normA(want - e.yaw);
+    const step = 240 * DEG * dt;
+    e.yaw += clamp(diff, -step, step);
+    e.ty = e.yaw;
+    if (e.burst > 0) {
+      e.bt -= dt;
+      if (e.bt <= 0) { e.bt = 0.09; e.burst--; turretFire(e, T, best); }
+    } else if (e.cd <= 0 && bd < T.range && Math.abs(diff) < 0.4) { e.cd = T.cd * (G.diffCd || 1); e.burst = 12; e.bt = 0.1; }
+  } else e.burst = 0;
+}
 function updateEnemies(dt) {
   const al = [...V.players.values()].filter(p => p.alive);
   const last = V.enemies.size === 1;
@@ -3328,6 +3409,7 @@ function updateEnemies(dt) {
     let best = null, bd = 1e9;
     for (const p of al) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (d > 8 && isJammed(p, tnow)) continue; if (d < bd) { bd = d; best = p; } }
     e.cd -= dt;
+    if (T.turret) { updateTurret(e, T, dt, best, bd); continue; }
     if (e.type === 'boss') bossRockets(e, dt, best, bd);
     if (e.detourT > 0) e.detourT -= dt;
     if (best && (bd < T.detect || last)) {
@@ -3396,7 +3478,7 @@ function killEnemy(e, sp, t) {
   }
   if (e.type === 'boss') {
     for (let i = 0; i < 6; i++) dropPickup(e.x + rand(-6, 6), e.z + rand(-6, 6), i);
-  } else if (Math.random() < Math.min(0.65, C.DROP + 0.03 * Math.max(0, G.wave - 1))) dropPickup(e.x, e.z);
+  } else if (e.type !== 'turret' && Math.random() < Math.min(0.65, C.DROP + 0.03 * Math.max(0, G.wave - 1))) dropPickup(e.x, e.z);
 }
 
 function hitPlayer(p, dmg, t, et) {
@@ -3483,10 +3565,11 @@ function updateShells(dt, t) {
       if (s.y < 0) { gone = true; break; }
       const o = obsHit(s.x, s.z, 0.35);
       if (o && o !== s.ob && s.y < (o.k ? slopeH(o, s.x, s.z) : o.h)) { emit(['spark', s.x, s.z, o.c]); gone = true; break; }
-      if (s.y > 13) continue;
+      if (s.y > 20) continue;
       if (s.own >= 0) {
         for (const e of V.enemies.values()) {
-          if (!e.fly && s.y > 4) continue;
+          if (ETYPES[e.type].turret) { if (s.y < (e.y || 0) - 0.4 || s.y > (e.y || 0) + 3.4) continue; }
+          else if (e.fly ? s.y > 13 : s.y > 4) continue;
           if (segDist(e.x, e.z, ox, oz, s.x, s.z) < (ETYPES[e.type].hit || C.HIT_R * e.sc)) {
             gone = true;
             e.hp -= (s.pw || 1);
@@ -3560,7 +3643,7 @@ function updateDrones(dt, t) {
       d.yaw = headingTo(tg.x - d.x, tg.z - d.z);
       if (d.cd <= 0 && d.ammo > 0) {
         d.cd = C.DRONE_CD;
-        const gy = tg.fly ? FLY_Y : 1.4;
+        const gy = tg.fly ? FLY_Y : (tg.y || 0) + 1.4;
         const dx = tg.x - d.x, dy = gy - d.y, dz = tg.z - d.z;
         const dl = Math.hypot(dx, dy, dz) || 1;
         const sx = rand(-0.02, 0.02), sz = rand(-0.02, 0.02);
@@ -4480,20 +4563,20 @@ function syncVisuals(dt, t) {
     let m = tanks.get(key);
     const T = ETYPES[e.type];
     if (!m) {
-      m = T.drone ? buildDrone(T.color) : T.fly ? buildFlyer(T.color, T.sc) : buildTank(T.color, T.sc);
+      m = T.turret ? buildTurret(T.color) : T.drone ? buildDrone(T.color) : T.fly ? buildFlyer(T.color, T.sc) : buildTank(T.color, T.sc);
       if (e.maxhp > 1) addHealthBar(m);
       if (T.fly && m.userData.bar) m.userData.bar.position.y = FLY_Y + 3.6;
       scene.add(m);
       tanks.set(key, m);
-      m.position.set(e.x, T.fly ? 0 : 0, e.z);
-      startMaterialize(m, T.color, T.sc, !!T.fly);
+      m.position.set(e.x, T.turret ? (e.y || 0) : 0, e.z);
+      startMaterialize(m, T.color, T.sc, !!T.fly, T.turret ? (e.y || 0) : 0);
     }
     const d = Math.hypot(e.x - myPos.x, e.z - myPos.z);
-    const vr = T.fly ? 230 : 150;
+    const vr = T.fly ? 230 : T.turret ? 190 : 150;
     m.visible = d < vr;
     const op = d > vr - 20 ? clamp((vr - d) / 20, 0, 1) : 1;
     for (const mt of m.userData.mats) mt.opacity = op;
-    m.position.set(e.x, T.fly ? Math.sin(t * 1.4 + e.id) * 0.6 : 0, e.z);
+    m.position.set(e.x, T.fly ? Math.sin(t * 1.4 + e.id) * 0.6 : T.turret ? (e.y || 0) : 0, e.z);
     m.rotation.y = e.yaw;
     if (m.userData.rot) for (const bl of m.userData.rot) bl.rotation.y += dt * 40;
     {
@@ -4508,8 +4591,8 @@ function syncVisuals(dt, t) {
         m.scale.setScalar(T.sc * (1 + 0.07 * hk));
       }
     }
-    if (!T.fly && m.visible) animTracks(m, e.x, e.z, e.yaw);
-    if (!T.fly) { updateTrail({ alive: true, foot: false, x: e.x, z: e.z }, t, 'e' + e.id, T.color, 0.28 * Math.max(1, T.sc)); const etr = trails.get('e' + e.id); if (etr) etr.mesh.visible = m.visible; }
+    if (!T.fly && !T.turret && m.visible) animTracks(m, e.x, e.z, e.yaw);
+    if (!T.fly && !T.turret) { updateTrail({ alive: true, foot: false, x: e.x, z: e.z }, t, 'e' + e.id, T.color, 0.28 * Math.max(1, T.sc)); const etr = trails.get('e' + e.id); if (etr) etr.mesh.visible = m.visible; }
     if (m.userData.turret) m.userData.turret.rotation.y = normA(e.ty - e.yaw);
     if (m.userData.bar) {
       const ratio = clamp(e.hp / e.maxhp, 0.001, 1);
@@ -4534,6 +4617,7 @@ function syncVisuals(dt, t) {
       m = new THREE.Mesh(shellGeo, shellMatFor(col));
       if (s.own < 0 && s.et === 3) m.scale.set(2.2, 2.2, 1.2);
       if (s.own < 0 && s.et === 5) m.scale.set(3.2, 3.2, 1.8);
+      if (s.own < 0 && s.et === 7) m.scale.set(0.5, 0.5, 0.6);
       if (s.mg) m.scale.set(0.45, 0.45, 0.5);
       if (s.pg) m.scale.set(2.6, 2.6, 1.3);
       else if (s.gr) m.scale.set(2.4, 2.4, 1.5);
