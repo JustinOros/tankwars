@@ -1584,10 +1584,11 @@ function makeFlyerTpl() {
     if (!mat) { const e = new THREE.LineSegments(edgesOf(geo), lineM); e.position.set(x, y, z); g.add(e); }
     return m;
   };
-  const flat = (pts, depth) => {
+  const flat = (pts, depth, holes) => {
     const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]);
     for (let i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]);
     s.closePath();
+    if (holes) for (const h of holes) { const hp = new THREE.Path(); hp.absarc(h[0], h[1], h[2], 0, PI * 2, true); s.holes.push(hp); }
     const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false });
     geo.translate(0, 0, -depth / 2);
     geo.rotateX(PI / 2);
@@ -1606,7 +1607,7 @@ function makeFlyerTpl() {
   const outline = [];
   for (const p of half) outline.push([p[0], p[1]]);
   for (let i = half.length - 2; i >= 0; i--) outline.push([-half[i][0], half[i][1]]);
-  add(flat(outline, 1.0), 0, FLY_Y, 0);
+  add(flat(outline, 1.0, [[-7.4, 3.0, 2.65], [7.4, 3.0, 2.65]]), 0, FLY_Y, 0);
   add(new THREE.BoxGeometry(3.0, 0.12, 0.22), 0, FLY_Y + 0.55, -6.45, glowM);
   const gun = new THREE.Group();
   gun.name = 'fgun';
@@ -1642,7 +1643,6 @@ function makeFlyerTpl() {
     for (const fl of [1, -1]) {
     const rg = new THREE.Group();
     rg.position.set(sx * 7.4, FLY_Y + 0.52 * fl, 3.0);
-    rg.add(new THREE.Mesh(new THREE.CircleGeometry(2.65, 28).rotateX(-PI / 2 * fl), new THREE.MeshBasicMaterial({ color: 0x02050a })));
     const duct = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.14, 6, 32), glowM);
     duct.rotation.x = PI / 2;
     duct.position.y = 0.08 * fl;
