@@ -4873,18 +4873,19 @@ function drawRadar(dt) {
   const f = fwd(p.yaw), r = [Math.cos(p.yaw), -Math.sin(p.yaw)];
   const wideR = V.enemies.size === 1;
   radarRange += (C.RADAR * (wideR ? 2 : 1) - radarRange) * Math.min(1, dt * 4);
-  const dot = (o, col, size) => {
+  const dot = (o, col, size, sq) => {
     const dx = o.x - p.x, dz = o.z - p.z;
     if (Math.hypot(dx, dz) > radarRange) return;
     const sx = (dx * r[0] + dz * r[1]) / radarRange * R, sy = -(dx * f[0] + dz * f[1]) / radarRange * R;
     radar.fillStyle = col;
-    radar.beginPath(); radar.arc(cx + sx, cy + sy, size, 0, 2 * PI); radar.fill();
+    if (sq) radar.fillRect(cx + sx - size, cy + sy - size, size * 2, size * 2);
+    else { radar.beginPath(); radar.arc(cx + sx, cy + sy, size, 0, 2 * PI); radar.fill(); }
   };
   for (const e of V.enemies.values()) dot(e, ETYPES[e.type].color, e.type === 'boss' ? 5 : 3);
-  for (const q of V.players.values()) if (q !== p && q.alive && q.ride < 0) dot(q, q.color, 3);
-  if (p.foot) dot({ x: p.px, z: p.pz }, p.color, 4.5);
+  for (const q of V.players.values()) if (q !== p && q.alive && q.ride < 0) dot(q, q.color, 3.2, true);
+  if (p.foot) dot({ x: p.px, z: p.pz }, p.color, 4.2, true);
   radar.fillStyle = '#ffffff';
-  radar.beginPath(); radar.arc(cx, cy, 3.5, 0, 2 * PI); radar.fill();
+  radar.fillRect(cx - 3.5, cy - 3.5, 7, 7);
   if (wideR) { radar.fillStyle = '#ffb000'; radar.font = 'bold 11px monospace'; radar.textAlign = 'center'; radar.fillText('2x RANGE', cx, cy + R - 6); }
 }
 
