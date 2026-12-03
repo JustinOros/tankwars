@@ -5810,12 +5810,14 @@ function syncVisuals(dt, t) {
       beam.position.y = 35;
       m.add(core, ring, beam);
       m.userData.core = core;
+      m.userData.ring = ring;
       m.userData.beam = beam;
       scene.add(m);
       pickMeshes.set(k.id, m);
     }
     const sinkF = clamp(1 - (k.life === undefined ? 99 : k.life) / C.PICK_LIFE, 0, 1);
     m.position.set(k.x, 4 - 11 * sinkF, k.z);
+    m.userData.ring.position.y = groundY(k.x, k.z) + 0.1 - m.position.y;
     m.userData.core.rotation.y = t * 2.2;
     m.userData.core.position.y = 3 + Math.sin(t * 1.6 + k.id) * 1.4;
     const lf = k.life === undefined ? 99 : k.life;
