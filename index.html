@@ -1226,6 +1226,7 @@ function buildTankPerks(m) {
   m.userData.pk = PK;
 }
 const pkWp = new THREE.Vector3();
+const ZERO_PK = { id: 0, rapidRem: 0, tripleRem: 0, nitroRem: 0, homeRem: 0 };
 function updateTankPerks(q, m, t, dt) {
   if (!m.userData.pk) buildTankPerks(m);
   const PK = m.userData.pk;
@@ -2076,15 +2077,154 @@ function animTracks(m, x, z, yaw) {
   trk.pR = (trk.pR - (d + dy * 1.6)) % TR_P;
   if (Math.abs(trk.pL - trk.sL) + Math.abs(trk.pR - trk.sR) > 0.03) { trk.sL = trk.pL; trk.sR = trk.pR; setTrackPhase(trk); }
 }
-function buildTank(accent, sc, halo) {
+function makeCamoTex(color, seedv) {
+  let sd = (Math.abs(seedv | 0) % 2147483646) + 1;
+  const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  const noiseGrid = n => { const g = []; for (let i = 0; i < n * n; i++) g.push(rnd()); return g; };
+  const S = 256;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const cx = cv.getContext('2d');
+  const base = new THREE.Color(0x03070c), pc = new THREE.Color(color);
+  const q = t => t * t * t * (t * (t * 6 - 15) + 10);
+  const vn = (g, n, x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = q(x - xi), fy = q(y - yi);
+    const at = (i, j) => g[(((j % n) + n) % n) * n + (((i % n) + n) % n)];
+    const a = at(xi, yi), b = at(xi + 1, yi), c = at(xi, yi + 1), d = at(xi + 1, yi + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  };
+  const F = [0, 1, 2].map(() => ({ a: noiseGrid(3), b: noiseGrid(4), c: noiseGrid(4), d: noiseGrid(4) }));
+  const fields = F.map(f => {
+    const arr = new Float32Array(S * S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const u = x / S, v = y / S;
+      const wx = vn(f.c, 4, u * 4, v * 4) - 0.5, wy = vn(f.d, 4, u * 4, v * 4) - 0.5;
+      const uu = u + wx * 0.28, vv = v + wy * 0.28;
+      arr[y * S + x] = vn(f.a, 3, uu * 3, vv * 3) * 0.8 + vn(f.b, 4, uu * 4, vv * 4) * 0.2;
+    }
+    return arr;
+  });
+  const pct = (arr, p) => Float32Array.from(arr).sort()[Math.floor(p * S * S)];
+  const th = [pct(fields[0], 0.62), pct(fields[1], 0.64), pct(fields[2], 0.74)];
+  const tones = [0.16, 0.36, 0.6, 0.95].map(k => base.clone().lerp(pc, k));
+  const img = cx.createImageData(S, S);
+  for (let i = 0; i < S * S; i++) {
+    let k = 0;
+    if (fields[0][i] > th[0]) k = 1;
+    if (fields[1][i] > th[1]) k = 2;
+    if (fields[2][i] > th[2]) k = 3;
+    const c = tones[k];
+    img.data[i * 4] = c.r * 255; img.data[i * 4 + 1] = c.g * 255; img.data[i * 4 + 2] = c.b * 255; img.data[i * 4 + 3] = 255;
+  }
+  cx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+function hashStr(v) { let h = 7; const t = String(v); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return Math.abs(h) + 1; }
+const WHIP_L = 4.6, WHIP_N = 14;
+function buildWhips(g, accent) {
+  const acc = new THREE.Color(accent);
+  const baseM = new THREE.MeshBasicMaterial({ color: 0x06090d });
+  const ringM = new THREE.MeshBasicMaterial({ color: acc });
+  const darkM = new THREE.MeshBasicMaterial({ color: 0x0b1118 });
+  const coreM = new THREE.MeshBasicMaterial({ color: acc.clone().lerp(new THREE.Color(1, 1, 1), 0.55).multiplyScalar(2.2) });
+  const glowM = new THREE.MeshBasicMaterial({ color: acc.clone().multiplyScalar(1.6), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+  const baseGeo = new THREE.CylinderGeometry(0.07, 0.09, 0.5, 10), ringGeo2 = new THREE.TorusGeometry(0.08, 0.018, 6, 14);
+  const mk = (side, k1, k2) => {
+    const wg = new THREE.Group();
+    wg.position.set(side * 0.85, 1.35, 1.9);
+    const base = new THREE.Mesh(baseGeo, baseM);
+    base.position.y = 0.25;
+    const ring = new THREE.Mesh(ringGeo2, ringM);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.5;
+    wg.add(base, ring);
+    g.add(wg);
+    return { side, g: wg, k1, k2, z1: 0, vz1: 0, z2: 0, vz2: 0, x1: 0, vx1: 0, x2: 0, vx2: 0, meshes: [], on: null, rest: false, darkM, coreM, glowM };
+  };
+  g.userData.whips = { list: [mk(-1, 56, 640), mk(1, 64, 720)], v: 0, af: 0, om: 0, lx: null, lz: 0, ly: 0, pv: 0 };
+}
+function whipPts(w) {
+  const dir = new THREE.Vector3(w.side * 0.17, 1, 0).normalize();
+  const seg = WHIP_L / WHIP_N;
+  const raw = [];
+  for (let i = 0; i <= WHIP_N; i++) {
+    const s = i / WHIP_N;
+    raw.push(new THREE.Vector3(dir.x * WHIP_L * s + w.x1 * Math.pow(s, 1.8) + w.x2 * Math.sin(2.2 * s) * s, 0.5 + dir.y * WHIP_L * s, w.z1 * Math.pow(s, 1.8) + w.z2 * Math.sin(2.2 * s) * s));
+  }
+  const o = [raw[0].clone()];
+  for (let i = 1; i <= WHIP_N; i++) o.push(o[i - 1].clone().add(raw[i].clone().sub(raw[i - 1]).normalize().multiplyScalar(seg)));
+  return o;
+}
+function whipBuild(w, on) {
+  for (const m of w.meshes) { w.g.remove(m); m.geometry.dispose(); }
+  w.meshes = [];
+  const P = whipPts(w), curve = new THREE.CatmullRomCurve3(P);
+  const mk = (r, mat) => { const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, r, 6, false), mat); w.g.add(m); w.meshes.push(m); };
+  mk(0.032, on ? w.coreM : w.darkM);
+  if (on) mk(0.085, w.glowM);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(on ? 0.07 : 0.04, 8, 8), on ? w.coreM : w.darkM);
+  tip.position.copy(P[WHIP_N]);
+  w.g.add(tip);
+  w.meshes.push(tip);
+  w.on = on;
+}
+function updateWhips(m, x, z, yaw, dt, blink, down) {
+  const W = m.userData.whips;
+  if (!W) return;
+  dt = Math.min(dt, 0.05);
+  if (dt < 0.0005) return;
+  let v = 0, om = 0, kick = 0;
+  if (!down) {
+    if (W.lx !== null) {
+      const f = fwd(yaw), dx = x - W.lx, dz = z - W.lz;
+      let vr = (dx * f[0] + dz * f[1]) / dt;
+      if (Math.abs(vr) > 60) vr = W.v;
+      let omr = normA(yaw - W.ly) / dt;
+      if (Math.abs(omr) > 6) omr = 0;
+      const k = Math.min(1, dt * 14);
+      const nv = W.v + (vr - W.v) * k;
+      W.af = clamp((nv - W.v) / dt, -80, 80);
+      W.v = nv;
+      W.om += (omr - W.om) * k;
+    }
+    W.lx = x; W.lz = z; W.ly = yaw;
+    if (W.af < -50 && W.pv >= -50) kick = 1.2;
+    W.pv = W.af;
+    v = W.v; om = W.om;
+  } else { W.lx = null; W.v = 0; W.af = 0; W.om = 0; W.pv = 0; }
+  const n = 4, h = dt / n;
+  for (const w of W.list) {
+    for (let i = 0; i < n; i++) {
+      const az1 = -w.k1 * (w.z1 - 0.075 * v) - 2.2 * w.vz1 + 0.9 * W.af;
+      const az2 = -w.k2 * w.z2 - 3.2 * w.vz2 + 0.18 * W.af;
+      const ax1 = -w.k1 * w.x1 - 2.2 * w.vx1 + 0.9 * v * om;
+      const ax2 = -w.k2 * w.x2 - 3.2 * w.vx2 + 0.12 * v * om;
+      w.vz1 += az1 * h; w.z1 += w.vz1 * h; w.vz2 += az2 * h; w.z2 += w.vz2 * h;
+      w.vx1 += ax1 * h; w.x1 += w.vx1 * h; w.vx2 += ax2 * h; w.x2 += w.vx2 * h;
+    }
+    if (kick) { w.vx1 += w.side * kick; w.vx2 -= w.side * kick * 3; }
+    w.z1 = clamp(w.z1, -1.7, 1.7); w.x1 = clamp(w.x1, -1.3, 1.3);
+    const e = Math.abs(w.z1 - 0.075 * v) + Math.abs(w.x1) + Math.abs(w.z2) + Math.abs(w.x2) + Math.abs(w.vz1) * 0.1 + Math.abs(w.vx1) * 0.1;
+    const rest = e < 0.004 && Math.abs(v) < 0.05;
+    if (rest && w.rest && w.on === blink) continue;
+    w.rest = rest;
+    whipBuild(w, blink);
+  }
+}
+function buildTank(accent, sc, halo, seedv) {
   const g = new THREE.Group();
   const mats = [];
   const reg = m => { mats.push(m); return m; };
   const bodyM = reg(new THREE.MeshLambertMaterial({ color: bodyColor, transparent: true }));
   const lineM = reg(new THREE.LineBasicMaterial({ color: accent, transparent: true }));
   const glowM = reg(new THREE.MeshBasicMaterial({ color: accent, transparent: true }));
+  const shellM = halo ? reg(new THREE.MeshLambertMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: makeCamoTex(accent, hashStr(seedv)), emissiveIntensity: 1.3, transparent: true })) : bodyM;
   const add = (geo, x, y, z, parent) => {
-    const m = new THREE.Mesh(geo, bodyM);
+    const m = new THREE.Mesh(geo, shellM);
     m.position.set(x, y, z);
     parent.add(m);
     const e = new THREE.LineSegments(edgesOf(geo), lineM);
@@ -2099,15 +2239,16 @@ function buildTank(accent, sc, halo) {
   const turret = new THREE.Group();
   turret.position.y = 1.35;
   add(turGeo, 0, 0.4, 0, turret);
-  const barrel = new THREE.Mesh(barGeo, bodyM);
+  const barrel = new THREE.Mesh(barGeo, shellM);
   barrel.position.set(0, 0.45, -2.3);
   turret.add(barrel);
   const tip = new THREE.Mesh(tipGeo, glowM);
   tip.position.set(0, 0.45, -3.9);
   turret.add(tip);
   g.add(turret);
-  g.userData = { turret, mats, lineM, glowM, trk, baseC: new THREE.Color(accent) };
+  g.userData = { turret, mats, lineM, glowM, trk, baseC: new THREE.Color(accent), shellM };
   if (halo) {
+    buildWhips(g, accent);
     const hm = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map: getHaloTex(), color: accent, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
     hm.rotation.x = -PI / 2;
     hm.position.y = 0.08;
@@ -5289,8 +5430,20 @@ function syncVisuals(dt, t) {
     updateTrail(q, t);
     updateWall(q);
     updateShield(q, seen, t);
-    if (!q.alive) { if (m) { m.visible = false; m.userData.wasAlive = false; } const lb = labels.get(q.id); if (lb) lb.style.display = 'none'; continue; }
-    if (!m) { m = buildTank(q.color, 1, true); scene.add(m); tanks.set(key, m); }
+    if (!q.alive) {
+      if (m && q.down && !q.spec) {
+        const du = m.userData;
+        m.visible = !(q.id === myId && hideSelf);
+        m.userData.wasAlive = false;
+        du.shellM.emissiveIntensity = 0.12;
+        du.dimmed = true;
+        if (du.halo) du.halo.visible = false;
+        updateTankPerks(ZERO_PK, m, t, dt);
+        updateWhips(m, 0, 0, 0, dt, Math.floor(now() * 3) % 2 === 0, true);
+      } else if (m) { m.visible = false; m.userData.wasAlive = false; }
+      const lb = labels.get(q.id); if (lb) lb.style.display = 'none'; continue;
+    }
+    if (!m) { m = buildTank(q.color, 1, true, q.id); scene.add(m); tanks.set(key, m); }
     if (m.userData.wasAlive !== true) {
       m.userData.wasAlive = true;
       for (let zi = mzList.length - 1; zi >= 0; zi--) if (mzList[zi].m === m) { const zz = mzList[zi]; for (const mt of zz.mats) { mt.clippingPlanes = null; mt.needsUpdate = true; } scene.remove(zz.ring); zz.rm.dispose(); mzList.splice(zi, 1); }
@@ -5306,7 +5459,9 @@ function syncVisuals(dt, t) {
     { const ff = fwd(tyw), tl = Math.atan2(groundY(tx0 + ff[0] * 2.1, tz0 + ff[1] * 2.1) - groundY(tx0 - ff[0] * 2.1, tz0 - ff[1] * 2.1), 4.2); m.rotation.x += (tl - m.rotation.x) * Math.min(1, dt * 10); }
     if (m.visible && !q.foot) animTracks(m, tx0, tz0, tyw);
     const ud = m.userData;
+    if (ud.dimmed) { ud.shellM.emissiveIntensity = 1.3; ud.dimmed = false; }
     updateTankPerks(q, m, t, dt);
+    updateWhips(m, tx0, tz0, tyw, dt, true, false);
     if (q.foot) {
       for (const mt of ud.mats) if (mt.opacity !== undefined) mt.opacity = 0.65;
       ud.lineM.color.copy(ud.baseC).multiplyScalar(0.75);
