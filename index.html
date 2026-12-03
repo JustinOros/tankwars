@@ -1169,6 +1169,95 @@ function updateBossDeathFx(dt) {
     });
   }
 }
+
+const pkBody = new THREE.MeshLambertMaterial({ color: bodyColor });
+const pkAdd = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+const pkSolid = c => new THREE.MeshBasicMaterial({ color: c });
+function pkLines(geo, c, parent, pos) {
+  const l = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: c }));
+  l.position.copy(pos);
+  parent.add(l);
+}
+function buildTankPerks(m) {
+  const tur = m.userData.turret;
+  const PK = {};
+  const rapid = new THREE.Group();
+  for (const z of [-1.7, -2.45, -3.2]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.06, 6, 14), pkSolid(0xffe14a)); r.position.set(0, 0.45, z); rapid.add(r); }
+  const rtip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), pkSolid(0xffe14a)); rtip.position.set(0, 0.45, -3.9); rapid.add(rtip);
+  const rhal = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), pkAdd(0xffe14a, 0.25)); rhal.position.copy(rtip.position); rapid.add(rhal);
+  for (const sx of [-1, 1]) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.35, 1.3), pkSolid(0xffe14a)); v.position.set(sx * 0.97, 0.45, 0.2); rapid.add(v); }
+  rapid.visible = false; tur.add(rapid);
+  PK.rapid = rapid; PK.rhal = rhal;
+  const triple = new THREE.Group();
+  const tips = [];
+  for (const sx of [-1, 1]) {
+    const bg = new THREE.CylinderGeometry(0.2, 0.2, 2.6, 8).rotateX(PI / 2);
+    const b = new THREE.Mesh(bg, pkSolid(0x007f99)); b.position.set(sx * 0.78, 0.32, -1.9); triple.add(b);
+    pkLines(bg, 0x00e5ff, triple, b.position);
+    const tp = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.36), pkSolid(0x7df9ff)); tp.position.set(sx * 0.78, 0.32, -3.25); triple.add(tp); tips.push(tp);
+    const mnt = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.5), pkBody); mnt.position.set(sx * 0.6, 0.32, -0.85); triple.add(mnt);
+  }
+  triple.visible = false; tur.add(triple);
+  PK.triple = triple; PK.ttips = tips;
+  const heat = new THREE.Group();
+  const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.3, 8), pkBody); hb.position.set(0.4, 0.95, 0.5); heat.add(hb);
+  const hm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 6), pkBody); hm.position.set(0.4, 1.4, 0.5); heat.add(hm);
+  const spin = new THREE.Group(); spin.position.set(0.4, 1.8, 0.5); heat.add(spin);
+  const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.12, 0.25, 14), pkSolid(0xff7a1a)); dish.rotation.x = -0.5; spin.add(dish);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), pkSolid(0xffffff)); orb.position.set(0, 0.3, 0); spin.add(orb);
+  const rg = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.04, 6, 24), pkSolid(0xff7a1a)); rg.rotation.x = PI / 2; rg.position.set(0, 0.82, 0); heat.add(rg);
+  const rg2 = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.025, 6, 28), pkAdd(0xff7a1a, 0.55)); rg2.rotation.x = PI / 2; rg2.position.set(0, 0.9, 0); heat.add(rg2);
+  heat.visible = false; tur.add(heat);
+  PK.heat = heat; PK.hspin = spin; PK.hrg2 = rg2;
+  const nitro = new THREE.Group();
+  const fl = [];
+  for (const sx of [-1, 1]) {
+    const ng = new THREE.CylinderGeometry(0.34, 0.42, 0.9, 10).rotateX(PI / 2);
+    const n = new THREE.Mesh(ng, pkBody); n.position.set(sx * 0.8, 1.05, 2.3); nitro.add(n);
+    pkLines(ng, 0xff2bd6, nitro, n.position);
+    const g = new THREE.Group(); g.position.set(sx * 0.8, 1.05, 2.75); nitro.add(g);
+    const mk = (r, l, c, o) => { const f = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [r * 0.9, 0.05 * l], [r, 0.18 * l], [r * 0.8, 0.45 * l], [r * 0.45, 0.75 * l], [0, l]].map(p => new THREE.Vector2(p[0], p[1])), 12).rotateX(PI / 2), pkAdd(c, o)); g.add(f); return f; };
+    const f = { g, outer: mk(0.55, 3.4, 0xff2bd6, 0.5), mid: mk(0.4, 2.6, 0xff8ad8, 0.6), core: mk(0.22, 1.6, 0xffffff, 0.9), w1: mk(0.22, 2.8, 0xff2bd6, 0.4), w2: mk(0.18, 2.3, 0xff6ae0, 0.4), hal: new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), pkAdd(0xff2bd6, 0.3)), ph: Math.random() * 10 };
+    g.add(f.hal);
+    fl.push(f);
+  }
+  nitro.visible = false; m.add(nitro);
+  PK.nitro = nitro; PK.fl = fl; PK.sp = 0;
+  m.userData.pk = PK;
+}
+const pkWp = new THREE.Vector3();
+function updateTankPerks(q, m, t, dt) {
+  if (!m.userData.pk) buildTankPerks(m);
+  const PK = m.userData.pk;
+  const ru = q.rapidRem > 0, tr = q.tripleRem > 0, ni = q.nitroRem > 0, he = q.homeRem > 0;
+  PK.rapid.visible = ru; PK.triple.visible = tr; PK.heat.visible = he; PK.nitro.visible = ni;
+  if (ru) PK.rhal.scale.setScalar(0.85 + 0.3 * Math.sin(t * 18 + q.id));
+  if (tr) PK.ttips.forEach((tp, i) => tp.scale.setScalar(0.85 + 0.25 * Math.sin(t * 9 + i * 1.7)));
+  if (he) { PK.hspin.rotation.y += dt * 4; PK.hrg2.material.opacity = 0.35 + 0.3 * Math.sin(t * 5); PK.hrg2.scale.setScalar(1 + 0.06 * Math.sin(t * 5)); }
+  if (ni) {
+    const spawnNow = m.visible && (PK.sp -= dt) <= 0;
+    if (spawnNow) PK.sp = 0.07;
+    for (const f of PK.fl) {
+      const k = 0.85 + 0.3 * Math.sin(t * 38 + f.ph) * 0.5 + 0.25 * Math.random();
+      const w = 0.9 + 0.2 * Math.random();
+      f.outer.scale.set(w, w, k * 1.05);
+      f.mid.scale.set(w * 1.05, w * 1.05, k * (0.95 + 0.1 * Math.random()));
+      f.core.scale.set(w, w, k * (0.9 + 0.2 * Math.random()));
+      f.w1.scale.set(1, 1, 0.7 + 0.5 * Math.random()); f.w1.rotation.y = 0.12 * Math.sin(t * 30 + f.ph); f.w1.rotation.x = 0.1 * Math.cos(t * 27 + f.ph);
+      f.w2.scale.set(1, 1, 0.6 + 0.5 * Math.random()); f.w2.rotation.y = -0.14 * Math.sin(t * 33 + f.ph); f.w2.rotation.x = -0.1 * Math.cos(t * 29 + f.ph);
+      f.hal.scale.setScalar(0.9 + 0.25 * Math.random());
+      if (spawnNow && Math.hypot(q.x - camPos.x, q.z - camPos.z) < 140) {
+        f.g.getWorldPosition(pkWp);
+        const sm = new THREE.Mesh(bdSparkGeo, new THREE.MeshBasicMaterial({ color: 0xffc8f2, transparent: true }));
+        sm.scale.setScalar(0.6);
+        sm.position.copy(pkWp);
+        scene.add(sm);
+        const bk = 7 + Math.random() * 7;
+        bdParts.push({ m: sm, vx: Math.sin(q.yaw) * bk + (Math.random() - 0.5) * 3, vy: (Math.random() - 0.3) * 2, vz: Math.cos(q.yaw) * bk + (Math.random() - 0.5) * 3, life: 0.35 + Math.random() * 0.35, age: 0, g: 0, spin: 0 });
+      }
+    }
+  }
+}
 const reviveBeams = new Map();
 function updateReviveBeams() {
   const t = now();
@@ -5217,6 +5306,7 @@ function syncVisuals(dt, t) {
     { const ff = fwd(tyw), tl = Math.atan2(groundY(tx0 + ff[0] * 2.1, tz0 + ff[1] * 2.1) - groundY(tx0 - ff[0] * 2.1, tz0 - ff[1] * 2.1), 4.2); m.rotation.x += (tl - m.rotation.x) * Math.min(1, dt * 10); }
     if (m.visible && !q.foot) animTracks(m, tx0, tz0, tyw);
     const ud = m.userData;
+    updateTankPerks(q, m, t, dt);
     if (q.foot) {
       for (const mt of ud.mats) if (mt.opacity !== undefined) mt.opacity = 0.65;
       ud.lineM.color.copy(ud.baseC).multiplyScalar(0.75);
