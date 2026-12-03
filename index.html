@@ -442,6 +442,14 @@ const Aud = {
     o.start(t);
     o.stop(t + d + 0.02);
   },
+  spiderStep(v) {
+    if (!this.ctx || v < 0.02) return;
+    this.fx('sine', 108, 40, 0.28, v * 1.1);
+    this.fxNoise(0.07, v * 0.9, 'bandpass', 3000, 2000, 1.2);
+    this.fx('sine', 1180, 1100, 0.16, v * 0.3);
+    this.fx('sine', 1730, 1650, 0.12, v * 0.22);
+    this.fx('sine', 2610, 2500, 0.08, v * 0.12);
+  },
   fxNoise(d, vol, ftype, f0, f1, q) {
     const c = this.ctx, t = c.currentTime;
     const n = Math.floor(c.sampleRate * d);
@@ -1073,7 +1081,10 @@ function animBoss(m, x, z, yaw, dt) {
   gt.ph += d * 0.9 + dy * 3.2;
   for (const L of ud.legs) {
     const ph = gt.ph + L.grp * PI;
-    const lift = Math.max(0, Math.cos(ph)) * gt.amp;
+    const cph = Math.cos(ph);
+    if (L.pc > 0 && cph <= 0 && gt.amp > 0.3 && m.visible) Aud.spiderStep(vol(x, z) * 0.9);
+    L.pc = cph;
+    const lift = Math.max(0, cph) * gt.amp;
     L.hipG.rotation.y = L.baseYaw + L.sx * Math.sin(ph) * 0.34 * gt.amp;
     L.up.rotation.z = lift * 0.4;
     L.knee.rotation.z = -lift * 0.65;
