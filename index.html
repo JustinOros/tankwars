@@ -1540,7 +1540,7 @@ function makeFlyerTpl() {
   const bodyM = reg(new THREE.MeshLambertMaterial({ color: 0x050b14, transparent: true }));
   const lineM = reg(new THREE.LineBasicMaterial({ color: accent, transparent: true }));
   const glowM = reg(new THREE.MeshBasicMaterial({ color: accent, transparent: true }));
-  const eyeM = reg(new THREE.MeshBasicMaterial({ color: 0xff1a1a, transparent: true }));
+  const eyeM = reg(new THREE.MeshBasicMaterial({ color: 0xff3a30, transparent: true }));
   const jetM = reg(new THREE.MeshBasicMaterial({ color: 0x3da8ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
   const heatM = reg(new THREE.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
   const add = (geo, x, y, z, mat) => {
@@ -1568,16 +1568,16 @@ function makeFlyerTpl() {
     geo.rotateY(PI / 2);
     return geo;
   };
-  const half = [[0, -10], [3.4, -4.4], [11.5, 4.2], [12.6, 9.4], [7.2, 6.4], [4.2, 9.6], [0, 7]];
+  const half = [[0, -10], [3.4, -4.4], [16.0, 4.2], [17.4, 9.4], [9.4, 6.4], [4.2, 9.6], [0, 7]];
   const outline = [];
   for (const p of half) outline.push([p[0], p[1]]);
   for (let i = half.length - 2; i >= 1; i--) outline.push([-half[i][0], half[i][1]]);
   add(flat(outline, 1.0), 0, FLY_Y, 0);
   const hump = new THREE.BoxGeometry(3.6, 1.8, 8);
   add(hump, 0, FLY_Y + 1.2, 1.4);
-  const nose = new THREE.ConeGeometry(1.8, 4.4, 4);
-  nose.rotateY(PI / 4); nose.scale(1, 1, 0.6); nose.rotateX(-PI / 2);
-  add(nose, 0, FLY_Y + 1.2, -4.2);
+  add(new THREE.BoxGeometry(3.7, 0.7, 0.7), 0, FLY_Y + 1.25, -2.75);
+  add(new THREE.BoxGeometry(3.1, 0.26, 0.12), 0, FLY_Y + 1.25, -3.14, eyeM);
+  add(new THREE.BoxGeometry(2.9, 0.1, 0.12), 0, FLY_Y + 1.25, -3.2, heatM);
   const gun = new THREE.Group();
   gun.name = 'fgun';
   gun.position.set(0, FLY_Y - 1.7, -1.2);
@@ -1595,14 +1595,11 @@ function makeFlyerTpl() {
   gun.add(hub);
   gun.add(new THREE.LineSegments(edgesOf(hub.geometry), lineM));
   for (const sx of [-1, 1]) {
-    const ang = Math.atan2(8.1 * sx, 8.6);
-    const len = Math.hypot(8.1, 8.6);
+    const len = Math.hypot(12.6, 8.6);
     const strip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, len), glowM);
-    strip.position.set(sx * 7.45, FLY_Y + 0.55, 0.1);
-    strip.rotation.y = Math.atan2(8.1 * sx, -8.6) * -1;
-    strip.rotation.y = -sx * Math.atan2(8.1, 8.6) * -1;
+    strip.position.set(sx * 9.7, FLY_Y + 0.55, 0.1);
+    strip.rotation.y = sx * Math.atan2(12.6, 8.6);
     g.add(strip);
-    add(flat([[0, 0], [0.9 * sx, 0], [0.5 * sx, -8.5]], 0.5), sx * 3.2, FLY_Y + 0.2, -7.2);
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 6.4, 6).rotateX(PI / 2), bodyM);
     bar.position.set(sx * 1.5, 0, -3.5);
     gun.add(bar);
@@ -1612,20 +1609,45 @@ function makeFlyerTpl() {
     const mz = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.08, 6, 12), glowM);
     mz.position.set(sx * 1.5, 0, -6.7);
     gun.add(mz);
-    add(new THREE.CylinderGeometry(1.2, 1.4, 4.4, 8).rotateX(PI / 2), sx * 4.6, FLY_Y + 0.6, 6.4);
-    add(new THREE.CircleGeometry(1.0, 14), sx * 4.6, FLY_Y + 0.6, 8.62, heatM);
+    const rg = new THREE.Group();
+    rg.position.set(sx * 7.4, FLY_Y + 0.52, 3.0);
+    rg.add(new THREE.Mesh(new THREE.CircleGeometry(2.65, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x02050a })));
+    const duct = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.14, 6, 32), glowM);
+    duct.rotation.x = PI / 2;
+    duct.position.y = 0.08;
+    rg.add(duct);
+    const rot = new THREE.Group();
+    rot.name = 'frot';
+    rot.userData.dir = sx;
+    rot.position.y = 0.5;
+    for (const a of [0, PI / 2]) {
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.07, 0.34), bodyM);
+      bl.rotation.y = a;
+      rot.add(bl);
+      const ble = new THREE.LineSegments(edgesOf(bl.geometry), lineM);
+      ble.rotation.y = a;
+      rot.add(ble);
+    }
+    rot.add(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.3, 10), bodyM));
+    rg.add(rot);
+    const blur = new THREE.Mesh(new THREE.CircleGeometry(2.55, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false }));
+    blur.position.y = 0.52;
+    rg.add(blur);
+    g.add(rg);
     add(new THREE.CylinderGeometry(1.0, 1.0, 0.9, 10), sx * 5.0, FLY_Y - 0.7, 1.2);
-    const tf = add(vert([[-1.6, 0], [1.8, 0], [1.8, 4.6]], 0.3), sx * 2.2, FLY_Y + 0.9, 7.4);
+    const tf = add(vert([[1.8, 0], [-1.6, 0], [-1.6, 4.6]], 0.3), sx * 2.2, FLY_Y + 0.9, 6.5);
     tf.rotation.z = -sx * 0.3;
+    g.children[g.children.length - 1].rotation.z = -sx * 0.3;
   }
   const glowTop = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 6.4), glowM);
   glowTop.position.set(0, FLY_Y + 2.15, 1.4);
   g.add(glowTop);
   const LT = [
-    { x: -12.3, y: FLY_Y + 0.4, z: 8.9, c: 0xff2a2a, k: 0, r: 0.4 },
-    { x: 12.3, y: FLY_Y + 0.4, z: 8.9, c: 0xff2a2a, k: 0, r: 0.4 },
+    { x: -17.1, y: FLY_Y + 0.4, z: 9.0, c: 0xff2a2a, k: 0, r: 0.4 },
+    { x: 17.1, y: FLY_Y + 0.4, z: 9.0, c: 0xff2a2a, k: 0, r: 0.4 },
     { x: 0, y: FLY_Y + 2.35, z: 5.0, c: 0xffffff, k: 1, r: 0.45 },
-    { x: 0, y: FLY_Y - 0.9, z: 3.6, c: 0xff2a2a, k: 2, r: 0.4 }
+    { x: 0, y: FLY_Y - 0.9, z: 3.6, c: 0xff2a2a, k: 2, r: 0.4 },
+    { x: 0, y: FLY_Y + 1.25, z: -3.3, c: 0xff2a2a, k: 3, r: 0.05 }
   ];
   LT.forEach((d, i) => {
     const core = new THREE.Mesh(new THREE.SphereGeometry(d.r, 10, 8), new THREE.MeshBasicMaterial({ color: d.c, transparent: true }));
@@ -1634,7 +1656,7 @@ function makeFlyerTpl() {
     g.add(core);
     const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: getHaloTex(), color: d.c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     gl.position.set(d.x, d.y, d.z);
-    gl.scale.setScalar(d.k === 1 ? 7 : 5);
+    gl.scale.setScalar(d.k === 1 ? 7 : d.k === 3 ? 6 : 5);
     gl.userData.lt = { k: d.k, i, glow: 1 };
     g.add(gl);
   });
@@ -1642,7 +1664,9 @@ function makeFlyerTpl() {
   return g;
 }
 let flyTpl = null;
-function updateFlyerLights(m, t, id) {
+function updateFlyerLights(m, t, id, dt) {
+  const FR = m.userData.fr;
+  if (FR && dt) for (const r of FR) r.rotation.y += dt * 36 * r.userData.dir;
   const L = m.userData.lights;
   if (!L) return;
   for (const l of L) {
@@ -1662,7 +1686,9 @@ function buildFlyer(accent, sc) {
   g.traverse(o => { if (o.material && map.has(o.material)) o.material = map.get(o.material); });
   const lights = [];
   g.traverse(o => { if (o.userData && o.userData.lt) { o.material = o.material.clone(); lights.push({ k: o.userData.lt.k, i: o.userData.lt.i, glow: !!o.userData.lt.glow, mat: o.material }); } });
-  g.userData = { mats, lineM: map.get(R.line), glowM: map.get(R.glow), fly: true, gun: g.getObjectByName('fgun'), gunYaw: 0, gunPitch: 0, lights };
+  const fr = [];
+  g.traverse(o => { if (o.name === 'frot') fr.push(o); });
+  g.userData = { mats, lineM: map.get(R.line), glowM: map.get(R.glow), fly: true, gun: g.getObjectByName('fgun'), gunYaw: 0, gunPitch: 0, lights, fr };
   g.scale.setScalar((sc || 1) * 0.85);
   return g;
 }
@@ -5668,7 +5694,7 @@ function syncVisuals(dt, t) {
     m.position.set(e.x, T.fly ? Math.sin(t * 1.4 + e.id) * 0.6 + (e.alt || 0) : T.turret ? (e.y || 0) : 0, e.z);
     m.rotation.y = e.yaw;
     if (m.userData.rot) for (const bl of m.userData.rot) bl.rotation.y += dt * 40;
-    if (T.fly) updateFlyerLights(m, t, e.id);
+    if (T.fly) updateFlyerLights(m, t, e.id, dt);
     if (T.drone || (T.fly && m.userData.gun)) {
       let bp = null, bdd = T.detect;
       for (const q of V.players.values()) {
