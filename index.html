@@ -1621,10 +1621,37 @@ function makeFlyerTpl() {
   const glowTop = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 6.4), glowM);
   glowTop.position.set(0, FLY_Y + 2.15, 1.4);
   g.add(glowTop);
+  const LT = [
+    { x: -12.3, y: FLY_Y + 0.4, z: 8.9, c: 0xff2a2a, k: 0, r: 0.4 },
+    { x: 12.3, y: FLY_Y + 0.4, z: 8.9, c: 0xff2a2a, k: 0, r: 0.4 },
+    { x: 0, y: FLY_Y + 2.35, z: 5.0, c: 0xffffff, k: 1, r: 0.45 },
+    { x: 0, y: FLY_Y - 0.9, z: 3.6, c: 0xff2a2a, k: 2, r: 0.4 }
+  ];
+  LT.forEach((d, i) => {
+    const core = new THREE.Mesh(new THREE.SphereGeometry(d.r, 10, 8), new THREE.MeshBasicMaterial({ color: d.c, transparent: true }));
+    core.position.set(d.x, d.y, d.z);
+    core.userData.lt = { k: d.k, i };
+    g.add(core);
+    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: getHaloTex(), color: d.c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    gl.position.set(d.x, d.y, d.z);
+    gl.scale.setScalar(d.k === 1 ? 7 : 5);
+    gl.userData.lt = { k: d.k, i, glow: 1 };
+    g.add(gl);
+  });
   g.userData = { roles: { body: bodyM, line: lineM, glow: glowM, eye: eyeM, jet: jetM, heat: heatM } };
   return g;
 }
 let flyTpl = null;
+function updateFlyerLights(m, t, id) {
+  const L = m.userData.lights;
+  if (!L) return;
+  for (const l of L) {
+    let on = 1;
+    if (l.k === 1) { const ph = (t * 0.85 + id * 0.37) % 1; on = ph < 0.05 || (ph > 0.13 && ph < 0.18) ? 1 : 0; }
+    else if (l.k === 2) { const ph = (t * 1.1 + id * 0.53) % 1; on = ph < 0.14 ? 1 : 0; }
+    l.mat.opacity = l.glow ? (l.k === 0 ? 0.55 : on * 0.9) : (l.k === 0 ? 1 : 0.15 + 0.85 * on);
+  }
+}
 function buildFlyer(accent, sc) {
   if (!flyTpl) flyTpl = makeFlyerTpl();
   const g = flyTpl.clone(true);
@@ -1633,7 +1660,9 @@ function buildFlyer(accent, sc) {
   map.get(R.line).color.set(accent);
   map.get(R.glow).color.set(accent);
   g.traverse(o => { if (o.material && map.has(o.material)) o.material = map.get(o.material); });
-  g.userData = { mats, lineM: map.get(R.line), glowM: map.get(R.glow), fly: true, gun: g.getObjectByName('fgun'), gunYaw: 0, gunPitch: 0 };
+  const lights = [];
+  g.traverse(o => { if (o.userData && o.userData.lt) { o.material = o.material.clone(); lights.push({ k: o.userData.lt.k, i: o.userData.lt.i, glow: !!o.userData.lt.glow, mat: o.material }); } });
+  g.userData = { mats, lineM: map.get(R.line), glowM: map.get(R.glow), fly: true, gun: g.getObjectByName('fgun'), gunYaw: 0, gunPitch: 0, lights };
   g.scale.setScalar((sc || 1) * 0.85);
   return g;
 }
@@ -5639,6 +5668,7 @@ function syncVisuals(dt, t) {
     m.position.set(e.x, T.fly ? Math.sin(t * 1.4 + e.id) * 0.6 + (e.alt || 0) : T.turret ? (e.y || 0) : 0, e.z);
     m.rotation.y = e.yaw;
     if (m.userData.rot) for (const bl of m.userData.rot) bl.rotation.y += dt * 40;
+    if (T.fly) updateFlyerLights(m, t, e.id);
     if (T.drone || (T.fly && m.userData.gun)) {
       let bp = null, bdd = T.detect;
       for (const q of V.players.values()) {
