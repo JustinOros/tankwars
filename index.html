@@ -3452,7 +3452,7 @@ function isJammed(p, t) {
 function hostFlare(p, t) {
   if (!p.alive || p.spec || p.foot || p.bike || p.ride >= 0 || (p.flares || 0) <= 0 || t - (p.flHost || 0) < 0.8 || t < (p.flUntil || 0)) return;
   p.flHost = t;
-  p.flUntil = t + 0.9 + FLARE_T;
+  p.flUntil = t + 0.9 + FLARE_J;
   p.flares--;
   if (!G.flareQ) G.flareQ = [];
   G.flareQ.push({ x: p.x, z: p.z, pop: t + 0.9 });
@@ -3465,7 +3465,7 @@ function hostStep(dt, t) {
       if (t >= f.pop) {
         G.flareQ.splice(i, 1);
         if (!G.flares) G.flares = [];
-        G.flares.push({ x: f.x, z: f.z, t0: f.pop, until: f.pop + 10, r: 20 });
+        G.flares.push({ x: f.x, z: f.z, t0: f.pop, until: f.pop + FLARE_J, r: 20 });
         emit(['flare', f.x, f.z]);
       }
     }
@@ -3587,7 +3587,7 @@ function requestFlare() {
   if ((p.flares || 0) <= 0) { toast('No flares left this wave', '#ff9a3d'); return; }
   if (t < (p.flUntil || 0)) { toast('Flare still active: ' + Math.ceil(p.flUntil - t) + ' seconds left', '#ff9a3d'); return; }
   if (isHost) hostFlare(p, t);
-  else if (conn && conn.open) { p.flUntil = t + 0.9 + FLARE_T; conn.send({ t: 'flare', x: r2(p.x), z: r2(p.z) }); }
+  else if (conn && conn.open) { p.flUntil = t + 0.9 + FLARE_J; conn.send({ t: 'flare', x: r2(p.x), z: r2(p.z) }); }
 }
 function requestBike() {
   const p = me();
@@ -3958,7 +3958,7 @@ function updateShield(q, seen, t) {
 
 const projV = new THREE.Vector3();
 const flareFx = [];
-const FLARE_H = 26, FLARE_R = 20, FLARE_N = 90, FLARE_T = 10;
+const FLARE_H = 26, FLARE_R = 20, FLARE_N = 90, FLARE_T = 10, FLARE_J = FLARE_T + 3.2;
 function launchFlareFx(x, z) {
   const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: getHaloTex(), color: 0xffd9a0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
   spr.scale.setScalar(1.8);
@@ -4009,7 +4009,7 @@ function updateFlareFx(dt) {
       if (f.t >= 0.9) { scene.remove(f.spr, f.line); f.spr.material.dispose(); f.line.material.dispose(); f.lg.dispose(); flareFx.splice(i, 1); }
       continue;
     }
-    const TT = FLARE_T + 3.2;
+    const TT = FLARE_J;
     if (f.t >= TT) {
       scene.remove(f.pts, f.trails, f.ring, f.fl);
       f.pts.material.dispose(); f.trails.material.dispose(); f.ring.material.dispose(); f.ring.geometry.dispose(); f.fl.material.dispose(); f.geo.dispose(); f.tg.dispose();
@@ -4050,7 +4050,7 @@ function updateFlareFx(dt) {
   }
 }
 function jamLeft(x, z) {
-  for (const f of flareFx) if (f.k === 'c' && f.t > 0 && f.t < FLARE_T && Math.hypot(x - f.x, z - f.z) < FLARE_R) return FLARE_T - f.t;
+  for (const f of flareFx) if (f.k === 'c' && f.t > 0 && f.t < FLARE_J && Math.hypot(x - f.x, z - f.z) < FLARE_R) return FLARE_J - f.t;
   return 0;
 }
 function updateJamHud(p) {
