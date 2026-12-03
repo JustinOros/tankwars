@@ -1869,20 +1869,38 @@ function buildRunner(color, vis) {
   g.userData = { torso, head, elbows, baton, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], kneeL: knees[0], kneeR: knees[1], back, hand, shield, shRing, pelvis, pelY: hipY, torY: hipY + 0.14, crK: 0, airK: 0, blkK: 0, flash: 0, thr: 9, cat: 9, lds: -1, lt: 0, lx: 0, lz: 0, ph: 0, amp: 0, init: false };
   return g;
 }
+const MG_SLOTS = [[[0, 0.4]], [[-0.5, 0.4], [0.5, 0.4]], [[-0.55, 0.5], [0.55, 0.5], [0, -0.45]]];
 function buildMG(color) {
   const g = new THREE.Group();
   const bodyM = new THREE.MeshLambertMaterial({ color: bodyColor });
   const lineM = new THREE.LineBasicMaterial({ color });
-  const baseGeo = new THREE.BoxGeometry(0.9, 0.5, 0.9);
-  const base = new THREE.Mesh(baseGeo, bodyM);
-  g.add(base);
-  g.add(new THREE.LineSegments(edgesOf(baseGeo), lineM));
+  const glowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.8) });
+  const part = (geo, x, y, z, parent, solid) => {
+    const m = new THREE.Mesh(geo, bodyM);
+    m.position.set(x, y, z);
+    (parent || g).add(m);
+    const e = new THREE.LineSegments(edgesOf(geo), lineM);
+    e.position.set(x, y, z);
+    (parent || g).add(e);
+    return m;
+  };
+  part(new THREE.CylinderGeometry(0.36, 0.42, 0.14, 10), 0, 0.07, 0);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 6, 20), glowM);
+  ring.rotation.x = PI / 2;
+  ring.position.y = 0.15;
+  g.add(ring);
+  part(new THREE.CylinderGeometry(0.14, 0.18, 0.3, 8), 0, 0.3, 0);
   const piv = new THREE.Group();
-  piv.position.y = 0.35;
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 1.8), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.8) }));
-  bar.position.z = -1.0;
-  piv.add(bar);
+  piv.position.y = 0.5;
   g.add(piv);
+  part(new THREE.BoxGeometry(0.3, 0.26, 0.7), 0, 0, -0.05, piv);
+  part(new THREE.BoxGeometry(0.22, 0.2, 0.3), 0.26, -0.02, 0.1, piv);
+  part(new THREE.BoxGeometry(0.5, 0.34, 0.06), 0, 0.02, -0.5, piv);
+  const barG = new THREE.CylinderGeometry(0.05, 0.05, 1.1, 6).rotateX(PI / 2);
+  part(barG, 0, 0.02, -1.1, piv);
+  const tip = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.13), glowM);
+  tip.position.set(0, 0.02, -1.68);
+  piv.add(tip);
   g.userData = { piv };
   return g;
 }
@@ -5696,9 +5714,9 @@ function syncVisuals(dt, t) {
         seen.add(mkey);
         let mg = tanks.get(mkey);
         if (!mg) { mg = buildMG(gq.color); scene.add(mg); tanks.set(mkey, mg); }
-        const rad = riders.length > 1 ? 0.95 : 0, a = k * Math.PI * 2 / riders.length;
-        const ox = Math.cos(a) * rad, oz = Math.sin(a) * rad;
-        mg.position.set(q.x + ox * Math.cos(q.yaw) + oz * Math.sin(q.yaw), 2.55 + (q.y || 0), q.z - ox * Math.sin(q.yaw) + oz * Math.cos(q.yaw));
+        const slot = MG_SLOTS[Math.min(riders.length, 3) - 1][k];
+        const ox = slot[0], oz = slot[1];
+        mg.position.set(q.x + ox * Math.cos(q.yaw) + oz * Math.sin(q.yaw), 2.12 + (q.y || 0), q.z - ox * Math.sin(q.yaw) + oz * Math.cos(q.yaw));
         mg.rotation.y = gq.yaw;
         mg.userData.piv.rotation.x = gq.pitch;
       });
