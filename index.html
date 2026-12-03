@@ -2743,7 +2743,7 @@ function applySnap(m) {
     es.add(a[0]);
     let e = V.enemies.get(a[0]);
     if (!e) { e = { id: a[0], x: a[1], z: a[2], yaw: a[3], ty: a[4], type: ETYPE_IDS[a[5]], sc: ETYPES[ETYPE_IDS[a[5]]].sc, fly: !!ETYPES[ETYPE_IDS[a[5]]].fly, y: ETYPES[ETYPE_IDS[a[5]]].turret ? blockTopAt(a[1], a[2]) : 0 }; V.enemies.set(a[0], e); }
-    e.nx = a[1]; e.nz = a[2]; e.nyaw = a[3]; e.nty = a[4]; e.hp = a[6]; e.maxhp = a[7];
+    e.nx = a[1]; e.nz = a[2]; e.nyaw = a[3]; e.nty = a[4]; e.hp = a[6]; e.maxhp = a[7]; e.sh = a[8] || 0; e.msh = a[9] || 0;
   }
   for (const id of [...V.enemies.keys()]) if (!es.has(id)) V.enemies.delete(id);
   const ss = new Set();
@@ -2810,6 +2810,7 @@ function handleEvent(e) {
   else if (k === 'dmg') { const op = V.players.get(e[5]); addDmg(e[1], e[2], e[3], e[4], op ? op.color : '#ffffff'); hitReact(e, op); }
   else if (k === 'cannon') { if (e[3] !== myId) { const cv = vol(e[1], e[2]); if (e[3] >= 0) Aud.cannon(cv); else Aud.enemyShot(e[4] === undefined ? 0 : e[4], cv); } }
   else if (k === 'boom') { spawnBoom(e[1], e[2], e[3], e[4], e[5]); floorRipple(e[1], e[2], -clamp(e[4] || 1, 0.4, 1.2)); e[6] ? Aud.bulletTick(vol(e[1], e[2])) : Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
+  else if (k === 'esh') { const ee = V.enemies.get(e[1]); if (ee) ee.shT = now(); const sv = vol(e[2], e[3]); spawnBoom(e[2], e[3], 1, e[4] ? 1.3 : 0.4, '#6f9bff'); if (e[4]) { Aud.fx('sawtooth', 700, 90, 0.6, 0.3 * sv); Aud.fxNoise(0.5, 0.25 * sv, 'bandpass', 1800, 4000, 1); } else Aud.fx('sine', 1200, 700, 0.12, 0.12 * sv); }
   else if (k === 'spark') { spawnBoom(e[1], e[2], 0, 0.3, e[3]); }
   else if (k === 'flarel') { launchFlareFx(e[2], e[3]); const fv = vol(e[2], e[3]); Aud.fx('sawtooth', 240, 1100, 0.7, 0.14 * fv); Aud.fxNoise(0.6, 0.12 * fv, 'bandpass', 1200, 3000, 1); }
   else if (k === 'flare') { popFlareFx(e[1], e[2]); const fv = vol(e[1], e[2]); Aud.fxNoise(0.9, 0.3 * fv, 'highpass', 2500, 7000, 1); Aud.fx('sine', 900, 260, 0.5, 0.2 * fv); }
@@ -3018,7 +3019,7 @@ function spawnWave() {
     const id = G.nextEid++;
     let hp = T.hp + (type === 'heavy' && P >= 4 ? 1 : 0);
     if (type === 'boss') hp = 10 + G.wave + 3 * (P - 1);
-    V.enemies.set(id, { id, type, hp, maxhp: hp, sc: T.sc, x: pos[0], z: pos[1], yaw, ty: yaw, state: 'rot', timer: 0, targetYaw: rand(-PI, PI), cd: rand(1.5, 3.5), warned: false, stuck: 0, detourT: 0, detourDir: 1 });
+    V.enemies.set(id, { id, type, hp, maxhp: hp, sh: type === 'boss' ? hp : 0, msh: type === 'boss' ? hp : 0, sc: T.sc, x: pos[0], z: pos[1], yaw, ty: yaw, state: 'rot', timer: 0, targetYaw: rand(-PI, PI), cd: rand(1.5, 3.5), warned: false, stuck: 0, detourT: 0, detourDir: 1 });
   }
   for (let i = 0; i < G.wave + (P >= 4 ? 1 : 0); i++) {
     const T = ETYPES.flyer;
@@ -3197,6 +3198,16 @@ function hostGrenade(p, t) {
   emit(['gl', x0, z0, p.id]);
   return true;
 }
+function hurtEnemy(e, amt, floor) {
+  if (e.sh > 0) {
+    const a = Math.min(amt, e.sh);
+    e.sh -= a; amt -= a;
+    const br = e.sh <= 0.001;
+    if (br) e.sh = 0;
+    emit(['esh', e.id, e.x, e.z, br ? 1 : 0]);
+  }
+  e.hp = floor === undefined ? e.hp - amt : Math.max(floor, e.hp - amt);
+}
 function grenBlast(s, t) {
   const ow = V.players.get(s.own);
   emit(['boom', s.x, s.z, 0, 1.9, ow ? ow.color : undefined]);
@@ -3204,7 +3215,7 @@ function grenBlast(s, t) {
     const near = e.fly ? Math.hypot(e.x - s.x, FLY_Y - s.y, e.z - s.z) < 7 : Math.hypot(e.x - s.x, e.z - s.z) < 8;
     if (!near) continue;
     const dm = e.type === 'boss' ? 3 : e.type === 'flyer' ? 3 : e.type === 'heavy' ? 2 : 99;
-    e.hp -= dm;
+    hurtEnemy(e, dm);
     emit(['dmg', e.x, e.fly ? FLY_Y : 2, e.z, Math.min(dm, 9) * 10, s.own, Math.max(0, e.hp / e.maxhp), 0, e.id]);
     if (e.hp <= 0.001) killEnemy(e, ow, t);
   }
@@ -3250,7 +3261,7 @@ function endBike(p, t, hit, stow) {
 function crashBike(p, e, t) {
   endBike(p, t, true);
   if (e.type === 'boss') {
-    e.hp -= 4;
+    hurtEnemy(e, 4);
     emit(['dmg', e.x, 3, e.z, 40, p.id, Math.max(0, e.hp / e.maxhp), 2, e.id]);
     if (e.hp <= 0.001) killEnemy(e, p, t); else emit(['spark', e.x, e.z, p.color]);
   } else { emit(['zap', e.x, e.z]); killEnemy(e, p, t); }
@@ -3299,7 +3310,7 @@ function updateWalls(t) {
       if (!touched) continue;
       if (e.type === 'boss') {
         e.wallT = t + 0.4;
-        e.hp = Math.max(1, e.hp - 1.5);
+        hurtEnemy(e, 1.5, 1);
         emit(['dmg', e.x, 3, e.z, 15, w.p.id, Math.max(0, e.hp / e.maxhp), 2, e.id]);
         emit(['spark', e.x, e.z, w.p.color]);
       } else { emit(['zap', e.x, e.z]); killEnemy(e, w.p, t); }
@@ -3349,7 +3360,7 @@ function stepDisc(p, dt, t) {
     const r = (ETYPES[e.type].hit || C.HIT_R * e.sc) + 0.8;
     if (segDist(e.x, e.z, ox, oz, p.dx, p.dz) < r) {
       p.dhit.add(e.id);
-      e.hp--;
+      hurtEnemy(e, 1);
       emit(['dmg', p.dx, p.dy, p.dz, 10, p.id, Math.max(0, e.hp / e.maxhp), 1, e.id]);
       if (e.hp <= 0) killEnemy(e, p, t); else emit(['spark', p.dx, p.dz, p.color]);
       if (p.ds === 1) p.ds = 2;
@@ -3695,7 +3706,7 @@ function updateShells(dt, t) {
           else if (e.fly ? s.y > 13 : s.y > 4) continue;
           if (segDist(e.x, e.z, ox, oz, s.x, s.z) < (ETYPES[e.type].hit || C.HIT_R * e.sc)) {
             gone = true;
-            e.hp -= (s.pw || 1);
+            hurtEnemy(e, s.pw || 1);
             emit(['dmg', s.x, clamp(s.y, 1, 14), s.z, Math.round((s.pw || 1) * 10), s.own, Math.max(0, e.hp / e.maxhp), 0, e.id]);
             if (e.hp <= 0.001) killEnemy(e, V.players.get(s.own), t);
             else emit(['spark', s.x, s.z]);
@@ -3872,7 +3883,7 @@ function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
   for (const p of V.players.values()) { if (!p.alive) p.flUntil = 0; }
   for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0]);
-  for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp]);
+  for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp, r2(e.sh || 0), e.msh || 0]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0), s.pg ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type, r2(k.life)]);
   const bw = [];
@@ -4769,6 +4780,45 @@ function syncVisuals(dt, t) {
     if (!T.fly && !T.turret && m.visible) animTracks(m, e.x, e.z, e.yaw);
     if (!T.fly && !T.turret) { updateTrail({ alive: true, foot: false, x: e.x, z: e.z }, t, 'e' + e.id, T.color, 0.28 * Math.max(1, T.sc)); const etr = trails.get('e' + e.id); if (etr) etr.mesh.visible = m.visible; }
     if (m.userData.turret) m.userData.turret.rotation.y = normA(e.ty - e.yaw);
+    if (e.msh > 0) {
+      const skey = 'bs' + e.id;
+      seen.add(skey);
+      let bg = tanks.get(skey);
+      if (!bg) {
+        const col = new THREE.Color(T.color).lerp(SHIELD_BLUE, 0.55);
+        const fill = new THREE.Mesh(shieldIco, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
+        const lines = new THREE.LineSegments(shieldEdges, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.45, depthWrite: false }));
+        bg = new THREE.Group();
+        bg.add(fill, lines);
+        bg.userData = { fill, lines };
+        scene.add(bg);
+        tanks.set(skey, bg);
+      }
+      const on = e.sh > 0;
+      bg.visible = on && m.visible;
+      if (on) {
+        const fr = clamp(e.sh / e.msh, 0, 1);
+        const fl = Math.max(0, 1 - (t - (e.shT || -9)) / 0.3);
+        bg.userData.fill.material.opacity = 0.05 + 0.07 * fr + 0.25 * fl;
+        bg.userData.lines.material.opacity = 0.25 + 0.2 * fr + 0.35 * fl;
+        const rr = 3.9 * e.sc * (1 + 0.02 * Math.sin(t * 4 + e.id));
+        bg.position.set(e.x, 1.3 * e.sc, e.z);
+        bg.rotation.y = e.yaw;
+        bg.scale.set(rr, rr * 0.78, rr * 1.3);
+      }
+      if (m.userData.fg && !m.userData.sfg) {
+        const sfg = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.16), new THREE.MeshBasicMaterial({ color: 0x6f9bff }));
+        sfg.position.set(0, 0.28, 0.03);
+        m.userData.bar.add(sfg);
+        m.userData.sfg = sfg;
+      }
+      if (m.userData.sfg) {
+        const sr = clamp(e.sh / e.msh, 0.001, 1);
+        m.userData.sfg.visible = on;
+        m.userData.sfg.scale.x = sr;
+        m.userData.sfg.position.x = -1.5 * (1 - sr);
+      }
+    }
     if (m.userData.bar) {
       const ratio = clamp(e.hp / e.maxhp, 0.001, 1);
       m.userData.fg.scale.x = ratio;
