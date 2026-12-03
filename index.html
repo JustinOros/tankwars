@@ -4470,7 +4470,7 @@ function syncVisuals(dt, t) {
     }
     m.position.set(k.x, 0, k.z);
     m.userData.core.rotation.y = t * 2.2;
-    m.userData.core.position.y = 2 + Math.sin(t * 3 + k.id) * 0.4;
+    m.userData.core.position.y = 3 + Math.sin(t * 1.6 + k.id) * 1.4;
   }
   for (const [id, m] of [...pickMeshes.entries()]) if (!ps.has(id)) { scene.remove(m); pickMeshes.delete(id); }
   updateFx(dt);
