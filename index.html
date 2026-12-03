@@ -4520,7 +4520,7 @@ function updateShells(dt, t) {
         }
         s.tg = tg ? tg.id : undefined;
         if (tg) {
-          const ty = tg.fly ? FLY_Y : 1.4;
+          const ty = tg.fly ? FLY_Y : ETYPES[tg.type].turret ? (tg.y || 0) + 1.4 : 1.4;
           const dx = tg.x - s.x, dy = ty - s.y, dz = tg.z - s.z;
           const dl = Math.hypot(dx, dy, dz) || 1;
           const spd = Math.hypot(s.vx, s.vy, s.vz) || C.SHELL_V;
@@ -4534,7 +4534,8 @@ function updateShells(dt, t) {
       s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h;
       if (s.y < 0) { gone = true; break; }
       const o = obsHit(s.x, s.z, 0.35);
-      if (o && o !== s.ob && s.y < (o.k ? slopeH(o, s.x, s.z) : o.h)) { emit(['spark', s.x, s.z, o.c]); gone = true; break; }
+      const htg = s.hm && s.tg !== undefined ? V.enemies.get(s.tg) : null;
+      if (o && o !== s.ob && !(htg && htg.ob === o) && s.y < (o.k ? slopeH(o, s.x, s.z) : o.h)) { emit(['spark', s.x, s.z, o.c]); gone = true; break; }
       if (s.y > 20) continue;
       if (s.own >= 0) {
         for (const e of V.enemies.values()) {
