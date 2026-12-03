@@ -5472,6 +5472,7 @@ function syncVisuals(dt, t) {
         du.dimmed = true;
         if (du.halo) du.halo.visible = false;
         updateTankPerks(ZERO_PK, m, t, dt);
+        du.pl = undefined; du.hitT = -9;
         updateWhips(m, 0, 0, 0, dt, Math.floor(now() * 3) % 2 === 0, true);
       } else if (m) { m.visible = false; m.userData.wasAlive = false; }
       const lb = labels.get(q.id); if (lb) lb.style.display = 'none'; continue;
@@ -5494,7 +5495,12 @@ function syncVisuals(dt, t) {
     const ud = m.userData;
     if (ud.dimmed) { ud.shellM.emissiveIntensity = 1.3; ud.dimmed = false; }
     updateTankPerks(q, m, t, dt);
-    updateWhips(m, tx0, tz0, tyw, dt, true, false);
+    if (ud.pl !== undefined && (q.life < ud.pl - 0.01 || q.shieldRem < ud.ps - 0.5)) ud.hitT = t;
+    ud.pl = q.life; ud.ps = q.shieldRem;
+    let wOn = true;
+    const wa = t - (ud.hitT || -9);
+    if (wa >= 0 && wa < 0.6) wOn = Math.floor(wa / 0.1) % 2 === 1;
+    updateWhips(m, tx0, tz0, tyw, dt, wOn, false);
     if (q.foot) {
       for (const mt of ud.mats) if (mt.opacity !== undefined) mt.opacity = 0.65;
       ud.lineM.color.copy(ud.baseC).multiplyScalar(0.75);
