@@ -645,6 +645,40 @@ const Aud = {
     this.fx('square', f, f * 0.55, 0.045, 0.07 * v);
     this.fx('sine', f * 1.5, f * 1.2, 0.09, 0.05 * v);
   },
+  flyerHum(near) {
+    if (!this.ctx) return;
+    let b = this.fhm;
+    if (!b) {
+      const c = this.ctx, sr = c.sampleRate;
+      const nb = c.createBuffer(1, sr * 2, sr), nd = nb.getChannelData(0);
+      for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource();
+      src.buffer = nb; src.loop = true;
+      const nf = c.createBiquadFilter(); nf.type = 'lowpass'; nf.frequency.value = 700;
+      const ng = c.createGain(); ng.gain.value = 0;
+      src.connect(nf); nf.connect(ng);
+      const curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; curve[i] = Math.pow(Math.max(0, x), 3); }
+      const bg = c.createGain(); bg.gain.value = 0.45;
+      const bf = c.createBiquadFilter(); bf.type = 'lowpass'; bf.frequency.value = 260;
+      const hum = [[58, 1], [116, 0.4], [174, 0.2]].map(([f, a]) => { const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.value = f; og.gain.value = a; o.connect(og); og.connect(bg); o.start(); return o; });
+      bg.connect(bf);
+      const g = c.createGain(); g.gain.value = 0;
+      const lfos = [11, 11.8].map(f => {
+        const l = c.createOscillator(), ws = c.createWaveShaper(), lg = c.createGain();
+        l.type = 'sine'; l.frequency.value = f; ws.curve = curve; lg.gain.value = 1.1;
+        l.connect(ws); ws.connect(lg); lg.connect(ng.gain); lg.connect(bg.gain);
+        l.start();
+        return l;
+      });
+      src.start();
+      const mix = c.createGain(); mix.gain.value = 1;
+      ng.connect(mix); bf.connect(mix); mix.connect(g); g.connect(this.sfxGain);
+      b = this.fhm = { g, hum, lfos };
+    }
+    const t = this.ctx.currentTime;
+    b.g.gain.setTargetAtTime(near > 0 ? 0.01 + 0.2 * near * near : 0, t, 0.2);
+  },
   droneBuzz(near) {
     if (!this.ctx) return;
     let b = this.dbz;
@@ -6391,6 +6425,13 @@ function frame() {
       nr = clamp(1 - bd / 110, 0, 1);
     }
     Aud.droneBuzz(nr);
+    let nf = 0;
+    if (bp && bp.alive && !lastPause && !settingsOpen) {
+      let fd = 1e9;
+      for (const e of V.enemies.values()) if (e.type === 'flyer') { const d = Math.hypot(e.x - bp.x, e.z - bp.z); if (d < fd) fd = d; }
+      nf = clamp(1 - fd / 170, 0, 1);
+    }
+    Aud.flyerHum(nf);
   }
   if (isHost) {
     if (!frz) hostStep(dt, t);
