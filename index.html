@@ -240,7 +240,7 @@ const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, FOOT_VIS: 0.79, DISC_SPEED: 
 
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
-  scout: { id: 1, hp: 1, speed: 5.5, cd: 2.6, dmg: 15, sc: 0.75, color: '#ffb000', sv: 70, range: 40, pts: 150, turn: 140, detect: 100 },
+  scout: { id: 1, hp: 1, speed: 11, cd: 2.6, dmg: 15, sc: 0.75, color: '#ffb000', sv: 70, range: 80, pts: 150, turn: 140, detect: 200 },
   heavy: { id: 2, hp: 3, speed: 1.4, cd: 2.4, dmg: 35, sc: 1.5, color: '#ff2a2a', sv: 55, range: 55, pts: 300, turn: 60, detect: 100 },
   arty: { id: 3, hp: 1, speed: 1.5, cd: 4, dmg: 30, sc: 1.1, color: '#c8102e', sv: 38, range: 140, pts: 250, turn: 70, detect: 140, keep: 90 },
   flyer: { id: 5, hp: 5, speed: 3.5, cd: 2.8, dmg: 50, sc: 1.4, color: '#ff5a1a', sv: 55, range: 190, pts: 400, turn: 40, detect: 230, keep: 100, fly: true, hit: 8 },
@@ -4214,6 +4214,14 @@ function hostFire(p, t) {
   return true;
 }
 
+function obUnderAny(p) {
+  const y = p.y || 0;
+  for (const o of obs) {
+    if (o.k) { if (Math.abs(p.x - o.x) <= o.hw && Math.abs(p.z - o.z) <= o.hd && Math.abs(y - slopeH(o, p.x, p.z)) < 1.2) return o; }
+    else if (Math.abs(y - o.h) < 0.5 && Math.abs(p.x - o.x) <= o.hw + 0.3 && Math.abs(p.z - o.z) <= o.hd + 0.3) return o;
+  }
+  return undefined;
+}
 function enemyFire(e, T, tg) {
   const boss = e.type === 'boss';
   const offs = boss ? [-0.14, 0, 0.14] : [0];
@@ -4222,12 +4230,13 @@ function enemyFire(e, T, tg) {
     const id = G.nextSid++;
     const mo = (boss ? 6 : 3.2) * e.sc;
     const y0 = boss ? 10 : C.SHELL_Y;
-    let vy = 0;
-    if (boss && tg) {
+    let vy = 0, ob;
+    if ((boss || e.type === 'scout') && tg) {
       const hd = Math.max(8, Math.hypot(tg.x - e.x, tg.z - e.z) - mo);
       vy = (C.SHELL_Y + (tg.y || 0) - y0) / hd * T.sv;
+      if (!boss && (tg.y || 0) > 1) ob = obUnderAny(tg);
     }
-    V.shells.set(id, { id, x: e.x + f[0] * mo, y: y0, z: e.z + f[1] * mo, vx: f[0] * T.sv, vy, vz: f[1] * T.sv, life: C.SHELL_LIFE, own: -1, et: T.id, dmg: T.dmg });
+    V.shells.set(id, { id, x: e.x + f[0] * mo, y: y0, z: e.z + f[1] * mo, vx: f[0] * T.sv, vy, vz: f[1] * T.sv, life: C.SHELL_LIFE, own: -1, et: T.id, dmg: T.dmg, ob });
   }
   emit(['cannon', e.x, e.z, -1, T.id]);
 }
