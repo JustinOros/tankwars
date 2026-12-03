@@ -2516,6 +2516,7 @@ function onHostMsg(c, m) {
     if (m.q !== undefined) { if (m.q <= (c.stq || 0)) return; c.stq = m.q; }
     if (p.alive && isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) {
       p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP);
+      if (isFinite(m.fp)) p.fp = clamp(m.fp, -0.7, 0.9); else p.fp = undefined;
       p.boost = !!m.b;
       p.wallOn = p.bike && !!m.w;
       if (isFinite(m.y)) p.y = clamp(m.y, 0, 60);
@@ -2618,7 +2619,7 @@ function dropGhosts() {
 function ghostShell(p, t) {
   const f = fwd(p.yaw);
   const id = --ghostN;
-  V.shells.set(id, { id, x: p.x + f[0] * 3.2, y: C.SHELL_Y + (p.y || 0), z: p.z + f[1] * 3.2, vx: f[0] * C.SHELL_V, vy: Math.tan(p.pitch) * C.SHELL_V, vz: f[1] * C.SHELL_V, own: myId, et: -1, mg: 0, hm: 0, ghost: t });
+  V.shells.set(id, { id, x: p.x + f[0] * 3.2, y: C.SHELL_Y + (p.y || 0), z: p.z + f[1] * 3.2, vx: f[0] * C.SHELL_V, vy: Math.tan(p.fp !== undefined ? p.fp : p.pitch) * C.SHELL_V, vz: f[1] * C.SHELL_V, own: myId, et: -1, mg: 0, hm: 0, ghost: t });
 }
 function applySnap(m) {
   if (m.sq !== undefined) {
@@ -3070,7 +3071,7 @@ function mgFire(p, t) {
   const yaw = p.yaw + rand(-0.02, 0.02);
   const f = fwd(yaw);
   const id = G.nextSid++;
-  V.shells.set(id, { id, x: d.x + f[0] * 2.4 - f[1] * ((p.id % 5) - 2) * 0.35, y: C.SHELL_Y + 0.9 + (d.y || 0), z: d.z + f[1] * 2.4 + f[0] * ((p.id % 5) - 2) * 0.35, vx: f[0] * C.MG_SPEED, vy: Math.tan(p.pitch) * C.MG_SPEED, vz: f[1] * C.MG_SPEED, life: C.MG_LIFE, own: p.id, et: -1, dmg: 0, pw: C.MG_PW, mg: 1 });
+  V.shells.set(id, { id, x: d.x + f[0] * 2.4 - f[1] * ((p.id % 5) - 2) * 0.35, y: C.SHELL_Y + 0.9 + (d.y || 0), z: d.z + f[1] * 2.4 + f[0] * ((p.id % 5) - 2) * 0.35, vx: f[0] * C.MG_SPEED, vy: Math.tan(p.fp !== undefined ? p.fp : p.pitch) * C.MG_SPEED, vz: f[1] * C.MG_SPEED, life: C.MG_LIFE, own: p.id, et: -1, dmg: 0, pw: C.MG_PW, mg: 1 });
   emit(['mg', d.x, d.z, p.id]);
   return true;
 }
@@ -3278,7 +3279,7 @@ function hostFire(p, t) {
   for (const o of offs) {
     const f = fwd(p.yaw + o);
     const id = G.nextSid++;
-    V.shells.set(id, { id, x: p.x + f[0] * 3.2, y: C.SHELL_Y + (p.y || 0), z: p.z + f[1] * 3.2, vx: f[0] * C.SHELL_V, vy: Math.tan(p.pitch) * C.SHELL_V, vz: f[1] * C.SHELL_V, life: C.SHELL_LIFE, own: p.id, et: -1, dmg: 0, hm: p.homeShots > 0 ? 1 : 0 });
+    V.shells.set(id, { id, x: p.x + f[0] * 3.2, y: C.SHELL_Y + (p.y || 0), z: p.z + f[1] * 3.2, vx: f[0] * C.SHELL_V, vy: Math.tan(p.fp !== undefined ? p.fp : p.pitch) * C.SHELL_V, vz: f[1] * C.SHELL_V, life: C.SHELL_LIFE, own: p.id, et: -1, dmg: 0, hm: p.homeShots > 0 ? 1 : 0 });
   }
   if (p.rapidShots > 0) p.rapidShots--;
   if (p.tripleShots > 0) p.tripleShots--;
@@ -4031,6 +4032,46 @@ function camTarget() {
   return l.length ? l[specIdx % l.length] : p;
 }
 const camPos = new THREE.Vector3();
+const aimDir = new THREE.Vector3();
+function computeAim(p) {
+  camera.getWorldDirection(aimDir);
+  const ox = camPos.x, oy = camPos.y, oz = camPos.z, dx = aimDir.x, dy = aimDir.y, dz = aimDir.z;
+  let best = 400;
+  if (dy < -1e-4) best = Math.min(best, -oy / dy);
+  for (const e of V.enemies.values()) {
+    const T = ETYPES[e.type];
+    const cyE = (e.y || 0) + (T.fly ? FLY_Y : T.turret ? 1.9 : 1.6);
+    const rr = (T.hit || 2.2) * (e.sc || 1) + 0.4;
+    const lx = e.x - ox, ly = cyE - oy, lz = e.z - oz;
+    const tc = lx * dx + ly * dy + lz * dz;
+    if (tc < 0) continue;
+    const d2 = lx * lx + ly * ly + lz * lz - tc * tc;
+    if (d2 > rr * rr) continue;
+    const tt = tc - Math.sqrt(rr * rr - d2);
+    if (tt > 0 && tt < best) best = tt;
+  }
+  for (const o of obs) {
+    if (o.k) continue;
+    let t0 = 0, t1 = best;
+    const mn = [o.x - o.hw, 0, o.z - o.hd], mx2 = [o.x + o.hw, o.h, o.z + o.hd], org = [ox, oy, oz], dr = [dx, dy, dz];
+    let ok = true;
+    for (let a = 0; a < 3; a++) {
+      if (Math.abs(dr[a]) < 1e-6) { if (org[a] < mn[a] || org[a] > mx2[a]) { ok = false; break; } continue; }
+      let ta = (mn[a] - org[a]) / dr[a], tb = (mx2[a] - org[a]) / dr[a];
+      if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; }
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+      if (t0 > t1) { ok = false; break; }
+    }
+    if (ok && t0 > 0 && t0 < best) best = t0;
+  }
+  const px = ox + dx * best, py = oy + dy * best, pz = oz + dz * best;
+  const f = fwd(p.yaw);
+  const rd = p.ride >= 0 ? V.players.get(p.ride) || p : p;
+  const mo = p.ride >= 0 ? 2.4 : 3.2;
+  const my = C.SHELL_Y + (p.ride >= 0 ? 0.9 : 0) + (rd.y || 0);
+  const dh = Math.hypot(px - (rd.x + f[0] * mo), pz - (rd.z + f[1] * mo));
+  p.fp = dh < 3 ? p.pitch : clamp(Math.atan2(py - my, dh), -0.6, 0.85);
+}
 let deadOrbit = 0, sendAcc = 0, hudAcc = 0, radarSweep = 0, lastBoard = '';
 
 function localUpdate(dt, t) {
@@ -4774,6 +4815,7 @@ function syncVisuals(dt, t) {
   const pitch = cp.alive ? cp.pitch : 0;
   camera.lookAt(cp.x + f[0] * 60, (fpOn ? 0.65 : fc ? 1.3 - 0.3 * crCam : C.SHELL_Y) + cy + Math.tan(pitch) * 60, cp.z + f[1] * 60);
   camera.getWorldPosition(camPos);
+  if (cp === p && p.alive && !fc && !fpOn) computeAim(p); else p.fp = undefined;
   light.position.set(camPos.x + 20, camPos.y + 40, camPos.z + 20);
   light.target.position.copy(camPos);
   ground.position.set(camPos.x, 0, camPos.z);
@@ -5226,7 +5268,7 @@ function frame() {
     const p = me();
     if (sendAcc >= 1 / C.ST_HZ && conn && conn.open && p && p.alive) {
       sendAcc = 0;
-      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), b: p.boost ? 1 : 0, w: p.wallOn ? 1 : 0, y: r2(p.y || 0), k: (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), q: ++stSq });
+      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), fp: p.fp === undefined ? undefined : r2(p.fp), b: p.boost ? 1 : 0, w: p.wallOn ? 1 : 0, y: r2(p.y || 0), k: (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), q: ++stSq });
     }
   }
   syncVisuals(dt, t);
