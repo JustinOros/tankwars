@@ -2225,7 +2225,7 @@ function flash() {
 let joinOpen = false;
 let settingsSel = 0, padHold = 0, pauseSel = 0, pauseHold = 0;
 let paused = false, padMode = false, settingsOpen = false, lastPause = false, lowPlayed = false, lastWarn = -99;
-let reconn = null;
+let reconn = null, noRe = false;
 function fail(msg) { if (reconn) startReconnect(msg); else leaveToMenu(msg); }
 function startReconnect(why) {
   const code = lobbyCode;
@@ -2366,6 +2366,14 @@ function renderLobby() {
     nm.textContent = p.name + (p.id === 0 ? ' (host)' : '') + (p.id === myId ? ' (you)' : '') + (p.id !== 0 ? (p.rdy ? '  READY' : '  not ready') : '');
     if (p.id !== 0 && !p.rdy) d.style.opacity = '0.6';
     d.appendChild(nm);
+    if (isHost && p.id !== 0 && p.id !== myId) {
+      const kb = document.createElement('button');
+      kb.className = 'ghost';
+      kb.textContent = 'KICK';
+      kb.style.cssText = 'margin-left:auto;padding:2px 10px;font-size:12px;letter-spacing:1px;border-color:#ff5a2d99;color:#ff9a7d';
+      kb.onclick = () => kickPlayer(p.id);
+      d.appendChild(kb);
+    }
     box.appendChild(d);
   }
   const sb = $('lobbySw');
@@ -2440,6 +2448,20 @@ function dropConn(c) {
   if (dp) { if (dp.ride >= 0) leaveSeat(dp, false); ejectGunner(dp); }
   V.players.delete(c.pid);
   c.pid = undefined;
+  sendLobby();
+}
+function kickPlayer(id) {
+  if (!isHost || id === 0 || id === myId) return;
+  const c = conns.get(id);
+  const q = V.players.get(id);
+  if (c) {
+    try { c.send({ t: 'kicked' }); } catch (e) {}
+    setTimeout(() => { try { c.close(); } catch (e) {} }, 400);
+    c.pid = undefined;
+  }
+  conns.delete(id);
+  if (q) { if (q.ride >= 0) leaveSeat(q, false); ejectGunner(q); }
+  V.players.delete(id);
   sendLobby();
 }
 function onHostMsg(c, m) {
@@ -2520,6 +2542,7 @@ function onHostMsg(c, m) {
 }
 
 function joinLobby(code, auto) {
+  noRe = false;
   if (!auto) reconn = null;
   lobbyCode = code;
   isHost = false;
@@ -2533,8 +2556,8 @@ function joinLobby(code, auto) {
     conn = peer.connect(PREFIX + code, { serialization: 'json', reliable: false });
     conn.on('open', () => { done = true; lastSq = 0; clearTimeout(timer); conn.send({ t: 'join', name: settings.name, color: settings.color }); });
     conn.on('data', onClientMsg);
-    conn.on('close', () => { if (mode !== 'menu') startReconnect('Disconnected from host'); });
-    conn.on('error', () => { if (mode !== 'menu') startReconnect('Connection error'); });
+    conn.on('close', () => { if (mode !== 'menu' && !noRe) startReconnect('Disconnected from host'); });
+    conn.on('error', () => { if (mode !== 'menu' && !noRe) startReconnect('Connection error'); });
   });
   peer.on('error', err => {
     clearTimeout(timer);
@@ -2549,6 +2572,7 @@ function onClientMsg(m) {
   if (m.t === 'pn') { const rt = performance.now() - m.ts; myPing = myPing ? myPing * 0.7 + rt * 0.3 : rt; return; }
   if (m.t === 'welcome') { myId = m.id; reconn = null; store.set('tw_last', lobbyCode + ':' + Date.now()); }
   else if (m.t === 'full') { fail('Lobby is full'); }
+  else if (m.t === 'kicked') { noRe = true; reconn = null; store.set('tw_last', ''); leaveToMenu('You were kicked by the host'); }
   else if (m.t === 'lobby') {
     lobbyCode = m.code;
     const ids = new Set();
