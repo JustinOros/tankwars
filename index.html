@@ -1630,16 +1630,14 @@ function makeFlyerTpl() {
     blur.position.y = 0.52;
     rg.add(blur);
     g.add(rg);
-    add(new THREE.CylinderGeometry(1.0, 1.0, 0.9, 10), sx * 5.0, FLY_Y - 0.7, 1.2);
     const tf = add(vert([[1.8, 0], [-1.6, 0], [-1.6, 4.6]], 0.3), sx * 2.2, FLY_Y + 0.9, 6.5);
     tf.rotation.z = -sx * 0.3;
     g.children[g.children.length - 1].rotation.z = -sx * 0.3;
   }
   const LT = [
-    { x: -17.6, y: FLY_Y, z: 4.25, c: 0xff2a2a, k: 0, r: 0.4 },
-    { x: 17.6, y: FLY_Y, z: 4.25, c: 0xff2a2a, k: 0, r: 0.4 },
-    { x: 0, y: FLY_Y, z: -6.7, c: 0xffffff, k: 1, r: 0.45 },
-    { x: 0, y: FLY_Y - 0.9, z: 3.6, c: 0xff2a2a, k: 2, r: 0.4 }
+    { x: -17.6, y: FLY_Y, z: 4.25, c: 0xff2a2a, k: 2, r: 0.4 },
+    { x: 17.6, y: FLY_Y, z: 4.25, c: 0xff2a2a, k: 2, r: 0.4 },
+    { x: 0, y: FLY_Y, z: -6.7, c: 0xffffff, k: 1, r: 0.45 }
   ];
   LT.forEach((d, i) => {
     const core = new THREE.Mesh(new THREE.SphereGeometry(d.r, 10, 8), new THREE.MeshBasicMaterial({ color: d.c, transparent: true }));
