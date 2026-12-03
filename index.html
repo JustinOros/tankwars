@@ -156,7 +156,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="plist"></div>
 <div class="row"><input id="lobbyName" maxlength="14" placeholder="Your name" autocomplete="off" style="width:170px"><button id="nameBtn" class="ghost">SET NAME</button></div>
 <div id="lobbySw" class="swatches"></div>
-<div class="row"><button id="startBtn" class="big">START</button><button id="leaveLobby" class="ghost">LEAVE</button></div>
+<div class="row"><button id="readyBtn" class="big hidden">READY</button><button id="startBtn" class="big">START</button><button id="leaveLobby" class="ghost">LEAVE</button></div>
 <div id="lobbyMsg" style="color:#8fd7e6"></div>
 </div>
 
@@ -2265,7 +2265,7 @@ function newGame() {
   return { players: V.players, enemies: V.enemies, shells: V.shells, wave: 1, cleared: 0, nextId: 1, nextEid: 1, nextSid: 1, nextPid: 1, betweenUntil: 0, waveActive: false, ev: [], snapAcc: 0, seed: 0 };
 }
 
-function lobbyList() { return [...V.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color })); }
+function lobbyList() { return [...V.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, rdy: p.id === 0 || !!p.rdy })); }
 let lobbyIds = null, lobbyNames = new Map();
 function lobbyChime() {
   const now2 = new Set(V.players.keys());
@@ -2321,7 +2321,8 @@ function renderLobby() {
     mk('1.8', p.color, 'none', '0');
     d.appendChild(svg);
     const nm = document.createElement('span');
-    nm.textContent = p.name + (p.id === 0 ? ' (host)' : '') + (p.id === myId ? ' (you)' : '');
+    nm.textContent = p.name + (p.id === 0 ? ' (host)' : '') + (p.id === myId ? ' (you)' : '') + (p.id !== 0 ? (p.rdy ? '  READY' : '  not ready') : '');
+    if (p.id !== 0 && !p.rdy) d.style.opacity = '0.6';
     d.appendChild(nm);
     box.appendChild(d);
   }
@@ -2339,8 +2340,12 @@ function renderLobby() {
     sb.appendChild(d);
   }
   $('startBtn').classList.toggle('hidden', !isHost);
+  $('readyBtn').classList.toggle('hidden', isHost);
+  $('readyBtn').textContent = mine && mine.rdy ? 'NOT READY' : 'READY';
+  const others = [...V.players.values()].filter(q => q.id !== 0);
+  const nr = others.filter(q => q.rdy).length;
   $('copyBtn').classList.toggle('hidden', !isHost);
-  $('lobbyMsg').textContent = isHost ? 'Share the code or invite link, then press START' : 'Waiting for the host to start';
+  $('lobbyMsg').textContent = isHost ? (others.length ? (nr === others.length ? 'Everyone is ready, press START' : nr + ' of ' + others.length + ' ready. Hold START to begin anyway') : 'Share the code or invite link, then press START') : (mine && mine.rdy ? 'Ready. Waiting for the host to start' : 'Press READY when you are set');
 }
 $('lobbyName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { pickLobbyName(); $('lobbyName').blur(); } });
 $('nameBtn').onclick = () => { pickLobbyName(); toast('Name set', '#00e5ff'); };
@@ -2407,6 +2412,11 @@ function onHostMsg(c, m) {
     const q = V.players.get(c.pid);
     const n = String(m.name || '').trim().slice(0, 14);
     if (q && n) { q.name = n; sendLobby(); }
+    return;
+  }
+  if (m.t === 'ready') {
+    const q = V.players.get(c.pid);
+    if (q && !started) { q.rdy = !!m.v; sendLobby(); }
     return;
   }
   if (m.t === 'color') {
@@ -2504,7 +2514,7 @@ function onClientMsg(m) {
       ids.add(a.id);
       let p = V.players.get(a.id);
       if (!p) { p = makePlayer(a.id, a.name, a.color); V.players.set(a.id, p); }
-      p.name = a.name; p.color = a.color;
+      p.name = a.name; p.color = a.color; p.rdy = !!a.rdy;
     }
     for (const id of [...V.players.keys()]) if (!ids.has(id)) V.players.delete(id);
     if (mode === 'menu') showLobby();
@@ -4809,11 +4819,11 @@ function clearPadSel() {
 }
 function menuItems() {
   if (mode === 'menu') return joinOpen ? ['codeIn', 'joinBtn', 'joinBack'] : ['nameIn', 'swatches', 'playBtn', 'showJoin', 'cogBtn'];
-  return isHost ? ['copyBtn', 'lobbySw', 'startBtn', 'leaveLobby'] : ['copyBtn', 'lobbySw', 'leaveLobby'];
+  return isHost ? ['copyBtn', 'lobbySw', 'startBtn', 'leaveLobby'] : ['copyBtn', 'lobbySw', 'readyBtn', 'leaveLobby'];
 }
 function menuPad() {
   const view = mode + joinOpen;
-  if (view !== mLast) { mLast = view; mSel = mode === 'menu' ? (joinOpen ? 0 : 2) : (isHost ? 2 : 1); codeEdit = false; clearPadSel(); }
+  if (view !== mLast) { mLast = view; mSel = mode === 'menu' ? (joinOpen ? 0 : 2) : (isHost ? 2 : 2); codeEdit = false; clearPadSel(); }
   const gp = stdPad();
   if (!gp) return;
   const dz = v => Math.abs(v) < 0.2 ? 0 : v;
@@ -5080,7 +5090,33 @@ $('joinBtn').onclick = () => {
   joinLobby(code);
 };
 $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
-$('startBtn').onclick = () => { if (isHost) { Aud.init(); startGameHost(); } };
+function lobbyAllReady() { return [...V.players.values()].every(q => q.id === 0 || q.rdy); }
+function lobbyBegin() { if (!isHost || started) return; Aud.init(); for (const q of V.players.values()) q.rdy = false; startGameHost(); }
+let startHold = 0, startForce = -1e9;
+$('startBtn').onpointerdown = () => {
+  if (!isHost || lobbyAllReady()) return;
+  startHold = setTimeout(() => { startHold = 0; startForce = performance.now(); lobbyBegin(); }, 1000);
+};
+const startCancel = () => { if (startHold) { clearTimeout(startHold); startHold = 0; } };
+$('startBtn').onpointerup = startCancel;
+$('startBtn').onpointerleave = startCancel;
+let startArm = -1e9;
+$('startBtn').onclick = () => {
+  if (!isHost || performance.now() - startForce < 600) return;
+  if (lobbyAllReady()) { lobbyBegin(); return; }
+  const n = performance.now();
+  if (n - startArm < 2000) { lobbyBegin(); return; }
+  startArm = n;
+  toast('Not everyone is ready. Hold START or press it again to begin anyway', '#ffe14a');
+};
+$('readyBtn').onclick = () => {
+  const mp = V.players.get(myId);
+  if (isHost || !mp || mode !== 'lobby') return;
+  const v = !mp.rdy;
+  mp.rdy = v;
+  if (conn && conn.open) conn.send({ t: 'ready', v });
+  renderLobby();
+};
 $('leaveLobby').onclick = () => leaveToMenu('');
 $('leaveBtn').onclick = () => leaveToMenu('');
 $('leaveBtn2').onclick = () => leaveToMenu('');
