@@ -3899,6 +3899,8 @@ function updateEnemies(dt) {
   const al = [...V.players.values()].filter(p => p.alive);
   const last = V.enemies.size === 1;
   const tnow = now();
+  const rbs = [];
+  for (const b of V.enemies.values()) if (b.type === 'boss' && b.enr && b.hitT !== undefined && tnow - b.hitT < 6) rbs.push(b);
   for (const e of V.enemies.values()) {
     const T = ETYPES[e.type];
     let best = null, bd = 1e9;
@@ -3925,9 +3927,29 @@ function updateEnemies(dt) {
     if (best && (bd < T.detect || last)) {
       if (e.state !== 'hunt') { e.state = 'hunt'; if (!e.warned) { e.warned = true; emit(['warn', best.id]); } }
     } else if (e.state === 'hunt') { e.state = 'rot'; e.targetYaw = rand(-PI, PI); }
-    if (T.fly) { if (T.drone) updateDrone(e, T, dt, best, bd, last); else updateFlyer(e, T, dt, best, bd, last); continue; }
+    let rb = null;
+    if (rbs.length && e.type !== 'boss' && e.esc === undefined && !(e.alt > 0)) {
+      let rd = 1e9;
+      for (const b of rbs) { const d = Math.hypot(b.x - e.x, b.z - e.z); if (d < rd) { rd = d; rb = b; } }
+      if (rd <= 40) rb = null;
+    }
+    if (T.fly) {
+      if (rb) { e.wx = rb.x; e.wz = rb.z; e.hasW = true; e.wTrack = false; e.burst = 0; if (T.drone) updateDrone(e, T, dt, null, 1e9, false); else updateFlyer(e, T, dt, null, 1e9, false); continue; }
+      if (T.drone) updateDrone(e, T, dt, best, bd, last); else updateFlyer(e, T, dt, best, bd, last);
+      continue;
+    }
     if (best) e.ty = headingTo(best.x - e.x, best.z - e.z);
     const spd = T.speed * dt * (e.enr ? 1.5 : 1);
+    if (rb) {
+      const wantR = headingTo(rb.x - e.x, rb.z - e.z) + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
+      const diffR = normA(wantR - e.yaw);
+      const stepR = T.turn * DEG * dt;
+      e.yaw += clamp(diffR, -stepR, stepR);
+      if (Math.abs(diffR) < 45 * DEG) moveEnemy(e, spd);
+      if (e.stuck > 20) { e.detourT = 1.5; e.detourDir = Math.random() < 0.5 ? -1 : 1; e.stuck = 0; }
+      if (best && bd < T.range && e.cd <= 0 && Math.abs(normA(headingTo(best.x - e.x, best.z - e.z) - e.yaw)) < 15 * DEG) { e.cd = T.cd * (G.diffCd || 1); enemyFire(e, T, best); }
+      continue;
+    }
     if (e.state === 'hunt') {
       const true0 = headingTo(best.x - e.x, best.z - e.z);
       const want = true0 + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
