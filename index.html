@@ -235,7 +235,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#c6ff3d', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
-const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, FOOT_VIS: 0.79, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 9, FOOT_CAM_H: 3.2, ENTER_R: 3.4, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 100, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 30, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 3.6, WALL_DRAIN: 1, RAPID_SHOTS: 20, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 150, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, DRONE_AMMO: 1000, DRONE_CD: 0.1, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
+const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, FOOT_VIS: 0.79, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 9, FOOT_CAM_H: 3.2, ENTER_R: 3.4, REV_R: 7, REV_T: 5, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.5, RADIUS: 4, SHELL_V: 100, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 30, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 3.6, WALL_DRAIN: 1, RAPID_SHOTS: 20, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 150, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, DRONE_AMMO: 1000, DRONE_CD: 0.1, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
 
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
@@ -1001,6 +1001,41 @@ function buildDrone(accent) {
   addG(new THREE.BoxGeometry(1.3, 0.3, 0.7), 0, 0, 0);
   g.userData = { mats, lineM, glowM, baseC: new THREE.Color(accent), fly: true, rot, gun, gunYaw: 0, gunPitch: 0 };
   return g;
+}
+const reviveBeams = new Map();
+function updateReviveBeams() {
+  const t = now();
+  for (const p of V.players.values()) {
+    let b = reviveBeams.get(p.id);
+    if (!p.down) { if (b) { scene.remove(b.grp); for (const m of b.mats) m.dispose(); reviveBeams.delete(p.id); } continue; }
+    if (!b) {
+      const col = new THREE.Color(p.color);
+      const grp = new THREE.Group();
+      const m1 = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const m2 = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const m3 = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const m4 = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 600, 12, 1, true), m1);
+      const halo = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 600, 12, 1, true), m2);
+      core.position.y = 300; halo.position.y = 300;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(C.REV_R - 0.4, C.REV_R, 40), m3);
+      ring.rotation.x = -PI / 2; ring.position.y = 0.15;
+      const fill = new THREE.Mesh(new THREE.CircleGeometry(C.REV_R - 0.5, 40), m4);
+      fill.rotation.x = -PI / 2; fill.position.y = 0.12;
+      grp.add(core, halo, ring, fill);
+      grp.traverse(o => { o.frustumCulled = false; });
+      scene.add(grp);
+      b = { grp, mats: [m1, m2, m3, m4], fill, core };
+      reviveBeams.set(p.id, b);
+    }
+    b.grp.position.set(p.x, groundY(p.x, p.z), p.z);
+    const pul = 0.75 + 0.25 * Math.sin(t * 6);
+    b.mats[0].opacity = 0.6 * pul; b.mats[1].opacity = 0.2 * pul; b.mats[2].opacity = 0.3 + 0.2 * Math.sin(t * 4);
+    const pr = Math.max(0.001, Math.min(1, (p.rvp || 0) / C.REV_T));
+    b.fill.scale.set(pr, pr, pr);
+    b.fill.visible = (p.rvp || 0) > 0.02;
+  }
+  for (const [id, b] of [...reviveBeams.entries()]) if (!V.players.has(id)) { scene.remove(b.grp); for (const m of b.mats) m.dispose(); reviveBeams.delete(id); }
 }
 const bossBeams = [];
 function addBossBeams(eid, x, z) {
@@ -2977,6 +3012,7 @@ function applySnap(m) {
     p.bikeLost = !!a[34];
     if (a[35] !== undefined) p.flares = a[35];
     if (a[36] !== undefined) p.gren = a[36];
+    p.down = !!a[37]; p.rvp = (a[38] || 0) * C.REV_T;
     p.foot = !!a[17]; p.px = a[18] || 0; p.pz = a[19] || 0; p.pyaw = a[20] || 0; p.ds = a[21] || 0; p.dx = a[22] || 0; p.dz = a[23] || 0;
     p.ride = a[24] === undefined ? -1 : a[24]; p.gun = a[25] === undefined ? -1 : a[25]; p.dy = a[26] === undefined ? 1.1 : a[26];
     p.bike = !!a[27]; p.bikeRem = a[28] || 0; p.bcdRem = a[29] || 0;
@@ -3053,6 +3089,14 @@ function handleEvent(e) {
     if (e[1] === myId) { hitMarker(true); Aud.crunch(1); rumble(160, 0.7, 0.8); }
     const kp = V.players.get(e[1]);
     if (!isTouch) feedAdd((kp ? kp.name : 'Someone') + ' destroyed ' + (e[2] === 'boss' ? 'the BOSS' : 'a ' + e[2]), kp ? kp.color : '#ff9a3d');
+  }
+  else if (k === 'dwn') {
+    const dp = V.players.get(e[1]);
+    if (dp && e[1] !== myId) { toast(dp.name + ' needs a revive!', dp.color); Aud.tone(520, 0.22, 'square', 0.1, 340); }
+  }
+  else if (k === 'rvv') {
+    const dp = V.players.get(e[1]);
+    if (dp) { toast(dp.name + ' is back in the fight', dp.color); Aud.tone(500, 0.2, 'sine', 0.12, 1000); }
   }
   else if (k === 'pdie') {
     if (e[1] === myId) rumble(750, 1, 1);
@@ -3245,7 +3289,8 @@ function spawnWave() {
   for (const q of V.players.values()) { q.bikeLost = false; q.flares = 3; q.gren = 6; }
   G.flares = []; G.flareQ = [];
   for (const [did, dd] of [...V.drones.entries()]) { const dp = V.players.get(did); emit(['dz', dd.x, dd.z, dp ? dp.color : '#7dffb0', 0.6, 1]); V.drones.delete(did); }
-  for (const p of [...V.players.values()].filter(q => q.spec)) {
+  for (const p of [...V.players.values()].filter(q => q.spec || q.down)) {
+    p.down = false; p.rvp = 0;
     const o = [...V.players.values()].filter(q => q.alive && !q.spec && q !== p);
     if (o.length) { placeNear(p, o[Math.floor(Math.random() * o.length)]); revive(p); }
   }
@@ -3366,8 +3411,24 @@ function joinNow(p) {
   placeNear(p, o[Math.floor(Math.random() * o.length)]);
   revive(p);
 }
+function reviveTick(dt, t) {
+  const al = [...V.players.values()].filter(q => q.alive && !q.spec);
+  for (const p of V.players.values()) {
+    if (!p.down) continue;
+    if (p.alive || p.spec || !al.length) { p.down = false; p.rvp = 0; p.respawnAt = t; p.rem = 0; continue; }
+    let n = 0;
+    for (const q of al) if (Math.hypot(q.x - p.x, q.z - p.z) <= C.REV_R) n++;
+    if (n > 0) p.rvp += dt * n; else p.rvp = Math.max(0, p.rvp - dt * 0.5);
+    if (p.rvp >= C.REV_T) {
+      const bx = p.x, bz = p.z;
+      revive(p);
+      p.x = bx; p.z = bz; p.hitImm = t + 2; p.down = false; p.rvp = 0;
+      emit(['rvv', p.id, bx, bz]);
+    }
+  }
+}
 function tryRespawn(p, t) {
-  if (!p.alive && !p.spec && t >= p.respawnAt - 0.05) respawnPlayer(p, t);
+  if (!p.alive && !p.spec && !p.down && t >= p.respawnAt - 0.05) respawnPlayer(p, t);
 }
 
 function resetDisc(p) { p.ds = 0; p.dhit = null; }
@@ -3937,6 +3998,9 @@ function hitPlayer(p, dmg, t, et) {
     p.life = 0; p.alive = false; p.foot = false; p.bike = false; p.ds = 0; p.deaths++;
     const solo = V.players.size <= 1;
     p.respawnAt = solo ? t : t + C.RESPAWN; p.rem = solo ? 0 : C.RESPAWN;
+    p.down = false; p.rvp = 0;
+    if (!solo && [...V.players.values()].some(q => q.alive && !q.spec && q !== p)) { p.down = true; p.respawnAt = t; p.rem = 0; emit(['dwn', p.id]); }
+    else for (const q of V.players.values()) if (q.down) { q.down = false; q.rvp = 0; q.respawnAt = t; q.rem = 0; }
     p.combo = 0; p.homeShots = 0; p.rapidShots = 0; p.tripleShots = 0; p.shieldUntil = 0; p.shieldHp = 0; p.nitroUntil = 0; p.nitroFuel = 0;
     emit(['boom', p.x, p.z, 1, 1.4, p.color]);
   } else emit(['boom', p.x, p.z, 1, 0.5, p.color, et === 6 ? 1 : 0]);
@@ -4123,6 +4187,7 @@ function hostStep(dt, t) {
     }
   }
   if (G.flares && G.flares.length) G.flares = G.flares.filter(f => t < f.until);
+  reviveTick(dt, t);
   for (const p of V.players.values()) {
     if (!p.alive) p.rem = Math.max(0, p.respawnAt - t);
     p.rapidRem = p.rapidShots;
@@ -4184,7 +4249,7 @@ function hostStep(dt, t) {
 function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
   for (const p of V.players.values()) { if (!p.alive) p.flUntil = 0; }
-  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0]);
+  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0, p.down ? 1 : 0, r2(Math.min(1, (p.rvp || 0) / C.REV_T))]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp, r2(e.sh || 0), e.msh || 0, r2(e.alt || 0)]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0), s.pg ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type, r2(k.life)]);
@@ -4266,7 +4331,7 @@ $('joinNow').addEventListener('click', e => { e.stopPropagation(); requestJoinNo
 $('joinNow').addEventListener('touchstart', e => { e.stopPropagation(); }, { passive: true });
 function requestRespawn() {
   const p = me();
-  if (mode !== 'game' || settingsOpen || !p || p.alive || p.rem > 0.02) return;
+  if (mode !== 'game' || settingsOpen || !p || p.alive || p.rem > 0.02 || p.down) return;
   const t = now();
   if (t - p.reqAt < 0.4) return;
   p.reqAt = t;
@@ -5266,6 +5331,7 @@ function syncVisuals(dt, t) {
   for (const [id, m] of [...droneMeshes.entries()]) if (!V.drones.has(id)) { scene.remove(m); droneMeshes.delete(id); }
   updateFx(dt);
   updateBossBeams();
+  updateReviveBeams();
   updateFlareFx(dt);
   const cp = camTarget() || p;
   let yaw = cp.yaw;
@@ -5410,6 +5476,16 @@ function drawRadar(dt) {
   for (const e of V.enemies.values()) dot(e, ETYPES[e.type].color, e.type === 'boss' ? 5 : 3);
   for (const q of V.players.values()) if (q !== p && q.alive && q.ride < 0) dot(q, q.color, 3.2, true);
   if (p.foot) dot({ x: p.px, z: p.pz }, p.color, 4.2, true);
+  if (Math.floor(now() * 3) % 2 === 0) for (const q of V.players.values()) if (q.down && q !== p) {
+    let dx = q.x - p.x, dz = q.z - p.z;
+    const dd = Math.hypot(dx, dz), lim = radarRange;
+    if (dd > lim) { dx *= lim / dd; dz *= lim / dd; }
+    const sx = (dx * r[0] + dz * r[1]) / radarRange * R, sy = -(dx * f[0] + dz * f[1]) / radarRange * R;
+    radar.fillStyle = q.color;
+    radar.fillRect(cx + sx - 5, cy + sy - 5, 10, 10);
+    radar.strokeStyle = '#ffffff'; radar.lineWidth = 1.5;
+    radar.strokeRect(cx + sx - 7, cy + sy - 7, 14, 14);
+  }
   radar.fillStyle = '#ffffff';
   radar.fillRect(cx - 3.5, cy - 3.5, 7, 7);
   if (wideR) { radar.fillStyle = '#ffb000'; radar.font = 'bold 11px monospace'; radar.textAlign = 'center'; radar.fillText('2x RANGE', cx, cy + R - 6); }
@@ -5504,13 +5580,14 @@ function updateHud(dt) {
   dead.classList.toggle('hidden', p.alive);
   if (!p.alive) {
     const sub = $('deadSub');
-    $('deadTitle').textContent = p.spec ? 'SPECTATING' : 'DEREZZED';
+    $('deadTitle').textContent = p.spec ? 'SPECTATING' : p.down ? 'DOWNED' : 'DEREZZED';
     sub.style.fontSize = p.spec ? '18px' : '';
     const jv = p.spec && !V.inter;
     $('joinNow').classList.toggle('hidden', !jv);
     if (jv && !joinShown && document.pointerLockElement) document.exitPointerLock();
     joinShown = jv;
     if (p.spec) { sub.textContent = 'Press any key to switch view. Join when you are ready'; sub.classList.remove('ready'); }
+    else if (p.down) { sub.textContent = 'Waiting for a teammate to revive you' + (p.rvp > 0.02 ? '  ' + Math.min(100, Math.round(p.rvp / C.REV_T * 100)) + '%' : ''); sub.classList.remove('ready'); }
     else if (p.rem > 0.02) { sub.textContent = 'Respawn in ' + Math.ceil(p.rem); sub.classList.remove('ready'); }
     else { sub.textContent = isTouch ? 'Tap to respawn' : 'Press any key or button to respawn'; sub.classList.add('ready'); }
   }
