@@ -442,6 +442,58 @@ const Aud = {
     o.start(t);
     o.stop(t + d + 0.02);
   },
+  bossLaser(v) {
+    const c = this.ctx;
+    if (!c || v < 0.02) return;
+    const t = c.currentTime, D = 2.8;
+    const out = c.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.linearRampToValueAtTime(0.5 * v, t + 0.15);
+    out.gain.setValueAtTime(0.5 * v, t + 2.1);
+    out.gain.exponentialRampToValueAtTime(0.0001, t + 2.7);
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 1.2;
+    lp.frequency.setValueAtTime(250, t);
+    lp.frequency.linearRampToValueAtTime(1600, t + 0.7);
+    lp.frequency.linearRampToValueAtTime(900, t + 2.1);
+    lp.frequency.linearRampToValueAtTime(500, t + 2.6);
+    const trem = c.createGain();
+    trem.gain.value = 0.89;
+    const lfo = c.createOscillator(), lg = c.createGain();
+    lfo.frequency.value = 14;
+    lg.gain.value = 0.11;
+    lfo.connect(lg);
+    lg.connect(trem.gain);
+    lfo.start(t); lfo.stop(t + D);
+    lp.connect(trem);
+    trem.connect(out);
+    for (const [type, f, g] of [['sawtooth', 55, 0.5], ['sawtooth', 110.7, 0.5], ['sawtooth', 165.3, 0.28], ['square', 220.4, 0.2]]) {
+      const o = c.createOscillator(), og = c.createGain();
+      o.type = type;
+      o.frequency.value = f;
+      og.gain.value = g * 0.5;
+      o.connect(og);
+      og.connect(lp);
+      o.start(t); o.stop(t + D);
+    }
+    const wh = c.createOscillator(), wg = c.createGain(), vb = c.createOscillator(), vg = c.createGain();
+    wh.type = 'sine';
+    wh.frequency.setValueAtTime(300, t);
+    wh.frequency.linearRampToValueAtTime(1400, t + 0.9);
+    vb.frequency.value = 9;
+    vg.gain.value = 25;
+    vb.connect(vg);
+    vg.connect(wh.frequency);
+    wg.gain.value = 0.16;
+    wh.connect(wg);
+    wg.connect(out);
+    wh.start(t); wh.stop(t + D);
+    vb.start(t); vb.stop(t + D);
+    out.connect(this.sfxGain);
+    this.fx('sine', 65, 30, 0.7, v * 1.4);
+    this.fxNoise(0.18, v * 1.1, 'bandpass', 4200, 3000, 0.9);
+  },
   spiderStep(v) {
     if (!this.ctx || v < 0.02) return;
     this.fx('sine', 108, 40, 0.28, v * 1.1);
@@ -3013,9 +3065,7 @@ function handleEvent(e) {
     if (bm) bm.userData.bobT = now();
     addBossBeams(e[1], e[2], e[3]);
     const bv = vol(e[2], e[3]);
-    Aud.fx('sawtooth', 160, 1100, 0.9, 0.5 * bv);
-    Aud.fx('square', 90, 380, 1.2, 0.3 * bv);
-    Aud.fxNoise(0.9, 0.3 * bv, 'bandpass', 400, 2600, 1);
+    Aud.bossLaser(bv);
   }
   else if (k === 'spark') { spawnBoom(e[1], e[2], 0, 0.3, e[3]); }
   else if (k === 'flarel') { launchFlareFx(e[2], e[3]); const fv = vol(e[2], e[3]); Aud.fx('sawtooth', 240, 1100, 0.7, 0.14 * fv); Aud.fxNoise(0.6, 0.12 * fv, 'bandpass', 1200, 3000, 1); }
