@@ -5901,7 +5901,9 @@ function selfFade(dt) {
   fadeRay.setFromCamera(fadeV2, camera);
   for (const o of cands) {
     fadeBox.setFromObject(o);
-    const hit = !(bikeFP && mp.bike) && !!fadeRay.ray.intersectBox(fadeBox, fadeHit) && fadeRay.ray.origin.distanceTo(fadeHit) > 0.5;
+    const gx = o.position.x, gz = o.position.z, g0 = groundY(gx, gz);
+    const flat = Math.abs(groundY(gx + 2.5, gz) - g0) < 0.1 && Math.abs(groundY(gx - 2.5, gz) - g0) < 0.1 && Math.abs(groundY(gx, gz + 2.5) - g0) < 0.1 && Math.abs(groundY(gx, gz - 2.5) - g0) < 0.1;
+    const hit = !flat && !(bikeFP && mp.bike) && !!fadeRay.ray.intersectBox(fadeBox, fadeHit) && fadeRay.ray.origin.distanceTo(fadeHit) > 0.5;
     const cur = fadeSt.has(o) ? fadeSt.get(o) : 1;
     const nx = cur + ((hit ? 0.18 : 1) - cur) * Math.min(1, dt * 12);
     const v = nx > 0.995 ? 1 : nx;
