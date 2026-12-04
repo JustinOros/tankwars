@@ -2270,14 +2270,13 @@ function makeCamoTex(color, seedv) {
 function hashStr(v) { let h = 7; const t = String(v); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return Math.abs(h) + 1; }
 const WHIP_L = 4.6, WHIP_N = 14;
 function buildWhips(g, accent) {
-  const acc = new THREE.Color(accent);
   const baseM = new THREE.MeshBasicMaterial({ color: 0x06090d });
-  const ringM = new THREE.MeshBasicMaterial({ color: acc });
   const darkM = new THREE.MeshBasicMaterial({ color: 0x0b1118 });
-  const coreM = new THREE.MeshBasicMaterial({ color: acc.clone().lerp(new THREE.Color(1, 1, 1), 0.55).multiplyScalar(2.2) });
-  const glowM = new THREE.MeshBasicMaterial({ color: acc.clone().multiplyScalar(1.6), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
   const baseGeo = new THREE.CylinderGeometry(0.07, 0.09, 0.5, 10), ringGeo2 = new THREE.TorusGeometry(0.08, 0.018, 6, 14);
   const mk = (side, k1, k2) => {
+    const ringM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const coreM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const glowM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
     const wg = new THREE.Group();
     wg.position.set(side * 0.85, 1.35, 1.9);
     const base = new THREE.Mesh(baseGeo, baseM);
@@ -2287,9 +2286,32 @@ function buildWhips(g, accent) {
     ring.position.y = 0.5;
     wg.add(base, ring);
     g.add(wg);
-    return { side, g: wg, k1, k2, z1: 0, vz1: 0, z2: 0, vz2: 0, x1: 0, vx1: 0, x2: 0, vx2: 0, meshes: [], on: null, rest: false, darkM, coreM, glowM };
+    return { side, g: wg, k1, k2, z1: 0, vz1: 0, z2: 0, vz2: 0, x1: 0, vx1: 0, x2: 0, vx2: 0, meshes: [], on: null, rest: false, darkM, coreM, glowM, ringM, shown: true };
   };
-  g.userData.whips = { list: [mk(-1, 56, 640), mk(1, 64, 720)], v: 0, af: 0, om: 0, lx: null, lz: 0, ly: 0, pv: 0 };
+  g.userData.whips = { list: [mk(-1, 56, 640), mk(-0.33, 60, 680), mk(0.33, 62, 700), mk(1, 64, 720)], v: 0, af: 0, om: 0, lx: null, lz: 0, ly: 0, pv: 0, cfg: '' };
+  configWhips(g, [accent, accent]);
+}
+function configWhips(m, cols) {
+  const W = m.userData.whips;
+  if (!W) return;
+  const key = cols.join(',');
+  if (W.cfg === key) return;
+  W.cfg = key;
+  const n = cols.length;
+  const slots = n >= 4 ? [[0, -1, cols[0]], [1, -0.33, cols[1]], [2, 0.33, cols[2]], [3, 1, cols[3]]]
+    : n === 3 ? [[0, -1, cols[0]], [1, 0, cols[2]], [3, 1, cols[1]]]
+    : n === 2 ? [[0, -1, cols[0]], [3, 1, cols[1]]]
+    : [[0, -1, cols[0]]];
+  for (const w of W.list) { w.shown = false; w.g.visible = false; }
+  for (const [idx, side, col] of slots) {
+    const w = W.list[idx], acc = new THREE.Color(col);
+    w.shown = true; w.g.visible = true; w.side = side;
+    w.g.position.x = side * 0.85;
+    w.ringM.color.copy(acc);
+    w.coreM.color.copy(acc).lerp(new THREE.Color(1, 1, 1), 0.55).multiplyScalar(2.2);
+    w.glowM.color.copy(acc).multiplyScalar(1.6);
+    w.on = null; w.rest = false;
+  }
 }
 function whipPts(w) {
   const dir = new THREE.Vector3(w.side * 0.17, 1, 0).normalize();
@@ -2342,6 +2364,7 @@ function updateWhips(m, x, z, yaw, dt, blink, down) {
   } else { W.lx = null; W.v = 0; W.af = 0; W.om = 0; W.pv = 0; }
   const n = 4, h = dt / n;
   for (const w of W.list) {
+    if (!w.shown) continue;
     for (let i = 0; i < n; i++) {
       const az1 = -w.k1 * (w.z1 - 0.075 * v) - 2.2 * w.vz1 + 0.9 * W.af;
       const az2 = -w.k2 * w.z2 - 3.2 * w.vz2 + 0.18 * W.af;
@@ -5665,6 +5688,11 @@ function syncVisuals(dt, t) {
     let wOn = true;
     const wa = t - (ud.hitT || -9);
     if (wa >= 0 && wa < 0.6) wOn = Math.floor(wa / 0.1) % 2 === 1;
+    {
+      const wc = [q.color];
+      for (const g2 of V.players.values()) if (g2.ride === q.id && g2.alive) wc.push(g2.color);
+      configWhips(m, wc.slice(0, 4));
+    }
     updateWhips(m, tx0, tz0, tyw, dt, wOn, false);
     if (q.foot) {
       for (const mt of ud.mats) if (mt.opacity !== undefined) mt.opacity = 0.65;
