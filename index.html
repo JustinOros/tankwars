@@ -3997,6 +3997,11 @@ function tankMax(d) {
 }
 function lifeOf(p) { return p.ride >= 0 ? (V.players.get(p.ride) || p) : p; }
 function lifePct(p) { const o = lifeOf(p); return clamp(o.life / tankMax(o) * 100, 0, 100); }
+function crewBuff(d) {
+  let n = 0;
+  for (const g of V.players.values()) if (g.ride === d.id && g.alive) n++;
+  return 1 + 0.1 * Math.min(3, n);
+}
 function tankFull(d) {
   let n = 0;
   for (const g of V.players.values()) if (g.ride === d.id && g.alive) n++;
@@ -5257,7 +5262,7 @@ function localUpdate(dt, t) {
   const boosting = run && l > 0.01 && p.nitroRem > 0 && p.ride < 0 && (p.bike || !p.foot);
   p.boost = boosting;
   const nit = boosting ? 2 : 1;
-  const sp = p.bike ? C.SPEED * C.SPRINT * C.BIKE_MULT * nit : p.foot ? C.SPEED * (p.blk || p.crouch ? 0.5 : 1) : C.SPEED * (run ? C.SPRINT * nit : 1);
+  const sp = p.bike ? C.SPEED * C.SPRINT * C.BIKE_MULT * nit : p.foot ? C.SPEED * (p.blk || p.crouch ? 0.5 : 1) : C.SPEED * (run ? C.SPRINT * nit : 1) * (boosting ? 1 : crewBuff(p));
   if (p.bike && p.bkT0) {
     const itl = (now() - p.bkT0) / 0.8;
     if (itl < 1.28) {
