@@ -4427,11 +4427,13 @@ function updateDrone(e, T, dt, best, bd, last) {
 function updateFlyer(e, T, dt, best, bd, last) {
   if (best) e.ty = headingTo(best.x - e.x, best.z - e.z);
   let want;
+  if (e.kOff === undefined) e.kOff = rand(-30, 45);
+  const keep = T.keep + e.kOff;
   if (best && (bd < T.detect || last)) {
     if (!e.warned) { e.warned = true; emit(['warn', best.id]); }
     const to = headingTo(best.x - e.x, best.z - e.z);
-    if (bd > T.keep + 15) want = to;
-    else if (bd < T.keep - 15) want = to + PI;
+    if (bd > keep + 15) want = to;
+    else if (bd < keep - 15) want = to + PI;
     else want = to + e.orb * PI / 2;
     if (e.cd <= 0 && bd < T.range) { e.cd = T.cd * (G.diffCd || 1); flyerFire(e, T, best); }
   } else {
@@ -4440,6 +4442,14 @@ function updateFlyer(e, T, dt, best, bd, last) {
     else if (!e.hasW || Math.hypot(e.wx - e.x, e.wz - e.z) < 20) { e.wx = rand(-260, 260); e.wz = rand(-260, 260); e.hasW = true; }
     want = headingTo(e.wx - e.x, e.wz - e.z);
   }
+  let rx = 0, rz = 0;
+  for (const o of V.enemies.values()) {
+    if (o === e || o.type !== 'flyer' || o.dying !== undefined) continue;
+    const dx = e.x - o.x, dz = e.z - o.z, d = Math.hypot(dx, dz) || 0.01;
+    if (d < 80) { const w = 1 - d / 80; rx += dx / d * w; rz += dz / d * w; }
+    if (d < 38) { const k = (38 - d) * Math.min(1, 3 * dt) * 0.5; e.x += dx / d * k; e.z += dz / d * k; }
+  }
+  if (rx || rz) { const wv = fwd(want); want = headingTo(wv[0] + rx * 3, wv[1] + rz * 3); }
   const diff = normA(want - e.yaw);
   const step = T.turn * DEG * dt;
   e.yaw += clamp(diff, -step, step);
