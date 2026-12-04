@@ -4634,9 +4634,13 @@ function segDist(px, pz, ax, az, bx, bz) {
   return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
 }
 
-function dropPickup(x, z, force) {
+function dropPickup(x, z, force, who) {
   const r = Math.random() * 100;
-  const type = force !== undefined ? force : r < 24 ? 0 : r < 40 ? 1 : r < 56 ? 2 : r < 69 ? 3 : r < 81 ? 4 : r < 91 ? 5 : 6;
+  let type = force !== undefined ? force : r < 24 ? 0 : r < 40 ? 1 : r < 56 ? 2 : r < 69 ? 3 : r < 81 ? 4 : r < 91 ? 5 : 6;
+  if (type === 0 && force === undefined && who && who.alive) {
+    const tp = lifeOf(who);
+    if (tp.life >= tankMax(tp)) { const r2 = Math.random() * 76; type = r2 < 16 ? 1 : r2 < 32 ? 2 : r2 < 45 ? 3 : r2 < 57 ? 4 : r2 < 67 ? 5 : 6; }
+  }
   const id = G.nextPid++;
   V.pickups.set(id, { id, x, z, type, life: C.PICK_LIFE });
 }
@@ -4666,7 +4670,7 @@ function killEnemy(e, sp, t) {
     sp.kills++; sp.wk++;
   }
   if (e.type === 'boss') {
-  } else if (e.type !== 'turret' && Math.random() < Math.min(0.65, C.DROP + 0.03 * Math.max(0, G.wave - 1))) dropPickup(e.x, e.z);
+  } else if (e.type !== 'turret' && Math.random() < Math.min(0.65, C.DROP + 0.03 * Math.max(0, G.wave - 1))) dropPickup(e.x, e.z, undefined, sp);
 }
 
 function hitPlayer(p, dmg, t, et) {
