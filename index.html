@@ -5354,7 +5354,7 @@ function localUpdate(dt, t) {
   const boosting = run && l > 0.01 && p.nitroRem > 0 && p.ride < 0 && (p.bike || !p.foot);
   p.boost = boosting;
   const nit = boosting ? 2 : 1;
-  const sp = p.bike ? C.SPEED * C.SPRINT * C.BIKE_MULT * nit : p.foot ? C.SPEED * (p.blk || p.crouch ? 0.5 : 1) : C.SPEED * (run ? C.SPRINT * nit : 1) * (boosting ? 1 : 1.15 * crewBuff(p));
+  const sp = p.bike ? C.SPEED * C.SPRINT * C.BIKE_MULT * nit : p.foot ? C.SPEED * (p.blk || p.crouch ? 0.5 : run ? 1.6 : 1) : C.SPEED * (run ? C.SPRINT * nit : 1) * (boosting ? 1 : 1.15 * crewBuff(p));
   if (p.bike && p.bkT0) {
     const itl = (now() - p.bkT0) / 0.8;
     if (itl < 1.28) {
