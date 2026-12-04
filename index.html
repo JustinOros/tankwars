@@ -3908,7 +3908,7 @@ function spawnWave() {
     if (type === 'boss') {
       const DT = ETYPES.drone;
       const did = G.nextEid++;
-      V.enemies.set(did, { id: did, type: 'drone', fly: true, hp: DT.hp, maxhp: DT.hp, sc: DT.sc, x: pos[0] + 10, z: pos[1], yaw, ty: yaw, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: Math.random() < 0.5 ? -1 : 1, cd: rand(2, 4), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1, esc: id });
+      V.enemies.set(did, { id: did, type: 'drone', fly: true, hp: DT.hp, maxhp: DT.hp, sc: DT.sc, x: pos[0] + 10, z: pos[1], yaw, ty: yaw, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: Math.random() < 0.5 ? -1 : 1, cd: rand(2, 4), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1, esc: id, hlp: 1 });
     }
   }
   for (let i = 0; i < G.wave + (P >= 4 ? 1 : 0); i++) {
@@ -4387,7 +4387,8 @@ function updateDrone(e, T, dt, best, bd, last) {
     if (!eb) e.esc = undefined;
     else { const ea = now() * 0.7 + e.id; escW = headingTo(eb.x + Math.cos(ea) * 16 * e.orb - e.x, eb.z + Math.sin(ea) * 16 - e.z); }
   }
-  if (best && (bd < T.detect || last)) {
+  const dk = e.hlp ? 2 : 1;
+  if (best && (bd < T.detect * dk || last)) {
     if (!e.warned) { e.warned = true; emit(['warn', best.id]); }
     const to = headingTo(best.x - e.x, best.z - e.z);
     if (bd > T.keep + 10) want = to;
@@ -4397,7 +4398,7 @@ function updateDrone(e, T, dt, best, bd, last) {
     if (e.burst > 0) {
       e.bt -= dt;
       if (e.bt <= 0) { e.bt = 0.09; e.burst--; droneFire(e, T, best); }
-    } else if (e.cd <= 0 && bd < T.range && !(e.alt > 0)) { e.cd = T.cd * (G.diffCd || 1); e.burst = 6; e.bt = 0.2; }
+    } else if (e.cd <= 0 && bd < T.range * dk && !(e.alt > 0)) { e.cd = T.cd * (G.diffCd || 1); e.burst = 6; e.bt = 0.2; }
   } else {
     if (!best && e.wTrack) { e.hasW = false; e.wTrack = false; }
     if (best && bd > 240) { e.wx = best.x; e.wz = best.z; e.hasW = true; e.wTrack = true; }
@@ -4534,21 +4535,22 @@ function updateEnemies(dt) {
     if (e.type === 'boss') {
       if (!e.enr && e.hp <= e.maxhp * 0.5) { e.enr = 1; emit(['enr', e.id, e.x, e.z]); }
       bossRockets(e, dt, best, bd);
-      if (e.hitT !== undefined && tnow - e.hitT < 4) {
-        e.atk = (e.atk || 0) + dt;
-        if (e.atk >= 30) { e.atk = 0; e.callGo = tnow + 2.0; emit(['bcall', e.id, e.x, e.z]); }
-      }
+      if (!e.fc && e.hitT !== undefined) { e.fc = 1; e.callGo = tnow + 2.0; emit(['bcall', e.id, e.x, e.z]); }
+      let hdn = 0;
+      for (const d of V.enemies.values()) if (d.esc === e.id) hdn++;
+      if ((e.hdn || 0) > 0 && hdn === 0 && !e.callGo) { e.callGo = tnow + 2.0; emit(['bcall', e.id, e.x, e.z]); }
+      e.hdn = hdn;
       if (e.callGo && tnow >= e.callGo) {
         e.callGo = 0;
         const DT = ETYPES.drone, ra = rand(0, 2 * PI);
         for (let k = 0; k < 3; k++) {
           const ka = ra + k * 2 * PI / 3, did = G.nextEid++;
-          V.enemies.set(did, { id: did, type: 'drone', fly: true, hp: DT.hp, maxhp: DT.hp, sc: DT.sc, x: e.x + Math.cos(ka) * 16, z: e.z + Math.sin(ka) * 16, yaw: ka, ty: ka, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: k % 2 ? -1 : 1, cd: rand(2, 4), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1, esc: e.id, alt: 110 });
+          V.enemies.set(did, { id: did, type: 'drone', fly: true, hp: DT.hp, maxhp: DT.hp, sc: DT.sc, x: e.x + Math.cos(ka) * 16, z: e.z + Math.sin(ka) * 16, yaw: ka, ty: ka, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: k % 2 ? -1 : 1, cd: rand(2, 4), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1, esc: e.id, hlp: 1, alt: 110 });
         }
       }
     }
     if (e.detourT > 0) e.detourT -= dt;
-    if (best && (bd < T.detect || last)) {
+    if (best && (bd < T.detect * (e.hlp ? 2 : 1) || last)) {
       if (e.state !== 'hunt') { e.state = 'hunt'; if (!e.warned) { e.warned = true; emit(['warn', best.id]); } }
     } else if (e.state === 'hunt') { e.state = 'rot'; e.targetYaw = rand(-PI, PI); }
     let rb = null;
