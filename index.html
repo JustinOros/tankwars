@@ -2294,7 +2294,9 @@ function buildWhips(g, accent) {
 function configWhips(m, cols) {
   const W = m.userData.whips;
   if (!W) return;
-  const key = cols.join(',');
+  let nf = 1;
+  try { if (settings.night) nf = 0.25; } catch (err) { nf = 1; }
+  const key = cols.join(',') + '|' + nf;
   if (W.cfg === key) return;
   W.cfg = key;
   const n = cols.length;
@@ -2307,9 +2309,9 @@ function configWhips(m, cols) {
     const w = W.list[idx], acc = new THREE.Color(col);
     w.shown = true; w.g.visible = true; w.side = side;
     w.g.position.x = side * 0.85;
-    w.ringM.color.copy(acc);
-    w.coreM.color.copy(acc).lerp(new THREE.Color(1, 1, 1), 0.55).multiplyScalar(2.2);
-    w.glowM.color.copy(acc).multiplyScalar(1.6);
+    w.ringM.color.copy(acc).multiplyScalar(nf);
+    w.coreM.color.copy(acc).lerp(new THREE.Color(1, 1, 1), 0.55).multiplyScalar(2.2 * nf);
+    w.glowM.color.copy(acc).multiplyScalar(1.6 * nf);
     w.on = null; w.rest = false;
   }
 }
