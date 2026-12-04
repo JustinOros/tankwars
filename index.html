@@ -2780,7 +2780,7 @@ function hitReact(e, op) {
   if (m) { m.userData.hitT = now(); m.userData.hitBig = big; }
   const mine = e[5] === myId;
   if (kind !== 2) Aud.hitSnd(mine ? 1 : 0.3 * vol(e[1], e[3]), 1 + (1 - frac) * 0.8, kind);
-  if (mine) { rumble(60, 0.2, 0.5); hitMarker(false); }
+  if (mine) hitMarker(false);
 }
 function updateFx(dt) {
   for (let i = fx.length - 1; i >= 0; i--) {
@@ -2999,7 +2999,7 @@ function stepElev(p, dt) {
     if (p.y <= g && p.vy <= 0) {
       const hard = -p.vy;
       p.y = g; p.fair = false; p.vy = 0; p.gvy = 0; p.onBox = onB;
-      if (hard > 3) { Aud.tone(110, 0.08, 'sine', 0.14, 60); if (hard > 7) rumble(40, 0.2, 0.2); }
+      if (hard > 3) { Aud.tone(110, 0.08, 'sine', 0.14, 60); }
     }
     return;
   }
@@ -3009,7 +3009,7 @@ function stepElev(p, dt) {
     if (p.y <= g) {
       const hard = -p.vy;
       p.y = g; p.air = false; p.hop = false; p.vy = 0; p.gvy = 0; p.onBox = onB;
-      if (hard > 6) { shake = Math.max(shake, Math.min(0.7, hard / 25)); Aud.tone(80, 0.15, 'sine', 0.25, 40); rumble(120, 0.5, 0.4); }
+      if (hard > 6) { shake = Math.max(shake, Math.min(0.7, hard / 25)); Aud.tone(80, 0.15, 'sine', 0.25, 40); }
     }
     return;
   }
@@ -3648,7 +3648,7 @@ function handleEvent(e) {
   const k = e[0];
   if (k === 'swap') { const sq = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.35, sq ? sq.color : undefined); Aud.tone(260, 0.18, 'sawtooth', 0.1 * vol(e[2], e[3]), 760); }
   else if (k === 'bike') { const ibq = V.players.get(e[1]); if (ibq) { if (e[4]) { ibq.bkT0 = now(); ibq.bkS = [e[2], e[3]]; ibq.bkD = e[5] || 0; ibq.bkYaw = e[6] || 0; ibq.dsT0 = 0; } else { ibq.bkT0 = 0; if (e[7]) { ibq.dsT0 = now(); ibq.dsS = [e[2], e[3]]; ibq.dsYaw = e[6] || 0; } else ibq.dsT0 = 0; } } if (e[1] === myId && e[4]) rumble(220, 0.4, 0.3); const bv = vol(e[2], e[3]); const bs = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.5, bs ? bs.color : undefined); if (e[4]) Aud.transform(true, bv); else if (e[7]) Aud.transform(false, bv); else Aud.tone(700, 0.3, 'sawtooth', 0.1 * bv, 120); }
-  else if (k === 'gl') { const gv = vol(e[1], e[2]); Aud.fx('square', 160, 55, 0.22, 0.2 * gv); Aud.fxNoise(0.18, 0.12 * gv, 'lowpass', 900, 300, 1); if (e[3] === myId) rumble(90, 0.4, 0.5); }
+  else if (k === 'gl') { const gv = vol(e[1], e[2]); Aud.fx('square', 160, 55, 0.22, 0.2 * gv); Aud.fxNoise(0.18, 0.12 * gv, 'lowpass', 900, 300, 1); }
   else if (k === 'tg') { Aud.tone(330, 0.04, 'square', 0.05 * vol(e[1], e[2]), 150); }
   else if (k === 'dg') { Aud.tone(620, 0.03, 'square', 0.03 * vol(e[1], e[2]), 380); }
   else if (k === 'mg') { if (e[3] !== myId) Aud.tone(240, 0.045, 'square', 0.05 * vol(e[1], e[2]), 110); }
@@ -3656,7 +3656,7 @@ function handleEvent(e) {
   else if (k === 'zap') { const zv = vol(e[1], e[2]); Aud.tone(1500, 0.32, 'sawtooth', 0.09 * zv, 200); setTimeout(() => Aud.tone(300, 0.3, 'square', 0.06 * zv, 90), 40); }
   else if (k === 'dz') { spawnDerez(e[1], e[2], e[3], e[4], e[5]); Aud.derezz(vol(e[1], e[2])); }
   else if (k === 'kill') {
-    if (e[1] === myId) { hitMarker(true); Aud.crunch(1); rumble(160, 0.7, 0.8); }
+    if (e[1] === myId) { hitMarker(true); Aud.crunch(1); }
     const kp = V.players.get(e[1]);
     if (!isTouch) feedAdd((kp ? kp.name : 'Someone') + ' destroyed ' + (e[2] === 'boss' ? 'the BOSS' : 'a ' + e[2]), kp ? kp.color : '#ff9a3d');
   }
@@ -5328,7 +5328,6 @@ function localUpdate(dt, t) {
         if (conn && conn.open) conn.send({ t: 'fire', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch) });
       }
       Aud.tone(240, 0.045, 'square', 0.07, 110);
-      rumble(45, 0, 0.3);
     }
     if ((input.rmb || pad.gren) && t >= (p.gT || 0) && (p.gren || 0) > 0) {
       if (isHost) hostGrenade(p, t);
@@ -5356,7 +5355,6 @@ function localUpdate(dt, t) {
     if (shot) {
       shake = Math.max(shake, 0.35);
       Aud.cannon(1);
-      rumble(150, 0.6, 0.3);
       setTimeout(() => Aud.play('reload', 0.8), 500);
     }
   }
