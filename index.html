@@ -4467,12 +4467,12 @@ function bossHunt(e, T, dt, al, tnow, best, spd) {
     e.tt = toward;
     const want = toward + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
     const diff = normA(want - e.yaw);
-    const step = T.turn * DEG * dt;
+    const step = T.turn * DEG * dt * (e.enr ? 1.4 : 1);
     e.yaw += clamp(diff, -step, step);
     if (dist > T.range * 0.45 && Math.abs(diff) < 45 * DEG) moveEnemy(e, spd);
     if (e.stuck > 20) { e.detourT = 1.5; e.detourDir = Math.random() < 0.5 ? -1 : 1; e.stuck = 0; }
     e.bfT = (e.bfT || 0) - dt;
-    if (e.bfT <= 0 && dist < T.range && Math.abs(normA(e.ty - toward)) < 6 * DEG) { enemyFire(e, T, ag); e.bfT = e.enr ? 0.6 : 0.9; }
+    if (e.bfT <= 0 && dist < T.range && Math.abs(normA(e.ty - toward)) < 6 * DEG) { enemyFire(e, T, ag); e.bfT = e.enr ? 0.45 : 0.9; }
     return;
   }
   let tg = null;
@@ -4485,16 +4485,16 @@ function bossHunt(e, T, dt, al, tnow, best, spd) {
   if (e.bph === 'walk') {
     const want = toward + (e.arc || 0) + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
     const diff = normA(want - e.yaw);
-    const step = T.turn * DEG * dt;
+    const step = T.turn * DEG * dt * (e.enr ? 1.4 : 1);
     e.yaw += clamp(diff, -step, step);
     if (Math.abs(diff) < 45 * DEG) moveEnemy(e, spd);
     if (e.stuck > 20) { e.detourT = 1.5; e.detourDir = Math.random() < 0.5 ? -1 : 1; e.stuck = 0; }
     if ((e.bphT >= 3.5 && dist < T.range * 0.9) || e.bphT > 9) { e.bph = 'aim'; e.bphT = 0; }
   } else if (e.bph === 'aim') {
-    if ((Math.abs(normA(e.ty - toward)) < 4 * DEG && e.bphT >= 0.5) || e.bphT > 3) { e.bph = 'fire'; e.bphT = 0; e.bshots = e.enr ? 3 : 2; e.bfT = 0; }
+    if ((Math.abs(normA(e.ty - toward)) < 4 * DEG && e.bphT >= 0.5) || e.bphT > 3) { e.bph = 'fire'; e.bphT = 0; e.bshots = e.enr ? 5 : 2; e.bfT = 0; }
   } else {
     e.bfT -= dt;
-    if (e.bshots > 0 && e.bfT <= 0) { enemyFire(e, T, tg); e.bshots--; e.bfT = 0.6; }
+    if (e.bshots > 0 && e.bfT <= 0) { enemyFire(e, T, tg); e.bshots--; e.bfT = e.enr ? 0.4 : 0.6; }
     else if (e.bshots <= 0 && e.bfT <= 0) {
       const others = al.filter(p => p.id !== e.bpid && !isJammed(p, tnow));
       const nt = others.length ? others[Math.floor(Math.random() * others.length)] : tg;
@@ -4509,7 +4509,7 @@ function bossRockets(e, dt, best, bd) {
     if (e.agG > 0) return;
     const ad = Math.hypot(ag.x - e.x, ag.z - e.z);
     if (ad >= C.GR_RANGE) { e.agG = 1; return; }
-    e.agG = e.enr ? 4.5 : 6;
+    e.agG = e.enr ? 3.5 : 6;
     const a = Math.random() * 2 * PI, r = Math.sqrt(Math.random()) * 3;
     const tx = ag.x + Math.cos(a) * r, tz = ag.z + Math.sin(a) * r;
     const T = clamp(Math.hypot(tx - e.x, tz - e.z) / 40, 1.6, 4);
@@ -4521,8 +4521,8 @@ function bossRockets(e, dt, best, bd) {
   if (e.grT === undefined) e.grT = rand(15, 40);
   e.grT -= dt;
   if (e.grT > 0 || !best || bd >= C.GR_RANGE) return;
-  e.grT = rand(50, 70);
-  const gn = e.enr ? 5 : 3;
+  e.grT = e.enr ? rand(30, 45) : rand(50, 70);
+  const gn = e.enr ? 7 : 3;
   for (let i = 0; i < gn; i++) {
     const a = Math.random() * 2 * PI, r = Math.sqrt(Math.random()) * C.GR_SCATTER;
     const tx = best.x + Math.cos(a) * r, tz = best.z + Math.sin(a) * r;
@@ -4597,6 +4597,10 @@ function updateEnemies(dt) {
       for (const d of V.enemies.values()) if (d.esc === e.id) hdn++;
       if ((e.hdn || 0) > 0 && hdn === 0 && !e.callGo) { e.callGo = tnow + 2.0; emit(['bcall', e.id, e.x, e.z]); }
       e.hdn = hdn;
+      if (e.enr && hdn < 6 && !e.callGo) {
+        e.enT = (e.enT === undefined ? 8 : e.enT) - dt;
+        if (e.enT <= 0) { e.enT = 25; e.callGo = tnow + 2.0; emit(['bcall', e.id, e.x, e.z]); }
+      }
       if (e.callGo && tnow >= e.callGo) {
         e.callGo = 0;
         const DT = ETYPES.drone, ra = rand(0, 2 * PI);
@@ -4623,7 +4627,7 @@ function updateEnemies(dt) {
     }
     if (e.type === 'boss') bossTurret(e, dt);
     else if (best) e.ty = headingTo(best.x - e.x, best.z - e.z);
-    const spd = T.speed * dt * (e.enr ? 1.5 : 1);
+    const spd = T.speed * dt * (e.enr ? 1.8 : 1);
     if (rb) {
       const wantR = headingTo(rb.x - e.x, rb.z - e.z) + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
       const diffR = normA(wantR - e.yaw);
