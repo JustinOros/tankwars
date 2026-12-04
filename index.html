@@ -249,7 +249,7 @@ const ETYPES = {
   boss: { id: 4, hp: 12, speed: 1.6, cd: 1.3, dmg: 25, sc: 2.2, color: '#ff0044', sv: 60, range: 90, pts: 1500, turn: 80, detect: 200 }
 };
 const ETYPE_IDS = ['grunt', 'scout', 'heavy', 'arty', 'boss', 'flyer', 'drone', 'turret'];
-const FLY_Y = 18;
+const FLY_Y = 36;
 const PU = [
   { key: 'hp', label: 'HEALTH', color: '#3dff7a' },
   { key: 'rapid', label: 'RAPID FIRE', color: '#ffe14a', shots: true },
@@ -6040,7 +6040,7 @@ function syncVisuals(dt, t) {
       scene.add(m);
       droneMeshes.set(d.id, m);
     }
-    m.position.set(d.x, d.y - FLY_Y * 0.4, d.z);
+    m.position.set(d.x, d.y - 7.2, d.z);
     m.rotation.y = d.yaw;
     if (m.userData.rot) for (const bl of m.userData.rot) bl.rotation.y += dt * 40;
     aimDroneGun(m, d.gt || null, dt);
