@@ -3910,7 +3910,7 @@ function spawnWave() {
     const yaw = rand(-PI, PI);
     const id = G.nextEid++;
     let hp = T.hp + (type === 'heavy' && P >= 4 ? 1 : 0);
-    if (type === 'boss') hp = 10 + G.wave + 3 * (P - 1);
+    if (type === 'boss') hp = 2 * (10 + G.wave + 3 * (P - 1));
     V.enemies.set(id, { id, type, hp, maxhp: hp, sh: type === 'boss' ? hp : 0, msh: type === 'boss' ? hp : 0, sc: T.sc, x: pos[0], z: pos[1], yaw, ty: yaw, state: 'rot', timer: 0, targetYaw: rand(-PI, PI), cd: rand(1.5, 3.5), warned: false, stuck: 0, detourT: 0, detourDir: 1 });
     if (type === 'boss') {
       const DT = ETYPES.drone;
