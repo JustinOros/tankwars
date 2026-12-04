@@ -4020,6 +4020,11 @@ function tankMax(d) {
 }
 function lifeOf(p) { return p.ride >= 0 ? (V.players.get(p.ride) || p) : p; }
 function lifePct(p) { const o = lifeOf(p); return clamp(o.life / tankMax(o) * 100, 0, 100); }
+function crewN(d) {
+  let n = 1;
+  for (const g of V.players.values()) if (g.ride === d.id && g.alive) n++;
+  return Math.min(4, n);
+}
 function crewBuff(d) {
   let n = 0;
   for (const g of V.players.values()) if (g.ride === d.id && g.alive) n++;
@@ -4864,7 +4869,7 @@ function hostStep(dt, t) {
     p.tripleRem = p.tripleShots;
     p.homeRem = p.homeShots;
     p.shieldRem = p.shieldHp;
-    if (p.alive && p.boost && p.nitroFuel > 0) p.nitroFuel = Math.max(0, p.nitroFuel - dt);
+    if (p.alive && p.boost && p.nitroFuel > 0) p.nitroFuel = Math.max(0, p.nitroFuel - dt / crewN(p));
     p.nitroRem = p.nitroFuel;
     p.cb = p.alive && t - p.lastKill < C.COMBO_WINDOW ? p.combo : 0;
     stepDisc(p, dt, t);
