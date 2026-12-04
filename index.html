@@ -4128,8 +4128,12 @@ function hostGrenade(p, t) {
   emit(['gl', x0, z0, p.id]);
   return true;
 }
-function hurtEnemy(e, amt, floor) {
+function hurtEnemy(e, amt, floor, who) {
   if (e.dying !== undefined) return;
+  if (e.type === 'boss' && who !== undefined && who >= 0) {
+    if (e.agro !== who || !(e.agroT > now())) emit(['warn', who]);
+    e.agro = who; e.agroT = now() + 8;
+  }
   e.hitT = now();
   if (e.sh > 0) {
     const a = Math.min(amt, e.sh);
@@ -4147,7 +4151,7 @@ function grenBlast(s, t) {
     const near = e.fly ? Math.hypot(e.x - s.x, flyH(e) - s.y, e.z - s.z) < 7 : Math.hypot(e.x - s.x, e.z - s.z) < 8;
     if (!near) continue;
     const dm = e.type === 'boss' ? 3 : e.type === 'flyer' ? 3 : e.type === 'heavy' ? 2 : 99;
-    hurtEnemy(e, dm);
+    hurtEnemy(e, dm, undefined, s.own);
     emit(['dmg', e.x, e.fly ? flyH(e) : 2, e.z, Math.min(dm, 9) * 10, s.own, Math.max(0, e.hp / e.maxhp), 0, e.id]);
     if (e.hp <= 0.001) killEnemy(e, ow, t);
   }
@@ -4193,7 +4197,7 @@ function endBike(p, t, hit, stow) {
 function crashBike(p, e, t) {
   endBike(p, t, true);
   if (e.type === 'boss') {
-    hurtEnemy(e, 4);
+    hurtEnemy(e, 4, undefined, p.id);
     emit(['dmg', e.x, 3, e.z, 40, p.id, Math.max(0, e.hp / e.maxhp), 2, e.id]);
     if (e.hp <= 0.001) killEnemy(e, p, t); else emit(['spark', e.x, e.z, p.color]);
   } else { emit(['zap', e.x, e.z]); killEnemy(e, p, t); }
@@ -4242,7 +4246,7 @@ function updateWalls(t) {
       if (!touched) continue;
       if (e.type === 'boss') {
         e.wallT = t + 0.4;
-        hurtEnemy(e, 1.5, 1);
+        hurtEnemy(e, 1.5, 1, w.p.id);
         emit(['dmg', e.x, 3, e.z, 15, w.p.id, Math.max(0, e.hp / e.maxhp), 2, e.id]);
         emit(['spark', e.x, e.z, w.p.color]);
       } else { emit(['zap', e.x, e.z]); killEnemy(e, w.p, t); }
@@ -4292,7 +4296,7 @@ function stepDisc(p, dt, t) {
     const r = (ETYPES[e.type].hit || C.HIT_R * e.sc) + 0.8;
     if (segDist(e.x, e.z, ox, oz, p.dx, p.dz) < r) {
       p.dhit.add(e.id);
-      hurtEnemy(e, 1);
+      hurtEnemy(e, 1, undefined, p.id);
       emit(['dmg', p.dx, p.dy, p.dz, 10, p.id, Math.max(0, e.hp / e.maxhp), 1, e.id]);
       if (e.hp <= 0) killEnemy(e, p, t); else emit(['spark', p.dx, p.dz, p.color]);
       if (p.ds === 1) p.ds = 2;
@@ -4448,7 +4452,29 @@ function bossTurret(e, dt) {
   const sp = (e.enr ? 200 : 150) * DEG * dt;
   e.ty += clamp(normA(want - e.ty), -sp, sp);
 }
+function bossAgro(e, tnow) {
+  if (e.agro === undefined || !(e.agroT > tnow)) return null;
+  const p = V.players.get(e.agro);
+  if (!p || !p.alive || p.spec || isJammed(p, tnow)) return null;
+  return p;
+}
 function bossHunt(e, T, dt, al, tnow, best, spd) {
+  const ag = bossAgro(e, tnow);
+  if (ag) {
+    e.bpid = ag.id; e.bph = undefined;
+    const dist = Math.hypot(ag.x - e.x, ag.z - e.z);
+    const toward = headingTo(ag.x - e.x, ag.z - e.z);
+    e.tt = toward;
+    const want = toward + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
+    const diff = normA(want - e.yaw);
+    const step = T.turn * DEG * dt;
+    e.yaw += clamp(diff, -step, step);
+    if (dist > T.range * 0.45 && Math.abs(diff) < 45 * DEG) moveEnemy(e, spd);
+    if (e.stuck > 20) { e.detourT = 1.5; e.detourDir = Math.random() < 0.5 ? -1 : 1; e.stuck = 0; }
+    e.bfT = (e.bfT || 0) - dt;
+    if (e.bfT <= 0 && dist < T.range && Math.abs(normA(e.ty - toward)) < 6 * DEG) { enemyFire(e, T, ag); e.bfT = e.enr ? 0.6 : 0.9; }
+    return;
+  }
   let tg = null;
   for (const p of al) if (p.id === e.bpid && !isJammed(p, tnow)) tg = p;
   if (!tg || !e.bph) { tg = best; e.bpid = best.id; e.bph = 'walk'; e.bphT = 0; e.arc = (Math.random() < 0.5 ? -1 : 1) * rand(35, 65) * DEG; }
@@ -4477,6 +4503,21 @@ function bossHunt(e, T, dt, al, tnow, best, spd) {
   }
 }
 function bossRockets(e, dt, best, bd) {
+  const ag = bossAgro(e, now());
+  if (ag) {
+    e.agG = (e.agG === undefined ? 1.5 : e.agG) - dt;
+    if (e.agG > 0) return;
+    const ad = Math.hypot(ag.x - e.x, ag.z - e.z);
+    if (ad >= C.GR_RANGE) { e.agG = 1; return; }
+    e.agG = e.enr ? 4.5 : 6;
+    const a = Math.random() * 2 * PI, r = Math.sqrt(Math.random()) * 3;
+    const tx = ag.x + Math.cos(a) * r, tz = ag.z + Math.sin(a) * r;
+    const T = clamp(Math.hypot(tx - e.x, tz - e.z) / 40, 1.6, 4);
+    const y0 = 5, id = G.nextSid++;
+    V.shells.set(id, { id, x: e.x, y: y0, z: e.z, vx: (tx - e.x) / T, vy: (C.GR_G * T * T / 2 - y0) / T, vz: (tz - e.z) / T, life: T + 2, own: -1, et: 4, dmg: 0, gr: 1, tx, tz });
+    emit(['cannon', e.x, e.z, -1, 4]);
+    return;
+  }
   if (e.grT === undefined) e.grT = rand(15, 40);
   e.grT -= dt;
   if (e.grT > 0 || !best || bd >= C.GR_RANGE) return;
@@ -4566,7 +4607,7 @@ function updateEnemies(dt) {
       }
     }
     if (e.detourT > 0) e.detourT -= dt;
-    if (best && (bd < T.detect * (e.hlp ? 2 : 1) || last || e.hunt)) {
+    if (best && (bd < T.detect * (e.hlp ? 2 : 1) || last || e.hunt || (e.type === 'boss' && e.agroT > tnow))) {
       if (e.state !== 'hunt') { e.state = 'hunt'; if (!e.warned) { e.warned = true; emit(['warn', best.id]); } }
     } else if (e.state === 'hunt') { e.state = 'rot'; e.targetYaw = rand(-PI, PI); }
     let rb = null;
@@ -4769,7 +4810,7 @@ function updateShells(dt, t) {
           else if (s.y > (e.type === 'boss' ? 12 : 4)) continue;
           if (segDist(e.x, e.z, ox, oz, s.x, s.z) < (ETYPES[e.type].hit || C.HIT_R * e.sc)) {
             gone = true;
-            hurtEnemy(e, s.pw || 1);
+            hurtEnemy(e, s.pw || 1, undefined, s.own);
             emit(['dmg', s.x, clamp(s.y, 1, 14), s.z, Math.round((s.pw || 1) * 10), s.own, Math.max(0, e.hp / e.maxhp), 0, e.id]);
             if (e.hp <= 0.001) killEnemy(e, V.players.get(s.own), t);
             else emit(['spark', s.x, s.z]);
