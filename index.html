@@ -208,6 +208,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div class="srow"><label>Sound effects volume <span id="sfxVal">50%</span></label><input id="sfxIn" type="range" min="0" max="100" step="1"></div>
 <div class="srow"><label>Aim sensitivity <span id="sensVal">100%</span></label><input id="sensIn" type="range" min="25" max="300" step="5"></div>
 <div class="srow"><label>Controller rumble <span id="rumbleVal">On</span></label><input id="rumbleIn" type="range" min="0" max="1" step="1"></div>
+<div class="srow"><label>LED whip <span id="whipVal">On</span></label><input id="whipIn" type="range" min="0" max="1" step="1"></div>
 <div class="srow"><label>Night mode <span id="nightVal">Off</span></label><input id="nightIn" type="range" min="0" max="1" step="1"></div>
 <div class="srow"><label>Crosshair color <span id="xhcVal">White</span></label><input id="xhcIn" type="range" min="0" max="7" step="1"></div>
 <div id="settingsHint"></div>
@@ -2294,9 +2295,9 @@ function buildWhips(g, accent) {
 function configWhips(m, cols) {
   const W = m.userData.whips;
   if (!W) return;
-  let nf = 1;
-  try { if (settings.night) nf = 0.25; } catch (err) { nf = 1; }
-  const key = cols.join(',') + '|' + nf;
+  let nf = 1, wo = 1;
+  try { if (settings.night) nf = 0.25; if (!settings.whip) wo = 0; } catch (err) { nf = 1; wo = 1; }
+  const key = cols.join(',') + '|' + nf + '|' + wo;
   if (W.cfg === key) return;
   W.cfg = key;
   const n = cols.length;
@@ -2305,6 +2306,7 @@ function configWhips(m, cols) {
     : n === 2 ? [[0, -1, cols[0]], [3, 1, cols[1]]]
     : [[0, -1, cols[0]]];
   for (const w of W.list) { w.shown = false; w.g.visible = false; }
+  if (!wo) return;
   for (const [idx, side, col] of slots) {
     const w = W.list[idx], acc = new THREE.Color(col);
     w.shown = true; w.g.visible = true; w.side = side;
@@ -3057,7 +3059,7 @@ let isHost = false, myId = 0, peer = null, conn = null, G = null, lobbyCode = ''
 let started = false;
 const conns = new Map();
 const me = () => V.players.get(myId);
-const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', ''), music: clamp(+store.get('tw_music', '25') || 0, 0, 100), sfx: clamp(+store.get('tw_sfx', '50') || 0, 0, 100), sens: clamp(+store.get('tw_sens', '100') || 100, 25, 300), rumble: store.get('tw_rumble', '1') === '1' ? 1 : 0, xhc: clamp(+store.get('tw_xhc', '0') || 0, 0, 7), night: store.get('tw_night', '1') === '1' ? 1 : 0 };
+const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', ''), music: clamp(+store.get('tw_music', '25') || 0, 0, 100), sfx: clamp(+store.get('tw_sfx', '50') || 0, 0, 100), sens: clamp(+store.get('tw_sens', '100') || 100, 25, 300), rumble: store.get('tw_rumble', '1') === '1' ? 1 : 0, xhc: clamp(+store.get('tw_xhc', '0') || 0, 0, 7), night: store.get('tw_night', '1') === '1' ? 1 : 0, whip: store.get('tw_whip', '1') === '1' ? 1 : 0 };
 const XH_COLORS = [['White', '#e8ffff'], ['Cyan', '#00e5ff'], ['Green', '#3dff7a'], ['Yellow', '#ffe600'], ['Orange', '#ff9a1a'], ['Red', '#ff3b3b'], ['Pink', '#ff4fd8'], ['Purple', '#b24dff']];
 if (!COLORS.includes(settings.color)) settings.color = COLORS[Math.floor(Math.random() * COLORS.length)];
 
@@ -6626,6 +6628,13 @@ $('nightIn').addEventListener('input', () => {
   settings.night = +$('nightIn').value ? 1 : 0;
   store.set('tw_night', String(settings.night));
   applyNight();
+});
+$('whipIn').value = settings.whip;
+$('whipVal').textContent = settings.whip ? 'On' : 'Off';
+$('whipIn').addEventListener('input', () => {
+  settings.whip = +$('whipIn').value ? 1 : 0;
+  store.set('tw_whip', String(settings.whip));
+  $('whipVal').textContent = settings.whip ? 'On' : 'Off';
 });
 function applyXhColor() {
   const c = XH_COLORS[settings.xhc] || XH_COLORS[0];
