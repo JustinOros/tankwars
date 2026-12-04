@@ -4392,10 +4392,10 @@ function updateDrone(e, T, dt, best, bd, last) {
   if (e.esc !== undefined) {
     const eb = V.enemies.get(e.esc);
     if (!eb) e.esc = undefined;
-    else { const ea = now() * 0.7 + e.id; escW = headingTo(eb.x + Math.cos(ea) * 16 * e.orb - e.x, eb.z + Math.sin(ea) * 16 - e.z); }
+    else if (!e.hunt) { const ea = now() * 0.7 + e.id; escW = headingTo(eb.x + Math.cos(ea) * 16 * e.orb - e.x, eb.z + Math.sin(ea) * 16 - e.z); }
   }
   const dk = e.hlp ? 2 : 1;
-  if (best && (bd < T.detect * dk || last)) {
+  if (best && (bd < T.detect * dk || last || e.hunt)) {
     if (!e.warned) { e.warned = true; emit(['warn', best.id]); }
     const to = headingTo(best.x - e.x, best.z - e.z);
     if (bd > T.keep + 10) want = to;
@@ -4561,12 +4561,12 @@ function updateEnemies(dt) {
         const DT = ETYPES.drone, ra = rand(0, 2 * PI);
         for (let k = 0; k < 3; k++) {
           const ka = ra + k * 2 * PI / 3, did = G.nextEid++;
-          V.enemies.set(did, { id: did, type: 'drone', fly: true, hp: DT.hp, maxhp: DT.hp, sc: DT.sc, x: e.x + Math.cos(ka) * 16, z: e.z + Math.sin(ka) * 16, yaw: ka, ty: ka, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: k % 2 ? -1 : 1, cd: rand(2, 4), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1, esc: e.id, hlp: 1, alt: 110 });
+          V.enemies.set(did, { id: did, type: 'drone', fly: true, hp: DT.hp, maxhp: DT.hp, sc: DT.sc, x: e.x + Math.cos(ka) * 16, z: e.z + Math.sin(ka) * 16, yaw: ka, ty: ka, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: k % 2 ? -1 : 1, cd: rand(2, 4), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1, esc: e.id, hlp: 1, hunt: 1, alt: 110 });
         }
       }
     }
     if (e.detourT > 0) e.detourT -= dt;
-    if (best && (bd < T.detect * (e.hlp ? 2 : 1) || last)) {
+    if (best && (bd < T.detect * (e.hlp ? 2 : 1) || last || e.hunt)) {
       if (e.state !== 'hunt') { e.state = 'hunt'; if (!e.warned) { e.warned = true; emit(['warn', best.id]); } }
     } else if (e.state === 'hunt') { e.state = 'rot'; e.targetYaw = rand(-PI, PI); }
     let rb = null;
