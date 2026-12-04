@@ -4848,7 +4848,7 @@ function updatePickups(dt, t) {
       if (pk.type === 0) { const tp = lifeOf(p); if (tp.life >= tankMax(tp)) continue; tp.life = Math.min(tankMax(tp), tp.life + 50); }
       else if (pk.type === 1) p.rapidShots = (p.rapidShots || 0) + C.RAPID_SHOTS;
       else if (pk.type === 2) p.tripleShots = (p.tripleShots || 0) + C.TRIPLE_SHOTS;
-      else if (pk.type === 3) p.shieldHp = (p.shieldHp || 0) + C.SHIELD_HP;
+      else if (pk.type === 3) p.shieldHp = C.SHIELD_HP;
       else if (pk.type === 4) p.nitroFuel = (p.nitroFuel || 0) + C.NITRO_TIME;
       else if (pk.type === 6) {
         const f = fwd(p.yaw), od = V.drones.get(p.id);
