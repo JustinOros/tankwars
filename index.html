@@ -6279,6 +6279,23 @@ function drawRadar(dt) {
     else { radar.beginPath(); radar.arc(cx + sx, cy + sy, size, 0, 2 * PI); radar.fill(); }
   };
   for (const e of V.enemies.values()) dot(e, ETYPES[e.type].color, e.type === 'boss' ? 5 : 3);
+  if (V.enemies.size >= 1 && V.enemies.size <= 3) {
+    const pu = 0.65 + 0.35 * Math.sin(now() * 6);
+    for (const e of V.enemies.values()) {
+      const dx = e.x - p.x, dz = e.z - p.z;
+      if (Math.hypot(dx, dz) <= radarRange) continue;
+      const sx = (dx * r[0] + dz * r[1]), sy = -(dx * f[0] + dz * f[1]);
+      const an = Math.atan2(sy, sx), rr = R - 4;
+      const ax = cx + Math.cos(an) * rr, ay = cy + Math.sin(an) * rr;
+      radar.save();
+      radar.translate(ax, ay); radar.rotate(an);
+      radar.globalAlpha = pu;
+      radar.fillStyle = ETYPES[e.type].color;
+      radar.shadowColor = ETYPES[e.type].color; radar.shadowBlur = 8;
+      radar.beginPath(); radar.moveTo(7, 0); radar.lineTo(-5, -6); radar.lineTo(-2, 0); radar.lineTo(-5, 6); radar.closePath(); radar.fill();
+      radar.restore();
+    }
+  }
   for (const q of V.players.values()) if (q !== p && q.alive && q.ride < 0) dot(q, q.color, 3.2, true);
   if (p.foot) dot({ x: p.px, z: p.pz }, p.color, 4.2, true);
   if (Math.floor(now() * 3) % 2 === 0) for (const q of V.players.values()) if (q.down && q !== p) {
