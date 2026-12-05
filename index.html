@@ -4585,7 +4585,8 @@ function updateEnemies(dt) {
     G.lastNit = true;
     for (const p of V.players.values()) {
       if (!p.alive || p.spec) continue;
-      p.nitroFuel = Math.max(p.nitroFuel || 0, C.NITRO_TIME);
+      if (p.nitroFuel > 0) continue;
+      p.nitroFuel = C.NITRO_TIME;
       emit(['pick', p.id, 4]);
     }
   }
@@ -4947,7 +4948,7 @@ function hostStep(dt, t) {
     p.tripleRem = p.tripleShots;
     p.homeRem = p.homeShots;
     p.shieldRem = p.shieldHp;
-    if (p.alive && p.boost && p.nitroFuel > 0) p.nitroFuel = Math.max(0, p.nitroFuel - dt / crewN(p));
+    if (p.alive && p.boost && p.nitroFuel > 0 && !(G.lastNit && V.enemies.size === 1)) p.nitroFuel = Math.max(0, p.nitroFuel - dt / crewN(p));
     p.nitroRem = p.nitroFuel;
     p.cb = p.alive && t - p.lastKill < C.COMBO_WINDOW ? p.combo : 0;
     stepDisc(p, dt, t);
@@ -6261,8 +6262,9 @@ function drawRadar(dt) {
   radar.beginPath(); radar.moveTo(cx, cy); radar.lineTo(cx + Math.cos(radarSweep) * R, cy + Math.sin(radarSweep) * R); radar.stroke();
   radar.shadowBlur = 0;
   const f = fwd(p.yaw), r = [Math.cos(p.yaw), -Math.sin(p.yaw)];
-  const wideR = V.enemies.size === 1;
-  radarRange += (C.RADAR * (wideR ? 2 : 1) - radarRange) * Math.min(1, dt * 4);
+  const rm = V.enemies.size >= 1 && V.enemies.size <= 3 ? 5 - V.enemies.size : 1;
+  const wideR = rm > 1;
+  radarRange += (C.RADAR * rm - radarRange) * Math.min(1, dt * 4);
   const dot = (o, col, size, sq) => {
     const dx = o.x - p.x, dz = o.z - p.z;
     if (Math.hypot(dx, dz) > radarRange) return;
@@ -6286,7 +6288,7 @@ function drawRadar(dt) {
   }
   radar.fillStyle = '#ffffff';
   radar.fillRect(cx - 3.5, cy - 3.5, 7, 7);
-  if (wideR) { radar.fillStyle = '#ffb000'; radar.font = 'bold 11px monospace'; radar.textAlign = 'center'; radar.fillText('2x RANGE', cx, cy + R - 6); }
+  if (wideR) { radar.fillStyle = '#ffb000'; radar.font = 'bold 11px monospace'; radar.textAlign = 'center'; radar.fillText(rm + 'x RANGE', cx, cy + R - 6); }
 }
 
 function updateHud(dt) {
