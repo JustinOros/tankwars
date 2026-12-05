@@ -5117,7 +5117,12 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); input.mouse = false; input.rmb = false; });
 addEventListener('contextmenu', e => { if (mode === 'game') e.preventDefault(); });
-document.addEventListener('mousemove', e => { if (locked()) { input.dx += e.movementX; input.dy += e.movementY; } });
+let lockAt = 0;
+document.addEventListener('mousemove', e => {
+  if (!locked() || performance.now() - lockAt < 120) return;
+  if (Math.abs(e.movementX) > 220 || Math.abs(e.movementY) > 220) return;
+  input.dx += e.movementX; input.dy += e.movementY;
+});
 canvas.addEventListener('mousedown', e => {
   if (mode !== 'game' || isTouch) return;
   padMode = false;
@@ -5127,7 +5132,7 @@ canvas.addEventListener('mousedown', e => {
   requestRespawn();
 });
 addEventListener('mouseup', e => { if (e.button === 0) input.mouse = false; if (e.button === 2) input.rmb = false; });
-document.addEventListener('pointerlockchange', () => { input.mouse = false; input.rmb = false; keys.clear(); });
+document.addEventListener('pointerlockchange', () => { lockAt = performance.now(); input.dx = 0; input.dy = 0; input.mouse = false; input.rmb = false; keys.clear(); });
 $('paused').addEventListener('mousedown', e => { if (e.target.tagName !== 'BUTTON') { paused = false; padMode = false; tryLock(); } });
 $('paused').addEventListener('touchstart', e => { if (e.target.tagName !== 'BUTTON') { paused = false; e.currentTarget.classList.add('hidden'); } });
 
