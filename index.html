@@ -246,12 +246,13 @@ const ETYPES = {
   arty: { id: 3, hp: 1, speed: 1.5, cd: 4, dmg: 30, sc: 1.76, color: '#c8102e', sv: 38, range: 140, pts: 250, turn: 70, detect: 140, keep: 90 },
   flyer: { id: 5, hp: 5, speed: 3.5, cd: 2.8, dmg: 50, sc: 1.4, color: '#ff5a1a', sv: 55, range: 190, pts: 400, turn: 40, detect: 230, keep: 100, fly: true, hit: 14 },
   drone: { id: 6, hp: 1, speed: 9, cd: 3.2, dmg: 3, sc: 1, color: '#ff7a00', sv: 80, range: 70, pts: 200, turn: 130, detect: 120, keep: 32, fly: true, drone: true, hit: 2.6 },
+  snitch: { id: 8, hp: 2, speed: 16, cd: 99, dmg: 0, sc: 1, color: '#c66bff', sv: 0, range: 0, pts: 250, turn: 120, detect: 110, fly: true, snitch: true, hit: 4.2 },
   turret: { id: 7, hp: 1, speed: 0, cd: 2.4, dmg: 4, sc: 1, color: '#ffd21a', sv: 90, range: 100, pts: 200, turn: 0, detect: 110, hit: 1.7, turret: true },
   boss: { id: 4, hp: 12, speed: 1.6, cd: 1.3, dmg: 25, sc: 2.2, color: '#ff0044', sv: 60, range: 90, pts: 1500, turn: 80, detect: 200 }
 };
-const ETYPE_IDS = ['grunt', 'scout', 'heavy', 'arty', 'boss', 'flyer', 'drone', 'turret'];
-const FLY_Y = 36, DRONE_Y = 18;
-const flyH = e => (e.type === 'drone' ? DRONE_Y : FLY_Y);
+const ETYPE_IDS = ['grunt', 'scout', 'heavy', 'arty', 'boss', 'flyer', 'drone', 'turret', 'snitch'];
+const FLY_Y = 36, DRONE_Y = 18, SNITCH_Y = 27;
+const flyH = e => (e.type === 'drone' ? DRONE_Y : e.type === 'snitch' ? (e.alt || SNITCH_Y) : FLY_Y);
 const PU = [
   { key: 'hp', label: 'HEALTH', color: '#3dff7a' },
   { key: 'rapid', label: 'RAPID FIRE', color: '#ffe14a', shots: true },
@@ -374,6 +375,29 @@ const Aud = {
     s.connect(g);
     g.connect(this.sfxGain);
     s.start();
+  },
+  snPing(v) {
+    this.tone(1400, 0.12, 'sine', 0.16 * v, 2100);
+    setTimeout(() => this.tone(2100, 0.18, 'sine', 0.16 * v, 2800), 130);
+  },
+  snSiren(v, secs) {
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = 'square';
+    for (let k = 0; k * 0.4 < secs; k++) {
+      o.frequency.setValueAtTime(650, t0 + k * 0.4);
+      o.frequency.linearRampToValueAtTime(1150, t0 + k * 0.4 + 0.2);
+      o.frequency.linearRampToValueAtTime(650, t0 + k * 0.4 + 0.4);
+    }
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.07 * v, t0 + 0.1);
+    g.gain.setValueAtTime(0.07 * v, t0 + secs - 0.6);
+    g.gain.linearRampToValueAtTime(0.0001, t0 + secs);
+    o.connect(g);
+    g.connect(this.sfxGain);
+    o.start();
+    o.stop(t0 + secs + 0.05);
   },
   tone(f, d = 0.15, type = 'square', v = 0.12, f2 = 0) {
     if (!this.ctx) return;
@@ -1090,6 +1114,54 @@ function buildDrone(accent) {
   addG(new THREE.BoxGeometry(1.3, 0.3, 0.7), 0, 0, 0);
   g.userData = { mats, lineM, glowM, baseC: new THREE.Color(accent), fly: true, rot, gun, gunYaw: 0, gunPitch: 0 };
   return g;
+}
+function buildSnitch(accent) {
+  const g = new THREE.Group();
+  const mats = [];
+  const reg = m => { mats.push(m); return m; };
+  const bodyM = reg(new THREE.MeshLambertMaterial({ color: 0x0a0f18, transparent: true }));
+  const lineM = reg(new THREE.LineBasicMaterial({ color: accent, transparent: true }));
+  const glowM = reg(new THREE.MeshBasicMaterial({ color: accent, transparent: true }));
+  const add = (geo, x, y, z, mat) => {
+    const m = new THREE.Mesh(geo, mat || bodyM);
+    m.position.set(x, y, z);
+    g.add(m);
+    if (!mat) {
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineM);
+      e.position.set(x, y, z);
+      g.add(e);
+    }
+    return m;
+  };
+  add(new THREE.CylinderGeometry(2.6, 3.2, 0.7, 16), 0, 0, 0);
+  add(new THREE.CylinderGeometry(1.6, 2.4, 0.5, 16), 0, -0.55, 0);
+  add(new THREE.SphereGeometry(1.35, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0.35, 0);
+  add(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 6), 0, 2.3, 0);
+  add(new THREE.SphereGeometry(0.22, 10, 8), 0, 3.5, 0, reg(new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true })));
+  add(new THREE.SphereGeometry(0.7, 14, 10), 0, -0.95, 0, reg(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true })));
+  const lights = [];
+  for (let k = 0; k < 12; k++) {
+    const a = k / 12 * Math.PI * 2;
+    const lm = reg(new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true }));
+    add(new THREE.SphereGeometry(0.2, 8, 6), Math.cos(a) * 3.0, 0.1, Math.sin(a) * 3.0, lm);
+    lights.push(lm);
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.09, 6, 40), glowM);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -0.1;
+  g.add(ring);
+  const coneM = reg(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(9, 24, 24, 1, true), coneM);
+  cone.position.y = -13;
+  g.add(cone);
+  g.userData = { mats, lineM, glowM, baseC: new THREE.Color(accent), fly: true, snLights: lights, snCone: cone, coneM, coneBase: 0.12, rot: null };
+  return g;
+}
+function animSnitch(m, t, dt) {
+  const u = m.userData;
+  const ph = Math.floor(t * 7);
+  for (let i = 0; i < u.snLights.length; i++) u.snLights[i].color.setHex((i + ph) % 2 ? 0xff2a2a : 0x2a6aff);
+  u.snCone.rotation.y += dt * 1.2;
 }
 const bdParts = [];
 const bdBooms = [];
@@ -3714,6 +3786,8 @@ function handleEvent(e) {
     if (e[1] === myId) rumble(90, 0.5, 0.9);
   }
   else if (k === 'shield') { const shp = V.players.get(e[1]); if (shp) shp.shT = now(); if (e[1] === myId) rumble(130, 0.2, 0.5); spawnBoom(e[2], e[3], 1, 0.3, (V.players.get(e[1]) || {}).color); if (e[1] === myId) Aud.tone(900, 0.12, 'sine', 0.15, 400); }
+  else if (k === 'snping') { const sw = me(); const sd = sw ? Math.hypot(sw.x - e[2], sw.z - e[3]) : 999; if (sd < 160) Aud.snPing(clamp(1 - sd / 160, 0.2, 1)); if (e[4] === myId) toast('SNITCH SPOTTED YOU', '#c66bff'); }
+  else if (k === 'snalarm') { const sw = me(); const sd = sw ? Math.hypot(sw.x - e[2], sw.z - e[3]) : 999; if (sd < 260) Aud.snSiren(clamp(1 - sd / 260, 0.25, 1), 6.5); if (e[4] === myId) toast('SNITCH ALERTED THE ENEMIES', '#ff5a2d'); }
   else if (k === 'warn') { const wp = me(); if (e[1] === myId && wp && !wp.foot && !radarCause && now() - lastWarn >= 10) { lastWarn = now(); Aud.play('warn', 1); } }
   else if (k === 'hit') { if (e[1] === myId) { flash(); shake = Math.max(shake, 0.9); rumble(320, 1, 0.8); } }
   else if (k === 'pick') {
@@ -3946,6 +4020,14 @@ function spawnWave() {
     const yaw = rand(-PI, PI);
     const id = G.nextEid++;
     V.enemies.set(id, { id, type: 'drone', fly: true, hp: T.hp, maxhp: T.hp, sc: T.sc, x: pos[0], z: pos[1], yaw, ty: yaw, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: Math.random() < 0.5 ? -1 : 1, cd: rand(2, 4), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1 });
+  }
+  if (G.wave >= 3) {
+    const ns = G.wave >= 8 ? 2 : 1;
+    for (let i = 0; i < ns; i++) {
+      const T = ETYPES.snitch, ang = rand(0, 2 * PI), rad = C.SPAWN_MAX + rand(60, 140);
+      const id = G.nextEid++, yaw = rand(-PI, PI);
+      V.enemies.set(id, { id, type: 'snitch', fly: true, hp: T.hp, maxhp: T.hp, sc: T.sc, x: cx + Math.cos(ang) * rad, z: cz + Math.sin(ang) * rad, yaw, ty: yaw, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: 1, cd: 99, burst: 0, bt: 0, warned: true, stuck: 0, detourT: 0, detourDir: 1, alt: SNITCH_Y, sn: 'patrol' });
+    }
   }
   if (G.wave >= 2) {
     let tall = obs.filter(o => !o.k && o.h >= 10);
@@ -4388,6 +4470,79 @@ function droneFire(e, T, tg) {
   V.shells.set(id, { id, x: e.x, y: DRONE_Y - 0.5, z: e.z, vx: dx / d * T.sv, vy: (C.SHELL_Y + (tg.foot && !boxUnder(tg) ? 0 : tg.y || 0) - DRONE_Y + 0.5) * T.sv / d, vz: dz / d * T.sv, life: C.SHELL_LIFE, own: -1, et: T.id, dmg: T.dmg, ob: boxUnder(tg) });
   emit(['cannon', e.x, e.z, -1, T.id]);
 }
+function snAlert(e, tg, tnow) {
+  for (const o of V.enemies.values()) {
+    if (o === e || o.dying !== undefined || o.type === 'snitch') continue;
+    if (Math.hypot(o.x - tg.x, o.z - tg.z) <= 340) { o.snT = tnow + 25; o.snP = tg.id; }
+  }
+}
+function updateSnitch(e, T, dt, al, tnow) {
+  if (!e.sn) { e.sn = 'patrol'; e.alt = SNITCH_Y; }
+  const setAlt = (target, rate) => { e.alt += clamp(target - e.alt, -rate * dt, rate * dt); };
+  const steer = (tx, tz, spd) => {
+    const to = headingTo(tx - e.x, tz - e.z);
+    const step = T.turn * DEG * dt;
+    e.yaw += clamp(normA(to - e.yaw), -step, step);
+    const f = fwd(e.yaw);
+    e.x += f[0] * spd * dt; e.z += f[1] * spd * dt;
+    e.ty = e.yaw;
+  };
+  if (e.sn === 'patrol') {
+    setAlt(SNITCH_Y, 12);
+    if (!e.hasW || Math.hypot(e.wx - e.x, e.wz - e.z) < 25 || tnow > (e.wUntil || 0)) {
+      const ref = al.length ? al[Math.floor(Math.random() * al.length)] : { x: e.x, z: e.z };
+      const a = rand(0, 2 * PI), r = rand(60, 420);
+      e.wx = ref.x + Math.cos(a) * r; e.wz = ref.z + Math.sin(a) * r;
+      e.hasW = true; e.wUntil = tnow + 14;
+    }
+    steer(e.wx, e.wz, T.speed);
+    for (const p of al) {
+      if (p.ride >= 0 || p.spec) continue;
+      if (Math.hypot(p.x - e.x, p.z - e.z) < T.detect) {
+        e.sn = 'confirm'; e.tgt = p.id; e.ct = 0;
+        emit(['snping', e.id, e.x, e.z, p.id]);
+        break;
+      }
+    }
+    return;
+  }
+  if (e.sn === 'confirm') {
+    const tg = V.players.get(e.tgt);
+    if (!tg || !tg.alive || tg.spec) { e.sn = 'patrol'; e.hasW = false; return; }
+    const a = tnow * 0.6 + e.id;
+    const hx = tg.x + Math.cos(a) * 12, hz = tg.z + Math.sin(a) * 12;
+    const dist = Math.hypot(hx - e.x, hz - e.z);
+    setAlt(9, 14);
+    const spd = Math.min(T.speed * 1.7, 4 + dist * 2.5);
+    if (dist > 1.5) {
+      const to = headingTo(hx - e.x, hz - e.z);
+      const f = fwd(to);
+      const mv = Math.min(spd * dt, dist);
+      e.x += f[0] * mv; e.z += f[1] * mv;
+    }
+    const face = headingTo(tg.x - e.x, tg.z - e.z);
+    e.yaw += clamp(normA(face - e.yaw), -T.turn * DEG * dt, T.turn * DEG * dt);
+    e.ty = e.yaw;
+    if (dist < 8 && e.alt < 12) e.ct += dt;
+    if (e.ct >= 3) {
+      e.sn = 'flee'; e.ft = 0; e.at = 0;
+      const dx = e.x - tg.x, dz = e.z - tg.z, d = Math.max(1, Math.hypot(dx, dz));
+      e.fx = dx / d; e.fz = dz / d;
+      emit(['snalarm', e.id, e.x, e.z, tg.id]);
+    }
+    return;
+  }
+  e.ft += dt;
+  setAlt(46, 12);
+  steer(e.x + e.fx * 100, e.z + e.fz * 100, 34);
+  e.at -= dt;
+  if (e.at <= 0) {
+    e.at = 1;
+    const tg = V.players.get(e.tgt);
+    if (tg && tg.alive) snAlert(e, tg, tnow);
+  }
+  if (e.ft >= 7) V.enemies.delete(e.id);
+}
 function updateDrone(e, T, dt, best, bd, last) {
   if (best) e.ty = headingTo(best.x - e.x, best.z - e.z);
   let want;
@@ -4597,8 +4752,10 @@ function updateEnemies(dt) {
     const T = ETYPES[e.type];
     let best = null, bd = 1e9;
     for (const p of al) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (d > 8 && isJammed(p, tnow)) continue; if (d < bd) { bd = d; best = p; } }
+    if (e.snT > tnow && !T.snitch) { const sp = V.players.get(e.snP); if (sp && sp.alive && !sp.spec) { best = sp; bd = Math.hypot(sp.x - e.x, sp.z - e.z); } }
     e.cd -= dt;
     if (e.dying !== undefined) { if (tnow - e.dying >= 4.8) finishBoss(e); continue; }
+    if (T.snitch) { updateSnitch(e, T, dt, al, tnow); continue; }
     if (T.turret) { updateTurret(e, T, dt, best, bd); continue; }
     if (e.type === 'boss') {
       if (!e.enr && e.hp <= e.maxhp * 0.5) { e.enr = 1; emit(['enr', e.id, e.x, e.z]); }
@@ -4622,7 +4779,7 @@ function updateEnemies(dt) {
       }
     }
     if (e.detourT > 0) e.detourT -= dt;
-    if (best && (bd < T.detect * (e.hlp ? 2 : 1) || last || e.hunt || (e.type === 'boss' && e.agroT > tnow))) {
+    if (best && (bd < T.detect * (e.hlp ? 2 : 1) || last || e.hunt || e.snT > tnow || (e.type === 'boss' && e.agroT > tnow))) {
       if (e.state !== 'hunt') { e.state = 'hunt'; if (!e.warned) { e.warned = true; emit(['warn', best.id]); } }
     } else if (e.state === 'hunt') { e.state = 'rot'; e.targetYaw = rand(-PI, PI); }
     let rb = null;
@@ -4633,7 +4790,8 @@ function updateEnemies(dt) {
     }
     if (T.fly) {
       if (rb) { e.wx = rb.x; e.wz = rb.z; e.hasW = true; e.wTrack = false; e.burst = 0; if (T.drone) updateDrone(e, T, dt, null, 1e9, false); else updateFlyer(e, T, dt, null, 1e9, false); continue; }
-      if (T.drone) updateDrone(e, T, dt, best, bd, last); else updateFlyer(e, T, dt, best, bd, last);
+      const lk = last || e.snT > tnow;
+      if (T.drone) updateDrone(e, T, dt, best, bd, lk); else updateFlyer(e, T, dt, best, bd, lk);
       continue;
     }
     if (e.type === 'boss') bossTurret(e, dt);
@@ -5283,7 +5441,7 @@ function computeAim(p) {
   if (dy < -1e-4) best = Math.min(best, -oy / dy);
   for (const e of V.enemies.values()) {
     const T = ETYPES[e.type];
-    const cyE = (e.y || 0) + (e.alt || 0) + (T.fly ? flyH(e) : T.turret ? 1.9 : e.type === 'boss' ? 5 : 1.6);
+    const cyE = (e.y || 0) + (T.snitch ? 0 : (e.alt || 0)) + (T.fly ? flyH(e) : T.turret ? 1.9 : e.type === 'boss' ? 5 : 1.6);
     const rr = (T.hit || 2.2) * (T.fly ? 1 : (e.sc || 1)) + 0.4;
     const lx = e.x - ox, ly = cyE - oy, lz = e.z - oz;
     const tc = lx * dx + ly * dy + lz * dz;
@@ -5900,9 +6058,9 @@ function syncVisuals(dt, t) {
     let m = tanks.get(key);
     const T = ETYPES[e.type];
     if (!m) {
-      m = T.turret ? buildTurret(T.color) : T.drone ? buildDrone(T.color) : T.fly ? buildFlyer(T.color, T.sc) : e.type === 'boss' ? buildBoss(T.color, T.sc) : buildTank(T.color, T.sc);
+      m = T.turret ? buildTurret(T.color) : T.snitch ? buildSnitch(T.color) : T.drone ? buildDrone(T.color) : T.fly ? buildFlyer(T.color, T.sc) : e.type === 'boss' ? buildBoss(T.color, T.sc) : buildTank(T.color, T.sc);
       if (e.maxhp > 1) addHealthBar(m);
-      if (T.fly && m.userData.bar) m.userData.bar.position.y = flyH(e) + 3.6;
+      if (T.fly && m.userData.bar) m.userData.bar.position.y = T.snitch ? 4.8 : flyH(e) + 3.6;
       if (e.type === 'boss' && m.userData.bar) m.userData.bar.position.y = 6.4;
       scene.add(m);
       tanks.set(key, m);
@@ -5914,10 +6072,11 @@ function syncVisuals(dt, t) {
     m.visible = d < vr;
     const op = d > vr - 20 ? clamp((vr - d) / 20, 0, 1) : 1;
     for (const mt of m.userData.mats) mt.opacity = op;
-    m.position.set(e.x, T.fly ? Math.sin(t * 1.4 + e.id) * 0.6 + (e.alt || 0) - (T.drone ? 0 : FLY_Y * (m.scale.y - 1)) : T.turret ? (e.y || 0) : 0, e.z);
+    m.position.set(e.x, T.fly ? Math.sin(t * 1.4 + e.id) * 0.6 + (e.alt || 0) - (T.drone || T.snitch ? 0 : FLY_Y * (m.scale.y - 1)) : T.turret ? (e.y || 0) : 0, e.z);
     m.rotation.y = e.yaw;
     if (m.userData.rot) for (const bl of m.userData.rot) bl.rotation.y += dt * 40;
-    if (T.fly) updateFlyerLights(m, t, e.id, dt);
+    if (T.snitch) animSnitch(m, t, dt);
+    else if (T.fly) updateFlyerLights(m, t, e.id, dt);
     if (T.drone || (T.fly && m.userData.gun)) {
       let bp = null, bdd = T.detect;
       for (const q of V.players.values()) {
