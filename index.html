@@ -125,6 +125,16 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #jamHud{position:absolute;right:24px;bottom:26px;display:none;font-size:14px;color:#ff9a3d;padding:4px 10px;border:1px solid currentColor;background:#00101acc;text-shadow:0 0 8px currentColor;box-shadow:0 0 10px currentColor}
 #modeHint{position:absolute;left:76px;bottom:24px;font-size:13px;color:#8fd7e6;opacity:.85;text-shadow:0 0 6px #000}
 #runBtn{right:122px;bottom:20px;width:64px;height:64px;background:#00a8ff55;font-size:13px}
+#cartBtn{position:absolute;left:12px;top:132px;pointer-events:auto;cursor:pointer!important;display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:15px;border:1px solid #ffb000aa;background:#00101acc;color:#ffb000;text-shadow:0 0 8px #ffb000;box-shadow:0 0 10px #ffb00055;border-radius:6px}
+#cartBtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#shop{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;gap:12px;background:#01060cee;padding:20px;text-align:center}
+#shopPts{font-size:22px;color:#ffb000;text-shadow:0 0 10px #ffb000}
+.shopRow{display:flex;align-items:center;justify-content:space-between;gap:14px;width:min(420px,90vw);padding:10px 14px;border:1px solid #00e5ff55;background:#00101acc;text-align:left}
+.shopRow b{display:block;font-size:17px;color:#e8ffff}
+.shopRow small{color:#8fd7e6;font-size:12px}
+.shopRow button{cursor:pointer!important;min-width:104px;font-size:15px;padding:8px 10px}
+.shopRow button.no{opacity:.4}
+@media (max-height:620px){#shop{gap:6px;padding:10px}#shop h2{margin:0;font-size:18px}.shopRow{padding:4px 12px}.shopRow b{font-size:15px}.shopRow button{padding:5px 8px}}
 .cog{position:fixed;left:12px;bottom:12px;z-index:25;width:44px;height:44px;padding:0;font-size:24px;line-height:1;border-radius:50%;display:flex;align-items:center;justify-content:center}
 #settings{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#01060cee;padding:20px;text-align:center}
 .srow{display:flex;flex-direction:column;gap:6px;width:min(340px,86vw);text-align:left}
@@ -180,6 +190,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="modeHint"></div>
 <div id="jamHud"></div>
 <div id="codeBar"><span>CODE</span><span id="hudCode">----</span><button id="hudCopy" title="Copy invite link"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+<button id="cartBtn" class="hidden"><svg viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 7H6"/></svg><span id="cartPts">0</span></button>
 <div id="toast"></div>
 <div id="pus"></div>
 <div id="bikeTimer"><div id="bikeTxt"></div><div id="bikeBar"></div></div>
@@ -215,6 +226,13 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <button id="settingsDone" class="big">DONE</button>
 </div>
 
+<div id="shop" class="hidden">
+<h2>PERK SHOP</h2>
+<div id="shopPts">0 pts</div>
+<div id="shopList"></div>
+<button id="shopDone" class="big">DONE</button>
+</div>
+
 <script type="module">
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -247,10 +265,11 @@ const ETYPES = {
   flyer: { id: 5, hp: 5, speed: 3.5, cd: 2.8, dmg: 50, sc: 1.4, color: '#ff5a1a', sv: 55, range: 190, pts: 400, turn: 40, detect: 230, keep: 100, fly: true, hit: 14 },
   drone: { id: 6, hp: 1, speed: 9, cd: 3.2, dmg: 3, sc: 1, color: '#ff7a00', sv: 80, range: 70, pts: 200, turn: 130, detect: 120, keep: 32, fly: true, drone: true, hit: 2.6 },
   snitch: { id: 8, hp: 2, speed: 16, cd: 99, dmg: 0, sc: 1, color: '#c66bff', sv: 0, range: 0, pts: 250, turn: 120, detect: 110, fly: true, snitch: true, hit: 4.2 },
+  hound: { id: 9, hp: 3, speed: 15, cd: 1.8, dmg: 4, sc: 0.45, color: '#a6ff00', sv: 95, range: 90, pts: 200, turn: 220, detect: 150, keep: 26, hound: true, hit: 1.6 },
   turret: { id: 7, hp: 1, speed: 0, cd: 2.4, dmg: 4, sc: 1, color: '#ffd21a', sv: 90, range: 100, pts: 200, turn: 0, detect: 110, hit: 1.7, turret: true },
   boss: { id: 4, hp: 12, speed: 1.6, cd: 1.3, dmg: 25, sc: 2.2, color: '#ff0044', sv: 60, range: 90, pts: 1500, turn: 80, detect: 200 }
 };
-const ETYPE_IDS = ['grunt', 'scout', 'heavy', 'arty', 'boss', 'flyer', 'drone', 'turret', 'snitch'];
+const ETYPE_IDS = ['grunt', 'scout', 'heavy', 'arty', 'boss', 'flyer', 'drone', 'turret', 'snitch', 'hound'];
 const FLY_Y = 36, DRONE_Y = 18, SNITCH_Y = 27;
 const flyH = e => (e.type === 'drone' ? DRONE_Y : e.type === 'snitch' ? (e.alt || SNITCH_Y) : FLY_Y);
 const PU = [
@@ -1114,6 +1133,120 @@ function buildDrone(accent) {
   addG(new THREE.BoxGeometry(1.3, 0.3, 0.7), 0, 0, 0);
   g.userData = { mats, lineM, glowM, baseC: new THREE.Color(accent), fly: true, rot, gun, gunYaw: 0, gunPitch: 0 };
   return g;
+}
+function buildHound(accent, sc) {
+  const g = new THREE.Group();
+  const mats = [];
+  const reg = m => { mats.push(m); return m; };
+  const bodyM = reg(new THREE.MeshLambertMaterial({ color: 0x0a0f18, transparent: true }));
+  const lineM = reg(new THREE.LineBasicMaterial({ color: accent, transparent: true }));
+  const glowM = reg(new THREE.MeshBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(1.8), transparent: true }));
+  const H = 1.5, OY = H + 0.8, OZ = 1.2;
+  const torso = new THREE.Group();
+  torso.position.set(0, OY, OZ);
+  g.add(torso);
+  const add = (geo, x, y, z, par, mat) => {
+    if (!par) { par = torso; y -= OY; z -= OZ; }
+    const m = new THREE.Mesh(geo, mat || bodyM);
+    m.position.set(x, y, z);
+    par.add(m);
+    if (!mat) {
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineM);
+      e.position.set(x, y, z);
+      par.add(e);
+    }
+    return m;
+  };
+  add(new THREE.BoxGeometry(1.5, 0.6, 3.0), 0, H + 0.9, 0);
+  add(new THREE.BoxGeometry(1.0, 0.35, 2.4), 0, H + 1.3, 0);
+  add(new THREE.BoxGeometry(1.0, 0.12, 0.5), 0, H + 0.9, 1.6);
+  add(new THREE.BoxGeometry(0.06, 0.06, 2.6), 0.77, H + 0.95, 0, null, glowM);
+  add(new THREE.BoxGeometry(0.06, 0.06, 2.6), -0.77, H + 0.95, 0, null, glowM);
+  const head = new THREE.Group();
+  head.position.set(0, H + 1.0 - OY, -1.35 - OZ);
+  torso.add(head);
+  add(new THREE.BoxGeometry(1.1, 0.45, 0.9), 0, 0, -0.45, head);
+  add(new THREE.BoxGeometry(0.8, 0.25, 0.06), 0, 0.05, -0.93, head, glowM);
+  add(new THREE.BoxGeometry(0.5, 0.12, 0.06), 0, -0.18, -0.93, head, glowM);
+  const tail = new THREE.Group();
+  tail.position.set(0, H + 1.05 - OY, 1.55 - OZ);
+  tail.rotation.x = 0.55;
+  torso.add(tail);
+  add(new THREE.CylinderGeometry(0.035, 0.05, 1.7, 6), 0, 0.85, 0, tail);
+  add(new THREE.SphereGeometry(0.1, 8, 6), 0, 1.72, 0, tail, glowM);
+  const legs = [];
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const hip = new THREE.Group();
+    hip.position.set(sx * 0.85, 0, sz * 1.05 - OZ);
+    torso.add(hip);
+    add(new THREE.BoxGeometry(0.34, 1.0, 0.5), 0, -0.4, 0, hip);
+    add(new THREE.CylinderGeometry(0.26, 0.26, 0.4, 10).rotateZ(Math.PI / 2), sx * 0.05, 0, 0, hip, glowM);
+    const knee = new THREE.Group();
+    knee.position.set(0, -0.9, sz > 0 ? 0.2 : -0.2);
+    hip.add(knee);
+    add(new THREE.BoxGeometry(0.2, 1.0, 0.22), 0, -0.5, 0, knee);
+    add(new THREE.SphereGeometry(0.2, 8, 6), 0, -1.05, 0, knee, glowM);
+    legs.push({ hip, knee, f: ((sz < 0 ? 0 : 1) + (sx < 0 ? 0 : 1)) % 2, rear: sz > 0 });
+  }
+  const tur = new THREE.Group();
+  tur.position.set(0, H + 1.5 - OY, 0.2 - OZ);
+  torso.add(tur);
+  add(new THREE.CylinderGeometry(0.42, 0.5, 0.18, 10), 0, 0, 0, tur);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 6, 20), glowM);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.1;
+  tur.add(ring);
+  add(new THREE.CylinderGeometry(0.14, 0.18, 0.5, 8), 0, 0.35, 0, tur);
+  const piv = new THREE.Group();
+  piv.position.y = 0.75;
+  tur.add(piv);
+  add(new THREE.BoxGeometry(0.34, 0.3, 0.9), 0, 0, -0.05, piv);
+  add(new THREE.BoxGeometry(0.24, 0.22, 0.35), 0.3, -0.02, 0.12, piv);
+  add(new THREE.BoxGeometry(0.55, 0.38, 0.07), 0, 0.02, -0.62, piv);
+  add(new THREE.CylinderGeometry(0.055, 0.055, 1.4, 6).rotateX(Math.PI / 2), 0, 0.02, -1.3, piv);
+  add(new THREE.BoxGeometry(0.15, 0.15, 0.15), 0, 0.02, -2.0, piv, glowM);
+  const flashM = reg(new THREE.MeshBasicMaterial({ color: 0xf4ffb0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), flashM);
+  flash.position.set(0, 0.02, -2.15);
+  flash.visible = false;
+  piv.add(flash);
+  g.scale.setScalar(sc);
+  g.userData = { mats, lineM, glowM, baseC: new THREE.Color(accent), turret: tur, legs, torso, head, flash, tail, OY, gait: 0, px: null, pz: null };
+  return g;
+}
+const houndHowl = new Map(), houndFlash = new Map();
+function howlK(t0, t) {
+  const d = t - t0;
+  if (t0 === undefined || d < 0 || d > 1.6) return 0;
+  const k = Math.min(d / 0.3, (1.6 - d) / 0.3, 1);
+  return k * k * (3 - 2 * k);
+}
+function animHound(m, x, z, dt, hk) {
+  const u = m.userData;
+  if (u.px === null) { u.px = x; u.pz = z; }
+  const d = Math.hypot(x - u.px, z - u.pz);
+  u.px = x; u.pz = z;
+  const sp = d / Math.max(dt, 0.001);
+  u.gait += d * 2.4;
+  const amp = clamp(sp / 8, 0, 1) * (1 - hk);
+  for (const l of u.legs) {
+    const ph = u.gait + l.f * Math.PI;
+    let hx = -0.35 + Math.sin(ph) * 0.5 * amp, kx = 0.7 + Math.max(0, -Math.sin(ph)) * 0.8 * amp;
+    if (hk > 0) {
+      if (l.rear) { hx += -1.05 * hk; kx += 1.0 * hk; }
+      else hx -= 0.5 * hk;
+    }
+    l.hip.rotation.x = hx;
+    l.knee.rotation.x = kx;
+  }
+  u.tail.rotation.z = Math.sin(now() * 5 + m.userData.eid) * 0.12 * (0.4 + 0.6 * clamp(sp / 8, 0, 1) + hk);
+  u.torso.rotation.x = 0.5 * hk;
+  u.torso.position.y = u.OY - 0.8 * hk;
+  u.head.rotation.x = 0.7 * hk;
+  const ft = houndFlash.get(m.userData.eid);
+  const fa = ft === undefined ? 0 : 1 - (now() - ft) / 0.07;
+  u.flash.visible = fa > 0;
+  if (fa > 0) u.flash.scale.setScalar(0.6 + 0.8 * fa);
 }
 function buildSnitch(accent) {
   const g = new THREE.Group();
@@ -3138,7 +3271,7 @@ const XH_COLORS = [['White', '#e8ffff'], ['Cyan', '#00e5ff'], ['Green', '#3dff7a
 if (!COLORS.includes(settings.color)) settings.color = COLORS[Math.floor(Math.random() * COLORS.length)];
 
 function makePlayer(id, name, color) {
-  return { id, name, color, flares: 3, gren: 6, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidShots: 0, tripleShots: 0, shieldUntil: 0, shieldHp: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, homeShots: 0, homeRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, nitroFuel: 0, boost: false, bike: false, bikeFuel: 0, wallOn: false, wallGap: true, bikeUntil: 0, bikeRem: 0, bcd: 0, bcdRem: 0, bw: [], wf: null, hitImm: 0, btT: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0, y: 0, vy: 0, gvy: 0, air: false, ping: 0 };
+  return { id, name, color, flares: 3, gren: 6, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, bank: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidShots: 0, tripleShots: 0, shieldUntil: 0, shieldHp: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, homeShots: 0, homeRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, nitroFuel: 0, boost: false, bike: false, bikeFuel: 0, wallOn: false, wallGap: true, bikeUntil: 0, bikeRem: 0, bcd: 0, bcdRem: 0, bw: [], wf: null, hitImm: 0, btT: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0, y: 0, vy: 0, gvy: 0, air: false, ping: 0 };
 }
 
 const tanks = new Map(), shellMeshes = new Map(), labels = new Map(), grRings = new Map();
@@ -3175,6 +3308,8 @@ const ui = {
     $('menu').classList.toggle('hidden', which !== 'menu');
     $('lobby').classList.toggle('hidden', which !== 'lobby');
     $('hud').classList.toggle('hidden', which !== 'game');
+    $('cartBtn').classList.toggle('hidden', which !== 'game');
+    if (which !== 'game' && shopOpen) { shopOpen = false; $('shop').classList.add('hidden'); }
     document.body.classList.toggle('ingame', which === 'game');
     if (which !== 'menu') setJoinView(false);
     $('touch').classList.toggle('hidden', which !== 'game' || !isTouch);
@@ -3237,6 +3372,7 @@ function flash() {
 
 let joinOpen = false;
 let settingsSel = 0, padHold = 0, pauseSel = 0, pauseHold = 0;
+let lastBank = -1, shopOpen = false;
 let paused = false, padMode = false, settingsOpen = false, lastPause = false, lowPlayed = false, lastWarn = -99;
 let reconn = null, noRe = false;
 let interShown = false, interSig = '';
@@ -3546,6 +3682,8 @@ function onHostMsg(c, m) {
   } else if (m.t === 'flare') {
     if (isFinite(m.x) && isFinite(m.z)) { p.x = m.x; p.z = m.z; }
     hostFlare(p, now());
+  } else if (m.t === 'buy') {
+    hostBuy(p, m.k);
   } else if (m.t === 'respawn') {
     tryRespawn(p, now());
   } else if (m.t === 'joinnow') {
@@ -3651,7 +3789,7 @@ function applySnap(m) {
     if (!p) { p = makePlayer(id, '?', COLORS[id % COLORS.length]); V.players.set(id, p); }
     p.alive = !!a[5]; if (!p.alive) p.flUntil = 0; p.life = a[6]; p.kills = a[7]; p.rem = a[8];
     p.score = a[10]; p.cb = a[11]; p.rapidRem = a[12]; p.tripleRem = a[13]; p.shieldRem = a[14]; p.spec = !!a[15]; p.nitroRem = a[16] || 0; p.homeRem = a[31] || 0; if (id !== myId) { p.ping = a[32] || 0; p.blk = !!(a[33] & 1); p.crouch = !!(a[33] & 2); }
-    p.bikeLost = !!a[34];
+    p.bikeLost = !!a[34]; p.bank = a[39] || 0;
     if (a[35] !== undefined) p.flares = a[35];
     if (a[36] !== undefined) p.gren = a[36];
     p.down = !!a[37]; p.rvp = (a[38] || 0) * C.REV_T;
@@ -3723,7 +3861,7 @@ function handleEvent(e) {
   else if (k === 'gl') { const gv = vol(e[1], e[2]); Aud.fx('square', 160, 55, 0.22, 0.2 * gv); Aud.fxNoise(0.18, 0.12 * gv, 'lowpass', 900, 300, 1); }
   else if (k === 'tg') { Aud.tone(330, 0.04, 'square', 0.05 * vol(e[1], e[2]), 150); }
   else if (k === 'dg') { Aud.tone(620, 0.03, 'square', 0.03 * vol(e[1], e[2]), 380); }
-  else if (k === 'mg') { if (e[3] !== myId) Aud.tone(240, 0.045, 'square', 0.05 * vol(e[1], e[2]), 110); }
+  else if (k === 'mg') { if (e[4] !== undefined) houndFlash.set(e[4], now()); if (e[3] !== myId) Aud.tone(240, 0.045, 'square', 0.05 * vol(e[1], e[2]), 110); }
   else if (k === 'dthrow') { const dv = vol(e[1], e[2]); Aud.tone(350, 0.24, 'triangle', 0.16 * dv, 1500); setTimeout(() => Aud.tone(500, 0.2, 'sine', 0.07 * dv, 900), 60); }
   else if (k === 'zap') { const zv = vol(e[1], e[2]); Aud.tone(1500, 0.32, 'sawtooth', 0.09 * zv, 200); setTimeout(() => Aud.tone(300, 0.3, 'square', 0.06 * zv, 90), 40); }
   else if (k === 'dz') { spawnDerez(e[1], e[2], e[3], e[4], e[5]); Aud.derezz(vol(e[1], e[2])); }
@@ -3786,6 +3924,8 @@ function handleEvent(e) {
     if (e[1] === myId) rumble(90, 0.5, 0.9);
   }
   else if (k === 'shield') { const shp = V.players.get(e[1]); if (shp) shp.shT = now(); if (e[1] === myId) rumble(130, 0.2, 0.5); spawnBoom(e[2], e[3], 1, 0.3, (V.players.get(e[1]) || {}).color); if (e[1] === myId) Aud.tone(900, 0.12, 'sine', 0.15, 400); }
+  else if (k === 'hhowl') houndHowl.set(e[1], now());
+  else if (k === 'nobuy') { if (e[1] === myId) toast(e[2] === 0 ? 'Not enough points' : e[2] === 1 ? 'Health is already full' : 'Shield is already full', '#ff9a3d'); }
   else if (k === 'snping') { const sw = me(); const sd = sw ? Math.hypot(sw.x - e[2], sw.z - e[3]) : 999; if (sd < 160) Aud.snPing(clamp(1 - sd / 160, 0.2, 1)); if (e[4] === myId) toast('SNITCH SPOTTED YOU', '#c66bff'); }
   else if (k === 'snalarm') { const sw = me(); const sd = sw ? Math.hypot(sw.x - e[2], sw.z - e[3]) : 999; if (sd < 260) Aud.snSiren(clamp(1 - sd / 260, 0.25, 1), 6.5); if (e[4] === myId) toast('SNITCH ALERTED THE ENEMIES', '#ff5a2d'); }
   else if (k === 'warn') { const wp = me(); if (e[1] === myId && wp && !wp.foot && !radarCause && now() - lastWarn >= 10) { lastWarn = now(); Aud.play('warn', 1); } }
@@ -4021,6 +4161,22 @@ function spawnWave() {
     const id = G.nextEid++;
     V.enemies.set(id, { id, type: 'drone', fly: true, hp: T.hp, maxhp: T.hp, sc: T.sc, x: pos[0], z: pos[1], yaw, ty: yaw, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: Math.random() < 0.5 ? -1 : 1, cd: rand(2, 4), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1 });
   }
+  {
+    const nh = G.wave === 1 ? 1 : Math.min(6, 1 + Math.floor((G.wave - 2) / 2)) + (P >= 3 ? 1 : 0);
+    const T = ETYPES.hound;
+    for (let i = 0; i < nh; i++) {
+      let pos = null;
+      for (let a = 0; a < 60 && !pos; a++) {
+        const base = al.length ? al[Math.floor(Math.random() * al.length)] : { x: cx, z: cz };
+        const ang = rand(0, 2 * PI), rad = rand(C.SPAWN_MIN, C.SPAWN_MAX);
+        const x = base.x + Math.cos(ang) * rad, z = base.z + Math.sin(ang) * rad;
+        if (al.every(p => Math.hypot(p.x - x, p.z - z) >= C.SPAWN_MIN) && !obsHit(x, z, 3)) pos = [x, z];
+      }
+      if (!pos) { const a = rand(0, 2 * PI), r = rand(C.SPAWN_MIN, C.SPAWN_MAX); pos = [cx + Math.cos(a) * r, cz + Math.sin(a) * r]; }
+      const yaw = rand(-PI, PI), id = G.nextEid++;
+      V.enemies.set(id, { id, type: 'hound', hp: T.hp, maxhp: T.hp, sh: 0, msh: 0, sc: T.sc, x: pos[0], z: pos[1], yaw, ty: yaw, state: 'rot', timer: rand(2, 6), targetYaw: rand(-PI, PI), cd: rand(1, 2), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1 });
+    }
+  }
   if (G.wave >= 3) {
     const ns = G.wave >= 8 ? 2 : 1;
     for (let i = 0; i < ns; i++) {
@@ -4055,7 +4211,7 @@ function startGameHost() {
   genObstacles(G.seed);
   V.enemies.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear();
   const list = [...V.players.values()];
-  list.forEach(p => { p.kills = 0; p.deaths = 0; p.score = 0; p.combo = 0; p.wk = 0; });
+  list.forEach(p => { p.kills = 0; p.deaths = 0; p.score = 0; p.bank = 0; p.combo = 0; p.wk = 0; });
   clusterSpawn(list, 0, 0);
   for (const c of conns.values()) if (c.open) c.send({ t: 'start', seed: G.seed });
   enterGame();
@@ -4732,6 +4888,49 @@ function updateTurret(e, T, dt, best, bd) {
     } else if (e.cd <= 0 && bd < T.range && Math.abs(diff) < 0.4) { e.cd = T.cd * (G.diffCd || 1); e.burst = 12; e.bt = 0.1; }
   } else e.burst = 0;
 }
+function houndFire(e, T, tg) {
+  const y0 = 1.6;
+  const ty = (tg.y || 0) + (tg.foot && !tg.bike ? 1.1 : 1.7);
+  const dx = tg.x - e.x, dy = ty - y0, dz = tg.z - e.z;
+  const dl = Math.hypot(dx, dy, dz) || 1;
+  const sp = 0.06;
+  const id = G.nextSid++;
+  V.shells.set(id, { id, x: e.x, y: y0, z: e.z, vx: (dx / dl + rand(-sp, sp)) * T.sv, vy: (dy / dl + rand(-sp, sp)) * T.sv, vz: (dz / dl + rand(-sp, sp)) * T.sv, life: C.MG_LIFE, own: -1, et: T.id, dmg: T.dmg, mg: 1 });
+  emit(['mg', e.x, e.z, -1, e.id]);
+}
+function updateHound(e, T, dt, best, bd, tnow) {
+  const spd = T.speed * dt;
+  const act = best && (bd < T.detect || e.snT > tnow || e.state === 'hunt');
+  if (act) {
+    e.state = 'hunt';
+    if (!e.howled) { e.howled = true; e.howlT = tnow + 1.6; emit(['hhowl', e.id, e.x, e.z, best.id]); emit(['warn', best.id]); }
+    const toward = headingTo(best.x - e.x, best.z - e.z);
+    e.ty = toward;
+    if (!(e.arcT > tnow)) { e.arcDir = Math.random() < 0.5 ? -1 : 1; e.arcT = tnow + rand(2, 4); }
+    const far = bd > T.keep + 14, near = bd < T.keep - 8;
+    const want = toward + (far ? 0 : e.arcDir * (near ? 120 : 80) * DEG) + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
+    const diff = normA(want - e.yaw);
+    const step = T.turn * DEG * dt;
+    e.yaw += clamp(diff, -step, step);
+    const howling = tnow < e.howlT;
+    if (!howling && Math.abs(diff) < 60 * DEG) moveEnemy(e, spd);
+    if (e.stuck > 20) { e.detourT = 1.5; e.detourDir = Math.random() < 0.5 ? -1 : 1; e.stuck = 0; }
+    if (e.detourT > 0) e.detourT -= dt;
+    if (howling) return;
+    if (e.burst > 0) {
+      e.bt -= dt;
+      if (e.bt <= 0) { e.bt = C.MG_CD; e.burst--; houndFire(e, T, best); }
+    } else if (e.cd <= 0 && bd < T.range) { e.cd = T.cd * (G.diffCd || 1); e.burst = 8; e.bt = 0.1; }
+    return;
+  }
+  e.burst = 0;
+  const diff = normA(e.targetYaw - e.yaw);
+  const step = 120 * DEG * dt;
+  e.yaw += clamp(diff, -step, step);
+  if (Math.abs(diff) < 45 * DEG) moveEnemy(e, spd * 0.5);
+  e.timer -= dt;
+  if (e.stuck > 20 || e.timer <= 0) { e.targetYaw = rand(-PI, PI); e.timer = rand(4, 9); e.stuck = 0; }
+}
 function updateEnemies(dt) {
   const al = [...V.players.values()].filter(p => p.alive);
   const last = V.enemies.size === 1;
@@ -4756,6 +4955,7 @@ function updateEnemies(dt) {
     e.cd -= dt;
     if (e.dying !== undefined) { if (tnow - e.dying >= 4.8) finishBoss(e); continue; }
     if (T.snitch) { updateSnitch(e, T, dt, al, tnow); continue; }
+    if (T.hound) { updateHound(e, T, dt, best, bd, tnow); continue; }
     if (T.turret) { updateTurret(e, T, dt, best, bd); continue; }
     if (e.type === 'boss') {
       if (!e.enr && e.hp <= e.maxhp * 0.5) { e.enr = 1; emit(['enr', e.id, e.x, e.z]); }
@@ -4880,7 +5080,8 @@ function killEnemy(e, sp, t) {
     sp.combo = t - sp.lastKill < C.COMBO_WINDOW ? sp.combo + 1 : 1;
     sp.lastKill = t;
     const mult = Math.min(1 + 0.25 * (sp.combo - 1), 3);
-    sp.score += Math.round(ETYPES[e.type].pts * mult);
+    const gain = Math.round(ETYPES[e.type].pts * mult);
+    sp.score += gain; sp.bank = (sp.bank || 0) + gain;
     sp.kills++; sp.wk++;
   }
   if (e.type === 'boss') {
@@ -5011,6 +5212,30 @@ function updateShells(dt, t) {
   }
 }
 
+const SHOP = [
+  { k: 'health', t: 0, name: 'Health refill', info: '+50 life', cost: 15000 },
+  { k: 'rapid', t: 1, name: 'Rapid Fire', info: 'extra rapid shots', cost: 30000 },
+  { k: 'triple', t: 2, name: '3 Shot', info: 'extra triple shots', cost: 30000 },
+  { k: 'nitro', t: 4, name: 'Nitro', info: 'extra boost time', cost: 35000 },
+  { k: 'home', t: 5, name: 'Homing', info: 'extra homing shots', cost: 40000 },
+  { k: 'shield', t: 3, name: 'Shield', info: 'full shield', cost: 50000 }
+];
+function hostBuy(p, k) {
+  const it = SHOP.find(q => q.k === k);
+  if (!it || !p.alive || p.spec) return;
+  const tn = performance.now() / 1000;
+  if (tn - (p.buyT || 0) < 0.25) return;
+  p.buyT = tn;
+  if ((p.bank || 0) < it.cost) { emit(['nobuy', p.id, 0]); return; }
+  if (it.k === 'health') { const tp = lifeOf(p); if (tp.life >= tankMax(tp)) { emit(['nobuy', p.id, 1]); return; } tp.life = Math.min(tankMax(tp), tp.life + 50); }
+  else if (it.k === 'rapid') p.rapidShots = (p.rapidShots || 0) + C.RAPID_SHOTS;
+  else if (it.k === 'triple') p.tripleShots = (p.tripleShots || 0) + C.TRIPLE_SHOTS;
+  else if (it.k === 'nitro') p.nitroFuel = (p.nitroFuel || 0) + C.NITRO_TIME;
+  else if (it.k === 'home') p.homeShots = (p.homeShots || 0) + C.HOME_SHOTS;
+  else if (it.k === 'shield') { if ((p.shieldHp || 0) >= C.SHIELD_HP) { emit(['nobuy', p.id, 2]); return; } p.shieldHp = C.SHIELD_HP; }
+  p.bank -= it.cost;
+  emit(['pick', p.id, it.t]);
+}
 function updatePickups(dt, t) {
   for (const [id, pk] of [...V.pickups.entries()]) {
     pk.life -= dt;
@@ -5161,7 +5386,7 @@ function hostStep(dt, t) {
 function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
   for (const p of V.players.values()) { if (!p.alive) p.flUntil = 0; }
-  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0, p.down ? 1 : 0, r2(Math.min(1, (p.rvp || 0) / C.REV_T))]);
+  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0, p.down ? 1 : 0, r2(Math.min(1, (p.rvp || 0) / C.REV_T)), Math.round(p.bank || 0)]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp, r2(e.sh || 0), e.msh || 0, r2(e.alt || 0), e.enr ? 1 : 0, e.dying !== undefined ? r2(now() - e.dying) + 0.01 : 0]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0), s.pg ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type, r2(k.life)]);
@@ -5203,9 +5428,48 @@ const canvas = $('c');
 function tryLock() { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 const locked = () => document.pointerLockElement === canvas;
 
+const fmtPts = n => Math.round(n).toLocaleString('en-US');
+function renderShop() {
+  const p = me();
+  const bank = p ? p.bank || 0 : 0;
+  $('shopPts').textContent = fmtPts(bank) + ' pts';
+  const box = $('shopList');
+  if (!box.childElementCount) {
+    for (const it of SHOP) {
+      const row = document.createElement('div');
+      row.className = 'shopRow';
+      row.innerHTML = '<div><b>' + it.name + '</b><small>' + it.info + '</small></div><button data-k="' + it.k + '">' + fmtPts(it.cost) + '</button>';
+      row.querySelector('button').onclick = () => requestBuy(it.k);
+      box.appendChild(row);
+    }
+  }
+  for (const b of box.querySelectorAll('button')) {
+    const it = SHOP.find(q => q.k === b.dataset.k);
+    b.classList.toggle('no', bank < it.cost);
+  }
+}
+function openShop() {
+  if (mode !== 'game' || shopOpen || settingsOpen) return;
+  shopOpen = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  $('shop').classList.remove('hidden');
+  renderShop();
+}
+function closeShop() {
+  shopOpen = false;
+  $('shop').classList.add('hidden');
+  if (!isTouch && mode === 'game') tryLock();
+}
+function requestBuy(k) {
+  const p = me();
+  if (mode !== 'game' || !p) return;
+  if (!p.alive || p.spec) { toast('Buy perks after you respawn', '#ff9a3d'); return; }
+  if (isHost) hostBuy(p, k);
+  else if (conn && conn.open) conn.send({ t: 'buy', k });
+}
 function requestFoot() {
   const p = me();
-  if (mode !== 'game' || paused || settingsOpen || lastPause || !p || !p.alive || p.spec) return;
+  if (mode !== 'game' || paused || settingsOpen || shopOpen || lastPause || !p || !p.alive || p.spec) return;
   const t = now();
   if (t - p.ftT < 0.5) return;
   p.ftT = t;
@@ -5214,7 +5478,7 @@ function requestFoot() {
 }
 function requestFlare() {
   const p = me();
-  if (mode !== 'game' || paused || settingsOpen || lastPause || !p || !p.alive || p.spec || p.foot || p.bike || p.ride >= 0) return;
+  if (mode !== 'game' || paused || settingsOpen || shopOpen || lastPause || !p || !p.alive || p.spec || p.foot || p.bike || p.ride >= 0) return;
   const t = now();
   if (t - (p.flT || 0) < 1) return;
   p.flT = t;
@@ -5225,7 +5489,7 @@ function requestFlare() {
 }
 function requestBike() {
   const p = me();
-  if (mode !== 'game' || paused || settingsOpen || lastPause || !p || !p.alive || p.spec || !p.foot || p.ride >= 0) return;
+  if (mode !== 'game' || paused || settingsOpen || shopOpen || lastPause || !p || !p.alive || p.spec || !p.foot || p.ride >= 0) return;
   const t = now();
   if (t - p.btT < 0.4) return;
   p.btT = t;
@@ -5256,7 +5520,8 @@ addEventListener('keydown', e => {
   if (mode !== 'game' || V.inter) return;
   if (e.repeat) return;
   if (e.code === 'Escape') {
-    if (settingsOpen) closeSettings();
+    if (shopOpen) closeShop();
+    else if (settingsOpen) closeSettings();
     else if (!$('paused').classList.contains('hidden')) { paused = false; padMode = false; tryLock(); }
     return;
   }
@@ -5266,6 +5531,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV') hideSelf = !hideSelf;
   if (e.code === 'KeyF') requestFoot();
   if (e.code === 'KeyQ') requestBike();
+  if (e.code === 'KeyU') { if (shopOpen) closeShop(); else openShop(); }
   if (e.code === 'KeyM') Aud.toggleMute();
   if (e.code === 'KeyB') { bloomOn = !bloomOn; store.set('tw_bloom', bloomOn ? '1' : '0'); }
   if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
@@ -5481,7 +5747,7 @@ function localUpdate(dt, t) {
   const pad = pollPad();
   rosterHeld = keys.has('Tab') || !!pad.roster;
   if (mode !== 'game') { Aud.bikeHumOff(); return; }
-  if (paused || settingsOpen || lastPause || V.inter) { p.blk = false; p.crouch = false; input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); Aud.bikeHumOff(); return; }
+  if (paused || settingsOpen || shopOpen || lastPause || V.inter) { p.blk = false; p.crouch = false; input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); Aud.bikeHumOff(); return; }
   if (isTouch && p.alive && !p.spec && p.foot && !p.bike && p.ride < 0 && t - p.ftT > 1.5 && Math.hypot(p.x - p.px, p.z - p.pz) >= 8) {
     for (const d of V.players.values()) {
       if (d !== p && d.alive && !d.foot && !d.spec && d.ride < 0 && Math.hypot(d.x - p.x, d.z - p.z) < C.ENTER_R) { requestFoot(); break; }
@@ -6058,10 +6324,11 @@ function syncVisuals(dt, t) {
     let m = tanks.get(key);
     const T = ETYPES[e.type];
     if (!m) {
-      m = T.turret ? buildTurret(T.color) : T.snitch ? buildSnitch(T.color) : T.drone ? buildDrone(T.color) : T.fly ? buildFlyer(T.color, T.sc) : e.type === 'boss' ? buildBoss(T.color, T.sc) : buildTank(T.color, T.sc);
+      m = T.turret ? buildTurret(T.color) : T.hound ? buildHound(T.color, T.sc) : T.snitch ? buildSnitch(T.color) : T.drone ? buildDrone(T.color) : T.fly ? buildFlyer(T.color, T.sc) : e.type === 'boss' ? buildBoss(T.color, T.sc) : buildTank(T.color, T.sc);
       if (e.maxhp > 1) addHealthBar(m);
       if (T.fly && m.userData.bar) m.userData.bar.position.y = T.snitch ? 4.8 : flyH(e) + 3.6;
       if (e.type === 'boss' && m.userData.bar) m.userData.bar.position.y = 6.4;
+      if (T.hound && m.userData.bar) m.userData.bar.position.y = 5.2;
       scene.add(m);
       tanks.set(key, m);
       m.position.set(e.x, T.turret ? (e.y || 0) : 0, e.z);
@@ -6112,8 +6379,9 @@ function syncVisuals(dt, t) {
         } else bu.jointM.color.copy(bu.baseC).multiplyScalar(0.55);
       }
     }
+    else if (T.hound) { m.userData.eid = e.id; animHound(m, e.x, e.z, dt, howlK(houndHowl.get(e.id), now())); }
     else if (!T.fly && !T.turret && m.visible) animTracks(m, e.x, e.z, e.yaw);
-    if (!T.fly && !T.turret && e.type !== 'boss') { updateTrail({ alive: true, foot: false, x: e.x, z: e.z }, t, 'e' + e.id, T.color, 0.28 * Math.max(1, T.sc)); const etr = trails.get('e' + e.id); if (etr) etr.mesh.visible = m.visible; }
+    if (!T.fly && !T.turret && !T.hound && e.type !== 'boss') { updateTrail({ alive: true, foot: false, x: e.x, z: e.z }, t, 'e' + e.id, T.color, 0.28 * Math.max(1, T.sc)); const etr = trails.get('e' + e.id); if (etr) etr.mesh.visible = m.visible; }
     if (m.userData.turret) m.userData.turret.rotation.y = normA(e.ty - e.yaw);
     if (e.msh > 0) {
       const skey = 'bs' + e.id;
@@ -6572,7 +6840,7 @@ function updateHud(dt) {
     else if (p.rem > 0.02) { sub.textContent = 'Respawn in ' + Math.ceil(p.rem); sub.classList.remove('ready'); }
     else { sub.textContent = isTouch ? 'Tap to respawn' : 'Press any key or button to respawn'; sub.classList.add('ready'); }
   }
-  const showPause = !V.inter && (paused || (!isTouch && !padMode && !locked() && p.alive));
+  const showPause = !V.inter && !shopOpen && (paused || (!isTouch && !padMode && !locked() && p.alive));
   $('paused').classList.toggle('hidden', !showPause);
   if (showPause !== lastPause) { lastPause = showPause; Aud.setHold(showPause); }
   $('pausedMsg').textContent = paused ? 'PAUSED' : 'Click to play';
@@ -6604,6 +6872,7 @@ function updateHud(dt) {
   hudAcc += dt;
   if (hudAcc > 0.25) {
     hudAcc = 0;
+    { const mp = me(); const bk = mp ? Math.round(mp.bank || 0) : 0; if (bk !== lastBank) { lastBank = bk; $('cartPts').textContent = fmtPts(bk); if (shopOpen) renderShop(); } }
     const list = [...V.players.values()].sort((a, b) => b.score - a.score);
     const sig = list.map(q => q.id + q.name + q.score + q.alive).join('|') + myId;
     if (sig !== lastBoard) {
@@ -6718,7 +6987,7 @@ function updateMusic() {
 }
 
 function soloFreeze() {
-  if (!isHost || mode !== 'game' || !(lastPause || settingsOpen)) return false;
+  if (!isHost || mode !== 'game' || !(lastPause || settingsOpen || shopOpen)) return false;
   for (const q of V.players.values()) if (q.id !== myId && !q.spec) return false;
   return true;
 }
@@ -6936,6 +7205,8 @@ function closeSettings() {
   markSettingsSel();
 }
 $('cogBtn').onclick = openSettings;
+$('cartBtn').onclick = openShop;
+$('shopDone').onclick = closeShop;
 $('settingsDone').onclick = closeSettings;
 $('pauseSettings').onclick = openSettings;
 document.addEventListener('visibilitychange', () => {
