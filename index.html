@@ -1141,6 +1141,8 @@ function buildHound(accent, sc) {
   const bodyM = reg(new THREE.MeshLambertMaterial({ color: 0x0a0f18, transparent: true }));
   const lineM = reg(new THREE.LineBasicMaterial({ color: accent, transparent: true }));
   const glowM = reg(new THREE.MeshBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(1.8), transparent: true }));
+  const eyeM = reg(new THREE.MeshBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(1.8), transparent: true }));
+  const tipM = reg(new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true }));
   const H = 1.5, OY = H + 0.8, OZ = 1.2;
   const torso = new THREE.Group();
   torso.position.set(0, OY, OZ);
@@ -1165,14 +1167,14 @@ function buildHound(accent, sc) {
   head.position.set(0, H + 1.0 - OY, -1.35 - OZ);
   torso.add(head);
   add(new THREE.BoxGeometry(1.1, 0.45, 0.9), 0, 0, -0.45, head);
-  add(new THREE.BoxGeometry(0.8, 0.25, 0.06), 0, 0.05, -0.93, head, glowM);
-  add(new THREE.BoxGeometry(0.5, 0.12, 0.06), 0, -0.18, -0.93, head, glowM);
+  add(new THREE.BoxGeometry(0.8, 0.25, 0.06), 0, 0.05, -0.93, head, eyeM);
+  add(new THREE.BoxGeometry(0.5, 0.12, 0.06), 0, -0.18, -0.93, head, eyeM);
   const tail = new THREE.Group();
   tail.position.set(0, H + 1.05 - OY, 1.55 - OZ);
   tail.rotation.x = 0.55;
   torso.add(tail);
   add(new THREE.CylinderGeometry(0.035, 0.05, 1.7, 6), 0, 0.85, 0, tail);
-  add(new THREE.SphereGeometry(0.1, 8, 6), 0, 1.72, 0, tail, glowM);
+  add(new THREE.SphereGeometry(0.13, 8, 6), 0, 1.72, 0, tail, tipM);
   const legs = [];
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     const hip = new THREE.Group();
@@ -1210,7 +1212,7 @@ function buildHound(accent, sc) {
   flash.visible = false;
   piv.add(flash);
   g.scale.setScalar(sc);
-  g.userData = { mats, lineM, glowM, baseC: new THREE.Color(accent), turret: tur, legs, torso, head, flash, tail, OY, gait: 0, px: null, pz: null };
+  g.userData = { mats, lineM, glowM, baseC: new THREE.Color(accent), turret: tur, legs, torso, head, flash, tail, eyeM, tipM, baseEye: new THREE.Color(accent).multiplyScalar(1.8), OY, gait: 0, px: null, pz: null };
   return g;
 }
 const houndHowl = new Map(), houndFlash = new Map();
@@ -1242,6 +1244,10 @@ function animHound(m, x, z, dt, hk) {
   u.torso.rotation.x = 0.5 * hk;
   u.torso.position.y = u.OY - 0.8 * hk;
   u.head.rotation.x = 0.7 * hk;
+  const agro = houndHowl.has(m.userData.eid) || houndFlash.has(m.userData.eid);
+  if (agro) u.eyeM.color.setRGB(2.4, 0.12, 0.1); else u.eyeM.color.copy(u.baseEye);
+  const bl = Math.sin(now() * 9 + m.userData.eid) > 0;
+  if (bl) u.tipM.color.setRGB(2.6, 0.15, 0.1); else u.tipM.color.setRGB(0.25, 0.02, 0.02);
   const ft = houndFlash.get(m.userData.eid);
   const fa = ft === undefined ? 0 : 1 - (now() - ft) / 0.07;
   u.flash.visible = fa > 0;
