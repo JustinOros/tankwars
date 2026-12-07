@@ -384,6 +384,7 @@ const Aud = {
     this.musBus.connect(this.musicGain);
     this.sfxGain.connect(this.master);
     this.applyVolumes();
+    setTimeout(() => { try { this.howlBuffer(); } catch (e) {} }, 1500);
     for (const k in SOUNDS) {
       fetch(SOUNDS[k]).then(r => r.arrayBuffer()).then(b => this.ctx.decodeAudioData(b)).then(buf => { this.bufs[k] = buf; this.apply(k); }).catch(() => {});
     }
@@ -407,6 +408,85 @@ const Aud = {
   snPing(v) {
     this.tone(1400, 0.12, 'sine', 0.16 * v, 2100);
     setTimeout(() => this.tone(2100, 0.18, 'sine', 0.16 * v, 2800), 130);
+  },
+  howlBuffer() {
+    const sr = this.ctx.sampleRate;
+    if (this._howlBuf && this._howlBuf.sampleRate === sr) return this._howlBuf;
+    const D = 1.8, n = Math.floor(sr * D);
+    let sd = 12345;
+    const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+    const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * PI * rnd());
+    const lerpP = (pts, x) => {
+      if (x <= pts[0][0]) return pts[0][1];
+      for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) return pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * (x - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]);
+      return pts[pts.length - 1][1];
+    };
+    const boxAvg = (a, w) => {
+      const pre = new Float64Array(a.length + 1);
+      for (let i = 0; i < a.length; i++) pre[i + 1] = pre[i] + a[i];
+      const o = new Float32Array(a.length), h = Math.floor(w / 2);
+      for (let i = 0; i < a.length; i++) { const lo = Math.max(0, i - h), hi = Math.min(a.length, i - h + w); o[i] = (pre[hi] - pre[lo]) / Math.max(1, hi - lo); }
+      return o;
+    };
+    const fp = [[0, 300], [0.15, 340], [0.45, 500], [0.8, 590], [1.1, 610], [1.4, 560], [1.8, 430]];
+    const vp = [[0, 0.002], [0.5, 0.012], [1.0, 0.03], [1.8, 0.035]];
+    const jr = new Float32Array(n);
+    let acc = 0;
+    for (let i = 0; i < n; i++) { acc += gauss() * 0.00004; jr[i] = acc; }
+    const jm = boxAvg(jr, Math.floor(2000 * sr / 44100));
+    const f = new Float32Array(n), fm = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const t = i / sr;
+      const vib = 1 + lerpP(vp, t) * Math.sin(2 * PI * (4.6 + 0.6 * Math.sin(2 * PI * 0.7 * t)) * t);
+      f[i] = lerpP(fp, t) * vib * (1 + jr[i] - jm[i]);
+      fm[i] = 1 + 0.05 * Math.sin(2 * PI * 0.5 * t);
+    }
+    const y = new Float32Array(n);
+    for (const [det, amp] of [[1, 1], [1.007, 0.6], [0.994, 0.5]]) {
+      let ph = 0;
+      for (let i = 0; i < n; i++) {
+        ph += 2 * PI * f[i] * det / sr;
+        let v = 0;
+        for (let k = 1; k <= 25; k++) {
+          const fk = f[i] * det * k;
+          if (fk >= 7000) break;
+          const a1 = (fk - 480 * fm[i]) / 260, a2 = (fk - 1150) / 420, a3 = (fk - 2400) / 600;
+          const form = Math.exp(-a1 * a1) + Math.exp(-a2 * a2) * 0.45 + Math.exp(-a3 * a3) * 0.12 + 0.02;
+          v += Math.sin(k * ph) * form / Math.pow(k, 0.9);
+        }
+        y[i] += v * amp;
+      }
+    }
+    let pk = 0;
+    for (let i = 0; i < n; i++) if (Math.abs(y[i]) > pk) pk = Math.abs(y[i]);
+    const nz0 = new Float32Array(n);
+    for (let i = 0; i < n; i++) nz0[i] = gauss();
+    const na = boxAvg(nz0, 6), nb = boxAvg(nz0, 40);
+    for (let i = 0; i < n; i++) {
+      const t = i / sr;
+      y[i] += (na[i] - nb[i]) * 0.05 * lerpP([[0, 1.5], [0.3, 0.6], [1.8, 0.9]], t) * pk * 0.3;
+      y[i] *= Math.min(1, t / 0.12) * Math.pow(Math.min(1, (D - t) / 0.5), 1.5) * (0.85 + 0.15 * Math.sin(2 * PI * 0.9 * t));
+    }
+    const out = new Float32Array(y);
+    const d1 = Math.floor(sr * 0.09), d2 = Math.floor(sr * 0.19);
+    for (let i = d1; i < n; i++) out[i] += 0.28 * y[i - d1];
+    for (let i = d2; i < n; i++) out[i] += 0.16 * y[i - d2];
+    let mx = 0;
+    for (let i = 0; i < n; i++) if (Math.abs(out[i]) > mx) mx = Math.abs(out[i]);
+    for (let i = 0; i < n; i++) out[i] *= 0.85 / (mx || 1);
+    const buf = this.ctx.createBuffer(1, n, sr);
+    buf.copyToChannel(out, 0);
+    this._howlBuf = buf;
+    return buf;
+  },
+  hHowl(v) {
+    if (!this.ctx) return;
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    src.buffer = this.howlBuffer();
+    g.gain.value = 0.3 * v;
+    src.connect(g);
+    g.connect(this.sfxGain);
+    src.start();
   },
   snSiren(v, secs) {
     if (!this.ctx) return;
@@ -3944,7 +4024,7 @@ function handleEvent(e) {
     if (e[1] === myId) rumble(90, 0.5, 0.9);
   }
   else if (k === 'shield') { const shp = V.players.get(e[1]); if (shp) shp.shT = now(); if (e[1] === myId) rumble(130, 0.2, 0.5); spawnBoom(e[2], e[3], 1, 0.3, (V.players.get(e[1]) || {}).color); if (e[1] === myId) Aud.tone(900, 0.12, 'sine', 0.15, 400); }
-  else if (k === 'hhowl') houndHowl.set(e[1], now());
+  else if (k === 'hhowl') { houndHowl.set(e[1], now()); const hw = me(); const hd = hw ? Math.hypot(hw.x - e[2], hw.z - e[3]) : 999; if (hd < 220) Aud.hHowl(clamp(1 - hd / 220, 0.25, 1)); }
   else if (k === 'nobuy') { if (e[1] === myId) toast(e[2] === 0 ? 'Not enough points' : 'Shield already bought', '#ff9a3d'); }
   else if (k === 'bought') { if (e[1] === myId) { const bi = SHOP.find(q => q.k === e[2]); toast((bi ? bi.name : 'Perk') + ' ready for respawn', '#ffb000'); Aud.tone(900, 0.08, 'triangle', 0.1, 1400); } }
   else if (k === 'qapp') { if (e[1] === myId) toast('Bought perks applied', '#ffb000'); }
