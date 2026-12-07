@@ -3265,6 +3265,7 @@ const droneMeshes = new Map();
 
 let circ = null;
 let obs = [];
+const obsVis = new Map();
 const obsGroup = new THREE.Group();
 scene.add(obsGroup);
 function mulberry(a) {
@@ -3278,6 +3279,7 @@ function mulberry(a) {
 function clearObs() {
   for (const c of [...obsGroup.children]) obsGroup.remove(c);
   obs = [];
+  obsVis.clear();
 }
 function genObstacles(seed) {
   clearObs();
@@ -3303,9 +3305,11 @@ function genObstacles(seed) {
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), orange ? lineO : lineC);
     e.position.copy(m.position);
     obsGroup.add(e);
+    o.m = m; o.e = e;
     cirObs.push(o);
   }
   buildCircuits(rng, cirObs);
+  for (let i = 0; i < obs.length; i++) { const o = obs[i]; o.id = i; obsVis.set(i, { m: o.m, e: o.e, cs: o.cs, ce: o.ce, t0: o.t0, t1: o.t1 }); }
   const slopeBody = new THREE.MeshLambertMaterial({ color: 0x0a0612, side: THREE.DoubleSide });
   const place = (hw, hd) => {
     for (let k = 0; k < 40; k++) {
@@ -3378,6 +3382,7 @@ function buildCircuits(rng, list) {
   const cc = new THREE.Color();
   const seg = (a, b, c) => { pos.push(a[0], a[1], a[2], b[0], b[1], b[2]); col.push(c.r, c.g, c.b, c.r, c.g, c.b); return { a, b, len: Math.max(0.1, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])) }; };
   for (const o of list) {
+    o.cs = pos.length / 3; o.t0 = traces.length;
     cc.set(o.c).multiplyScalar(0.9);
     const faces = [[0, 1, o.hd, o.hw], [0, -1, o.hd, o.hw], [1, 1, o.hw, o.hd], [1, -1, o.hw, o.hd]];
     for (const [ax, sg, off, half] of faces) {
@@ -3397,6 +3402,7 @@ function buildCircuits(rng, list) {
         traces.push(tr);
       }
     }
+    o.ce = pos.length / 3; o.t1 = traces.length;
   }
   if (!traces.length) { circ = null; return; }
   const g = new THREE.BufferGeometry();
@@ -3419,6 +3425,64 @@ function slopeH(o, x, z) {
   if (Math.abs(dx) > o.hw || Math.abs(dz) > o.hd) return 0;
   if (o.k === 'r') return o.H * clamp(((dx * o.ux + dz * o.uz) + o.L) / (2 * o.L), 0, 1);
   return o.H * clamp((o.hw - Math.max(Math.abs(dx), Math.abs(dz))) / (o.hw - o.ht), 0, 1);
+}
+const derezFx = [];
+function derezBlock(x, z, hw, hd, h, col) {
+  let cs = 1.4;
+  while ((Math.round(hw * 2 / cs) + 0) * Math.max(2, Math.round(h / cs)) * Math.round(hd * 2 / cs) > 380) cs += 0.2;
+  const nx = Math.max(2, Math.round(hw * 2 / cs)), ny = Math.max(2, Math.round(h / cs)), nz = Math.max(2, Math.round(hd * 2 / cs));
+  const sx = hw * 2 / nx, sy = h / ny, sz = hd * 2 / nz;
+  const geo = new THREE.BoxGeometry(sx * 0.94, sy * 0.94, sz * 0.94), eg = new THREE.EdgesGeometry(geo);
+  const bodyM = new THREE.MeshBasicMaterial({ color: 0x050a12, transparent: true });
+  const lineM = new THREE.LineBasicMaterial({ color: 0x7dff3a, transparent: true });
+  const grp = new THREE.Group();
+  const cubes = [];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(geo, bodyM), new THREE.LineSegments(eg, lineM));
+    g.position.set(x - hw + (i + 0.5) * sx, (j + 0.5) * sy, z - hd + (k + 0.5) * sz);
+    grp.add(g);
+    cubes.push({ g, vx: rand(-1, 1) * 2.4 + (g.position.x - x) * 0.25, vy: rand(2, 8), vz: rand(-1, 1) * 2.4 + (g.position.z - z) * 0.25, d: rand(0, 0.45) + (1 - (j + 0.5) / ny) * 0.15, sp: rand(-4, 4), r: sy / 2 });
+  }
+  scene.add(grp);
+  derezFx.push({ grp, cubes, bodyM, lineM, geo, eg, t0: now(), col: new THREE.Color(col) });
+}
+const dzTmp = new THREE.Color(0x7dff3a);
+function updateDerez(dt) {
+  const t = now();
+  for (let i = derezFx.length - 1; i >= 0; i--) {
+    const f = derezFx[i], a = t - f.t0;
+    if (a > 2.3) { scene.remove(f.grp); f.bodyM.dispose(); f.lineM.dispose(); f.geo.dispose(); f.eg.dispose(); derezFx.splice(i, 1); continue; }
+    const ck = clamp((a - 0.15) / 0.6, 0, 1);
+    f.lineM.color.copy(dzTmp.set(0x7dff3a)).lerp(f.col, ck);
+    for (const c of f.cubes) {
+      const ta = a - c.d;
+      if (ta > 0) {
+        c.vy -= 30 * dt;
+        c.g.position.x += c.vx * dt; c.g.position.y += c.vy * dt; c.g.position.z += c.vz * dt;
+        if (c.g.position.y < c.r) { c.g.position.y = c.r; c.vy = Math.abs(c.vy) > 2 ? -c.vy * 0.32 : 0; c.vx *= 0.8; c.vz *= 0.8; c.sp *= 0.8; }
+        c.g.rotation.y += c.sp * dt;
+      }
+      const sk = a > 1.3 ? clamp(1 - (a - 1.3) / 0.95, 0.001, 1) : 1;
+      c.g.scale.setScalar(sk);
+    }
+  }
+}
+function removeObs(id, fx, x, z, hw, hd, h, col) {
+  const vis = obsVis.get(id);
+  if (!vis) return;
+  obsVis.delete(id);
+  if (vis.m) obsGroup.remove(vis.m);
+  if (vis.e) obsGroup.remove(vis.e);
+  if (circ && vis.cs !== undefined) {
+    const ca = circ.lines.geometry.attributes.color;
+    for (let v = vis.cs * 3; v < vis.ce * 3; v++) ca.array[v] = 0;
+    ca.needsUpdate = true;
+    for (let ti = vis.t0; ti < vis.t1; ti++) for (const sg of circ.traces[ti]) { sg.a[0] = sg.b[0] = 0; sg.a[1] = sg.b[1] = -999; sg.a[2] = sg.b[2] = 0; }
+  }
+  const oi = obs.findIndex(q => q.id === id);
+  if (oi >= 0) obs.splice(oi, 1);
+  if (fx) derezBlock(x, z, hw, hd, h, col);
 }
 function onPyramid(x, z) {
   let g = 0, k = '';
@@ -3920,7 +3984,7 @@ function onHostMsg(c, m) {
     c.send({ t: 'welcome', id });
     sendLobby();
     if (started) {
-      c.send({ t: 'start', seed: G.seed });
+      c.send({ t: 'start', seed: G.seed, dead: G.deadObs || [] });
       p.spec = true;
       p.alive = false;
       p.rem = 0;
@@ -4016,6 +4080,7 @@ function onClientMsg(m) {
   } else if (m.t === 'start') {
     lastSq = 0;
     genObstacles(m.seed || 1);
+    for (const did of (m.dead || [])) removeObs(did, false);
     enterGame();
   } else if (m.t === 's') {
     if (mode === 'game') applySnap(m);
@@ -4200,6 +4265,12 @@ function handleEvent(e) {
   else if (k === 'bspit') {
     const bm = tanks.get('e' + e[1]);
     if (bm) { bm.userData.spitT = now(); bm.userData.spitPhi = e[4] || 0; }
+  }
+  else if (k === 'odie') {
+    removeObs(e[1], true, e[2], e[3], e[4], e[5], e[6], e[7]);
+    const dv = vol(e[2], e[3]);
+    Aud.fxNoise(0.8, 0.4 * dv, 'lowpass', 1400, 120, 1);
+    Aud.tone(180, 0.4, 'square', 0.12 * dv, 40);
   }
   else if (k === 'bspitgo') {
     const sv = vol(e[1], e[2]);
@@ -4510,6 +4581,7 @@ function startGameHost() {
   G.wave = 1; G.cleared = 0;
   { const bp = new URLSearchParams(location.search).get('boss'); G.bossOnly = bp === null ? 0 : Math.max(5, Math.round((parseInt(bp) || 5) / 5) * 5); if (G.bossOnly) G.wave = G.bossOnly; }
   G.seed = Math.floor(Math.random() * 1e9) + 1;
+  G.deadObs = [];
   genObstacles(G.seed);
   V.enemies.clear(); snFled.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear();
   const list = [...V.players.values()];
@@ -5320,6 +5392,22 @@ function bossMissileTick(e, dt) {
     while (e.mt <= 0 && e.mq > 0) { spawnMissile(e, e.mfired || 0); e.mfired = (e.mfired || 0) + 1; e.mq--; e.mt += 0.06; }
   }
 }
+function venomHit(x, z, o0) {
+  const hit = [];
+  if (o0) hit.push(o0);
+  else for (const o of obs) if (!o.k && Math.abs(x - o.x) <= o.hw + 3 && Math.abs(z - o.z) <= o.hd + 3) hit.push(o);
+  for (const o of hit) {
+    o.vh = (o.vh || 0) + 1;
+    if (o.vh >= 2) {
+      if (!G.deadObs) G.deadObs = [];
+      G.deadObs.push(o.id);
+      const col = o.c;
+      const oi = obs.indexOf(o);
+      if (oi >= 0) obs.splice(oi, 1);
+      emit(['odie', o.id, r2(o.x), r2(o.z), r2(o.hw), r2(o.hd), r2(o.h), col]);
+    } else emit(['spark', o.x, o.z, 0xb6ff3a]);
+  }
+}
 function rocketBlast(x, z, t) {
   emit(['boom', x, z, 0, 2.2]);
   for (const p of V.players.values()) {
@@ -5674,7 +5762,12 @@ function updateShells(dt, t) {
         if (hit) { s.y = Math.max(s.y, 0.3); if (s.bs) busterBlast(s, t); else grenBlast(s, t); V.shells.delete(id); }
         continue;
       }
-      if (s.y <= 0.3 || s.life <= 0) { rocketBlast(s.x, s.z, t); V.shells.delete(id); }
+      if (s.vn && s.y > 0.3) {
+        let hb = null;
+        for (const o of obs) if (!o.k && s.y < o.h && Math.abs(s.x - o.x) <= o.hw && Math.abs(s.z - o.z) <= o.hd) { hb = o; break; }
+        if (hb) { venomHit(s.x, s.z, hb); rocketBlast(s.x, s.z, t); V.shells.delete(id); continue; }
+      }
+      if (s.y <= 0.3 || s.life <= 0) { if (s.vn) venomHit(s.x, s.z); rocketBlast(s.x, s.z, t); V.shells.delete(id); }
       continue;
     }
     const sp = Math.hypot(s.vx, s.vz);
@@ -7278,6 +7371,7 @@ function syncVisuals(dt, t) {
   for (const [id, m] of [...droneMeshes.entries()]) if (!V.drones.has(id)) { scene.remove(m); droneMeshes.delete(id); }
   updateFx(dt);
   updateBossBeams();
+  updateDerez(dt);
   updateSapFx();
   updateReviveBeams();
   updateBossDeathFx(dt);
