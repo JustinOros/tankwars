@@ -128,6 +128,7 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #shieldBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #00e5ffaa;background:#00a8ff55;color:#fff;font-size:11px;letter-spacing:1px;width:64px;height:64px;padding:0;right:32px;bottom:124px}
 #shieldBtn.on{background:#00e5ff99;box-shadow:0 0 16px #00e5ff}
 #flareBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #ff9a3daa;background:#ff9a3d44;color:#fff;font-size:12px;line-height:1.2;width:64px;height:64px;padding:0;right:198px;bottom:94px}
+#bustBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #ff5a2daa;background:#ff5a2d44;color:#fff;font-size:12px;line-height:1.2;width:64px;height:64px;padding:0;right:272px;bottom:94px}
 #jamHud{position:absolute;right:24px;bottom:26px;display:none;font-size:14px;color:#ff9a3d;padding:4px 10px;border:1px solid currentColor;background:#00101acc;text-shadow:0 0 8px currentColor;box-shadow:0 0 10px currentColor}
 #modeHint{position:absolute;left:76px;bottom:24px;font-size:13px;color:#8fd7e6;opacity:.85;text-shadow:0 0 6px #000}
 #runBtn{right:122px;bottom:20px;width:64px;height:64px;background:#00a8ff55;font-size:13px}
@@ -210,7 +211,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="aimZone"></div>
 <button id="footBtn">EXIT</button>
 <button id="bikeBtn" style="display:none">BIKE</button>
-<button id="flareBtn" style="display:none">FLARE</button>
+<button id="flareBtn" style="display:none">FLARE</button><button id="bustBtn" style="display:none">BUST</button>
 <button id="shieldBtn" style="display:none">SHIELD</button>
 <button id="fireBtn">FIRE</button>
 </div>
@@ -263,6 +264,8 @@ const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#c6ff3d', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
 const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, FOOT_VIS: 0.79, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 9, FOOT_CAM_H: 3.2, ENTER_R: 3.4, REV_R: 7, REV_T: 5, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.25, RADIUS: 4, SHELL_V: 100, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 30, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 3.6, WALL_DRAIN: 1, RAPID_SHOTS: 40, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 150, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, DRONE_AMMO: 1000, DRONE_CD: 0.1, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
 
+const BUST_R = 12, BUST_N = 10;
+const BUSTPU = { key: 'bust', label: 'TANK BUSTERS', color: '#ff5a2d' };
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1.6, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
   scout: { id: 1, hp: 1, speed: 11, cd: 2.6, dmg: 15, sc: 1.2, color: '#ffb000', sv: 70, range: 80, pts: 150, turn: 140, detect: 200 },
@@ -3285,7 +3288,7 @@ const XH_COLORS = [['White', '#e8ffff'], ['Cyan', '#00e5ff'], ['Green', '#3dff7a
 if (!COLORS.includes(settings.color)) settings.color = COLORS[Math.floor(Math.random() * COLORS.length)];
 
 function makePlayer(id, name, color) {
-  return { id, name, color, flares: 3, gren: 6, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, bank: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidShots: 0, tripleShots: 0, shieldUntil: 0, shieldHp: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, homeShots: 0, homeRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, nitroFuel: 0, boost: false, bike: false, bikeFuel: 0, wallOn: false, wallGap: true, bikeUntil: 0, bikeRem: 0, bcd: 0, bcdRem: 0, bw: [], wf: null, hitImm: 0, btT: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0, y: 0, vy: 0, gvy: 0, air: false, ping: 0 };
+  return { id, name, color, flares: 3, gren: 6, busters: 0, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, bank: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidShots: 0, tripleShots: 0, shieldUntil: 0, shieldHp: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, homeShots: 0, homeRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, nitroFuel: 0, boost: false, bike: false, bikeFuel: 0, wallOn: false, wallGap: true, bikeUntil: 0, bikeRem: 0, bcd: 0, bcdRem: 0, bw: [], wf: null, hitImm: 0, btT: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0, y: 0, vy: 0, gvy: 0, air: false, ping: 0 };
 }
 
 const tanks = new Map(), shellMeshes = new Map(), labels = new Map(), grRings = new Map();
@@ -3692,6 +3695,9 @@ function onHostMsg(c, m) {
   } else if (m.t === 'gren') {
     if (isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) { p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP); }
     if (p.ride >= 0) hostGrenade(p, now());
+  } else if (m.t === 'bust') {
+    if (isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) { p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP); }
+    hostBuster(p, now());
   } else if (m.t === 'flare') {
     if (isFinite(m.x) && isFinite(m.z)) { p.x = m.x; p.z = m.z; }
     hostFlare(p, now());
@@ -3805,6 +3811,7 @@ function applySnap(m) {
     p.bikeLost = !!a[34]; p.bank = a[39] || 0; p.queue = a[40] ? String(a[40]).split(',') : [];
     if (a[35] !== undefined) p.flares = a[35];
     if (a[36] !== undefined) p.gren = a[36];
+    p.busters = a[41] || 0;
     p.down = !!a[37]; p.rvp = (a[38] || 0) * C.REV_T;
     p.foot = !!a[17]; p.px = a[18] || 0; p.pz = a[19] || 0; p.pyaw = a[20] || 0; p.ds = a[21] || 0; p.dx = a[22] || 0; p.dz = a[23] || 0;
     p.ride = a[24] === undefined ? -1 : a[24]; p.gun = a[25] === undefined ? -1 : a[25]; p.dy = a[26] === undefined ? 1.1 : a[26];
@@ -3833,7 +3840,7 @@ function applySnap(m) {
     let s = V.shells.get(a[0]);
     if (!s) { s = { id: a[0], x: a[1], y: a[2], z: a[3] }; V.shells.set(a[0], s); if (a[7] === myId) dropGhosts(); }
     else { s.x += (a[1] - s.x) * 0.5; s.y = a[2]; s.z += (a[3] - s.z) * 0.5; }
-    s.vx = a[4]; s.vy = a[5]; s.vz = a[6]; s.own = a[7]; s.et = a[8]; s.mg = a[9] || 0; s.hm = a[10] || 0; s.gr = a[11] || 0; s.tx = a[12] || 0; s.tz = a[13] || 0; s.pg = a[14] || 0;
+    s.vx = a[4]; s.vy = a[5]; s.vz = a[6]; s.own = a[7]; s.et = a[8]; s.mg = a[9] || 0; s.hm = a[10] || 0; s.gr = a[11] || 0; s.tx = a[12] || 0; s.tz = a[13] || 0; s.pg = a[14] || 0; s.bs = a[15] || 0;
   }
   const gn = now();
   for (const [id, sh] of [...V.shells.entries()]) if (!ss.has(id) && !(sh.ghost && gn - sh.ghost < 0.4)) V.shells.delete(id);
@@ -4048,7 +4055,7 @@ function clusterSpawn(list, cx, cz) {
 function revive(p) {
   p.y = 0; p.air = false; p.vy = 0; p.gvy = 0;
   p.alive = true; p.spec = false; p.foot = false; p.bike = false; p.bcd = 0; p.bikeFuel = 0; p.ds = 0; p.ride = -1; p.gun = -1; V.drones.delete(p.id); p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
-  p.homeShots = 0; p.rapidShots = 0; p.tripleShots = 0; p.shieldUntil = 0; p.shieldHp = 0; p.nitroUntil = 0; p.nitroFuel = 0;
+  p.homeShots = 0; p.rapidShots = 0; p.tripleShots = 0; p.shieldUntil = 0; p.shieldHp = 0; p.nitroUntil = 0; p.nitroFuel = 0; p.busters = 0;
   applyQueue(p);
 }
 
@@ -4409,6 +4416,38 @@ function grenBlast(s, t) {
     emit(['dmg', e.x, e.fly ? flyH(e) : 2, e.z, Math.min(dm, 9) * 10, s.own, Math.max(0, e.hp / e.maxhp), 0, e.id]);
     if (e.hp <= 0.001) killEnemy(e, ow, t);
   }
+}
+function busterBlast(s, t) {
+  const ow = V.players.get(s.own);
+  emit(['boom', s.x, s.z, 0, 3.2, ow ? ow.color : undefined]);
+  for (const e of [...V.enemies.values()]) {
+    const near = e.fly ? Math.hypot(e.x - s.x, flyH(e) - s.y, e.z - s.z) < BUST_R : Math.hypot(e.x - s.x, e.z - s.z) < BUST_R;
+    if (!near) continue;
+    const dm = e.type === 'boss' ? 6 : 99;
+    hurtEnemy(e, dm, undefined, s.own);
+    emit(['dmg', e.x, e.fly ? flyH(e) : 2, e.z, Math.min(dm, 9) * 10, s.own, Math.max(0, e.hp / e.maxhp), 0, e.id]);
+    if (e.hp <= 0.001) killEnemy(e, ow, t);
+  }
+}
+function hostBuster(p, t) {
+  if (!p.alive || p.spec || p.foot || p.bike || p.ride >= 0 || (p.busters || 0) <= 0 || t < (p.bsT || 0) - 0.05) return false;
+  p.bsT = t + 0.7;
+  p.busters--;
+  const f = fwd(p.yaw);
+  const x0 = p.x + f[0] * 3.2, z0 = p.z + f[1] * 3.2, y0 = 2.2 + (p.y || 0);
+  const rg = clamp(70 + p.pitch * 120, 24, 180);
+  let tx = p.x + f[0] * rg, tz = p.z + f[1] * rg, best = null, nb = 35;
+  for (const e of V.enemies.values()) {
+    if (e.fly) continue;
+    const dd = Math.hypot(e.x - tx, e.z - tz);
+    if (dd < nb) { nb = dd; best = e; }
+  }
+  if (best) { tx = best.x; tz = best.z; }
+  const T = clamp(Math.hypot(tx - x0, tz - z0) / 45, 0.9, 3.2);
+  const id = G.nextSid++;
+  V.shells.set(id, { id, x: x0, y: y0, z: z0, vx: (tx - x0) / T, vy: (C.GR_G * T * T / 2 - y0) / T, vz: (tz - z0) / T, life: T + 2, own: p.id, et: 0, dmg: 0, gr: 1, pg: 1, bs: 1, tx, tz, tg: best ? best.id : undefined, tm: T });
+  emit(['gl', x0, z0, p.id]);
+  return true;
 }
 function toggleFoot(p, t) {
   if (!p || !p.alive || p.spec) return;
@@ -5129,7 +5168,7 @@ function hitPlayer(p, dmg, t, et) {
     p.down = false; p.rvp = 0;
     if (!solo && [...V.players.values()].some(q => q.alive && !q.spec && q !== p)) { p.down = true; p.respawnAt = t; p.rem = 0; emit(['dwn', p.id]); }
     else for (const q of V.players.values()) if (q.down) { q.down = false; q.rvp = 0; q.respawnAt = t; q.rem = 0; }
-    p.combo = 0; p.homeShots = 0; p.rapidShots = 0; p.tripleShots = 0; p.shieldUntil = 0; p.shieldHp = 0; p.nitroUntil = 0; p.nitroFuel = 0;
+    p.combo = 0; p.homeShots = 0; p.rapidShots = 0; p.tripleShots = 0; p.shieldUntil = 0; p.shieldHp = 0; p.nitroUntil = 0; p.nitroFuel = 0; p.busters = 0;
     emit(['boom', p.x, p.z, 1, 1.4, p.color]);
   } else emit(['boom', p.x, p.z, 1, 0.5, p.color, et === 6 ? 1 : 0]);
 }
@@ -5155,7 +5194,7 @@ function updateShells(dt, t) {
         let hit = s.y <= 0.3 || s.life <= 0;
         if (!hit && s.vy < 0 && s.y < 3) for (const e of V.enemies.values()) if (!e.fly && Math.hypot(e.x - s.x, e.z - s.z) < 2.2) { hit = true; break; }
         if (!hit) for (const e of V.enemies.values()) if (e.fly && Math.hypot(e.x - s.x, flyH(e) - s.y, e.z - s.z) < 3.5) { hit = true; break; }
-        if (hit) { s.y = Math.max(s.y, 0.3); grenBlast(s, t); V.shells.delete(id); }
+        if (hit) { s.y = Math.max(s.y, 0.3); if (s.bs) busterBlast(s, t); else grenBlast(s, t); V.shells.delete(id); }
         continue;
       }
       if (s.y <= 0.3 || s.life <= 0) { rocketBlast(s.x, s.z, t); V.shells.delete(id); }
@@ -5235,6 +5274,7 @@ const SHOP = [
   { k: 'triple', t: 2, name: '3 Shot', info: 'extra triple shots', cost: 30000 },
   { k: 'nitro', t: 4, name: 'Nitro', info: 'extra boost time', cost: 35000 },
   { k: 'home', t: 5, name: 'Homing', info: 'extra homing shots', cost: 40000 },
+  { k: 'bust', t: 7, name: 'Tank Busters', info: '10 huge blast lobs, press G', cost: 45000 },
   { k: 'shield', t: 3, name: 'Shield', info: 'full shield', cost: 50000 }
 ];
 function applyQueue(p) {
@@ -5244,6 +5284,7 @@ function applyQueue(p) {
     else if (k === 'nitro') p.nitroFuel = (p.nitroFuel || 0) + C.NITRO_TIME;
     else if (k === 'home') p.homeShots = (p.homeShots || 0) + C.HOME_SHOTS;
     else if (k === 'shield') p.shieldHp = C.SHIELD_HP;
+    else if (k === 'bust') p.busters = (p.busters || 0) + BUST_N;
   }
   if ((p.queue || []).length) emit(['qapp', p.id]);
   p.queue = [];
@@ -5411,9 +5452,9 @@ function hostStep(dt, t) {
 function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
   for (const p of V.players.values()) { if (!p.alive) p.flUntil = 0; }
-  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0, p.down ? 1 : 0, r2(Math.min(1, (p.rvp || 0) / C.REV_T)), Math.round(p.bank || 0), (p.queue || []).join(',')]);
+  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0, p.down ? 1 : 0, r2(Math.min(1, (p.rvp || 0) / C.REV_T)), Math.round(p.bank || 0), (p.queue || []).join(','), p.busters | 0]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp, r2(e.sh || 0), e.msh || 0, r2(e.alt || 0), e.enr ? 1 : 0, e.dying !== undefined ? r2(now() - e.dying) + 0.01 : 0]);
-  for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0), s.pg ? 1 : 0]);
+  for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0), s.pg ? 1 : 0, s.bs ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type, r2(k.life)]);
   const bw = [];
   for (const p of V.players.values()) if (p.wf) bw.push([p.id, p.wf]);
@@ -5517,6 +5558,16 @@ function requestFlare() {
   if (isHost) hostFlare(p, t);
   else if (conn && conn.open) { p.flUntil = t + 0.9 + FLARE_J; conn.send({ t: 'flare', x: r2(p.x), z: r2(p.z) }); }
 }
+function requestBuster() {
+  const p = me();
+  if (mode !== 'game' || paused || settingsOpen || shopOpen || lastPause || !p || !p.alive || p.spec || p.foot || p.bike || p.ride >= 0) return;
+  const t = now();
+  if (t - (p.bsReq || 0) < 0.7) return;
+  p.bsReq = t;
+  if ((p.busters || 0) <= 0) return;
+  if (isHost) hostBuster(p, t);
+  else if (conn && conn.open) { p.busters--; conn.send({ t: 'bust', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch) }); }
+}
 function requestBike() {
   const p = me();
   if (mode !== 'game' || paused || settingsOpen || shopOpen || lastPause || !p || !p.alive || p.spec || !p.foot || p.ride >= 0) return;
@@ -5567,6 +5618,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV') hideSelf = !hideSelf;
   if (e.code === 'KeyF') requestFoot();
   if (e.code === 'KeyQ') requestBike();
+  if (e.code === 'KeyG') requestBuster();
   if (e.code === 'KeyU') { openShop(); return; }
   if (e.code === 'KeyM') Aud.toggleMute();
   if (e.code === 'KeyB') { bloomOn = !bloomOn; store.set('tw_bloom', bloomOn ? '1' : '0'); }
@@ -5723,6 +5775,7 @@ if (isTouch) {
   hold($('fireBtn'), 'fire');
   hold($('shieldBtn'), 'blk');
   $('flareBtn').addEventListener('touchstart', e => { e.preventDefault(); requestFlare(); }, { passive: false });
+  $('bustBtn').addEventListener('touchstart', e => { e.preventDefault(); requestBuster(); }, { passive: false });
   $('footBtn').addEventListener('touchstart', e => { e.preventDefault(); requestFoot(); }, { passive: false });
   $('bikeBtn').addEventListener('touchstart', e => { e.preventDefault(); requestBike(); }, { passive: false });
 }
@@ -6490,7 +6543,8 @@ function syncVisuals(dt, t) {
       if (s.own < 0 && s.et === 5) m.scale.set(3.2, 3.2, 1.8);
       if (s.own < 0 && s.et === 7) m.scale.set(0.5, 0.5, 0.6);
       if (s.mg) m.scale.set(0.45, 0.45, 0.5);
-      if (s.pg) m.scale.set(2.6, 2.6, 1.3);
+      if (s.bs) m.scale.set(4, 4, 2);
+      else if (s.pg) m.scale.set(2.6, 2.6, 1.3);
       else if (s.gr) m.scale.set(2.4, 2.4, 1.5);
       scene.add(m);
       shellMeshes.set(s.id, m);
@@ -6504,6 +6558,7 @@ function syncVisuals(dt, t) {
         const pgo = s.pg ? V.players.get(s.own) : null;
         rg = new THREE.Mesh(grRingGeo, new THREE.MeshBasicMaterial({ color: pgo ? new THREE.Color(pgo.color) : 0xff4d2e, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
         rg.position.set(s.tx, 0.15, s.tz);
+        if (s.bs) rg.scale.set(BUST_R / C.GR_BLAST, 1, BUST_R / C.GR_BLAST);
         scene.add(rg);
         grRings.set(s.id, rg);
       }
@@ -6816,6 +6871,7 @@ function updateHud(dt) {
   if (p.nitroRem > 0) pus.push([PU[4], p.nitroRem]);
   if (p.homeRem > 0) pus.push([PU[5], p.homeRem]);
   { const md = V.drones.get(myId); if (md && md.ammo > 0) pus.push([PU[6], md.ammo]); }
+  if ((p.busters | 0) > 0 && p.alive && !p.spec && !p.foot && !p.bike && p.ride < 0) pus.push([BUSTPU, p.busters]);
   const key = pus.map(a => a[0].key + Math.ceil(a[1])).join(',');
   if ($('pus').dataset.k !== key) {
     $('pus').dataset.k = key;
@@ -6824,7 +6880,7 @@ function updateHud(dt) {
       const s = document.createElement('span');
       s.style.color = a[0].color;
       const cn = Math.ceil(a[1]);
-      s.textContent = a[0].key === 'shield' ? a[0].label + ' ' + cn : a[0].shots ? a[0].label + ' ' + cn + (cn === 1 ? ' shot' : ' shots') : a[0].label + ' ' + cn + 's';
+      s.textContent = a[0].key === 'bust' ? a[0].label + ' ' + cn + '  (G)' : a[0].key === 'shield' ? a[0].label + ' ' + cn : a[0].shots ? a[0].label + ' ' + cn + (cn === 1 ? ' shot' : ' shots') : a[0].label + ' ' + cn + 's';
       $('pus').appendChild(s);
     }
   }
@@ -6871,6 +6927,10 @@ function updateHud(dt) {
     fb.innerHTML = 'FLARE<br>' + (p.flares | 0);
     fb.style.opacity = fl > 0 ? 0.4 : 1;
   }
+  const bsb = $('bustBtn');
+  const bsOn = isTouch && p.alive && !p.spec && !p.foot && !p.bike && p.ride < 0 && (p.busters | 0) > 0;
+  bsb.style.display = bsOn ? '' : 'none';
+  if (bsOn) bsb.innerHTML = 'BUST<br>' + (p.busters | 0);
   const bb = $('bikeBtn');
   bb.style.display = isTouch && p.alive && !p.spec && p.foot && p.ride < 0 ? '' : 'none';
   bb.textContent = p.bike ? 'PARK' : p.bikeLost ? 'LOST' : 'BIKE';
