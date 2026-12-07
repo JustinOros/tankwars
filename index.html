@@ -7071,7 +7071,7 @@ function syncVisuals(dt, t) {
       if (e.msh > 0) {
         let sfg = m.userData.sfg;
         if (!sfg) {
-          sfg = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.3), new THREE.MeshBasicMaterial({ color: 0x6f9bff }));
+          sfg = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.3), new THREE.MeshBasicMaterial({ color: 0xff9a1a }));
           sfg.position.z = 0.03;
           m.userData.bar.add(sfg);
           m.userData.sfg = sfg;
