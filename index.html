@@ -3349,8 +3349,26 @@ function genObstacles(seed) {
     const geo = new THREE.CylinderGeometry(ht * Math.SQRT2, hw * Math.SQRT2, H, 4, 1);
     geo.rotateY(PI / 4);
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(geo, slopeBody));
-    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), new THREE.LineBasicMaterial({ color: 0xb347ff })));
+    const PC = 0xb347ff;
+    const fillM = new THREE.MeshLambertMaterial({ color: 0x1c0836, side: THREE.DoubleSide });
+    g.add(new THREE.Mesh(geo, fillM));
+    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), new THREE.LineBasicMaterial({ color: 0xd98cff })));
+    const wAt = y => ht + (hw - ht) * (1 - y / H);
+    const nR = 5;
+    for (let k = 1; k <= nR; k++) {
+      const y = H * k / (nR + 1), w = wAt(y);
+      const pts = [new THREE.Vector3(-w, y - H / 2, -w), new THREE.Vector3(w, y - H / 2, -w), new THREE.Vector3(w, y - H / 2, w), new THREE.Vector3(-w, y - H / 2, w)];
+      g.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: PC, transparent: true, opacity: 0.85 })));
+    }
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(ht * 2, ht * 2).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xc46bff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+    top.position.y = H / 2 + 0.03;
+    g.add(top);
+    const foot = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 + 3, hw * 2 + 3).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x8a2bff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }));
+    foot.position.y = -H / 2 + 0.04;
+    g.add(foot);
+    const fr = hw + 1.5;
+    const fpts = [new THREE.Vector3(-fr, -H / 2 + 0.06, -fr), new THREE.Vector3(fr, -H / 2 + 0.06, -fr), new THREE.Vector3(fr, -H / 2 + 0.06, fr), new THREE.Vector3(-fr, -H / 2 + 0.06, fr)];
+    g.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(fpts), new THREE.LineBasicMaterial({ color: PC, transparent: true, opacity: 0.9 })));
     g.position.set(o.x, H / 2, o.z);
     obsGroup.add(g);
   }
