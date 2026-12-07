@@ -482,7 +482,7 @@ const Aud = {
   chargeBuffer() {
     const sr = this.ctx.sampleRate;
     if (this._chgBuf && this._chgBuf.sampleRate === sr) return this._chgBuf;
-    const D = 5, n = Math.floor(sr * D), out = new Float32Array(n);
+    const D = MIS_CHG, n = Math.floor(sr * D), out = new Float32Array(n);
     let sd = 777;
     const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
     const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * PI * rnd());
@@ -5190,8 +5190,8 @@ function bossRockets(e, dt, best, bd) {
   e.grT -= dt;
   if (e.grT > 0 || !best || bd >= C.GR_RANGE) return;
   e.grT = e.enr ? 4 : 8;
-  e.chg = 5;
-  emit(['mchg', e.id, 5, e.x, e.z]);
+  e.chg = MIS_CHG;
+  emit(['mchg', e.id, MIS_CHG, e.x, e.z]);
 }
 function bossMissileTick(e, dt) {
   if (e.chg > 0) {
@@ -5469,7 +5469,7 @@ function hitPlayer(p, dmg, t, et) {
   } else emit(['boom', p.x, p.z, 1, 0.5, p.color, et === 6 ? 1 : 0]);
 }
 
-const MIS_SPD = 62, MIS_BOOST = 1.4, MIS_DMG = 25, MIS_R = 4, MIS_MAX = 12;
+const MIS_CHG = 3, MIS_SPD = 62, MIS_BOOST = 1.4, MIS_DMG = 25, MIS_R = 4, MIS_MAX = 12;
 function spawnMissile(e, i) {
   const sx = i % 2 ? 1 : -1, k = Math.floor(i / 2) % 6;
   const fb = fwd(e.yaw), rb = [Math.cos(e.yaw), -Math.sin(e.yaw)];
@@ -6861,7 +6861,7 @@ function syncVisuals(dt, t) {
       }
       if (bu.mand && !dyv) {
         const cl = bu.chgUntil !== undefined ? bu.chgUntil - now() : 0;
-        const ang = cl > 0 ? clamp(1 - cl / 5, 0, 1) : 0;
+        const ang = cl > 0 ? clamp(1 - cl / MIS_CHG, 0, 1) : 0;
         for (const q of bu.mand) {
           const sn = Math.sin(t * 2.1 + q.ph), tw = Math.max(0, Math.sin(t * 5.3 + q.ph * 2.3)) ** 6;
           const op = 0.1 + 0.2 * (0.5 + 0.5 * sn) + 0.45 * ang + 0.3 * tw;
@@ -6884,7 +6884,7 @@ function syncVisuals(dt, t) {
       if (bu.podGlow && !dyv) {
         const cl = bu.chgUntil !== undefined ? bu.chgUntil - now() : 0;
         if (cl > 0) {
-          const pr = clamp(1 - cl / 5, 0, 1), pk = 0.5 + 0.5 * Math.sin(t * (7 + pr * 14));
+          const pr = clamp(1 - cl / MIS_CHG, 0, 1), pk = 0.5 + 0.5 * Math.sin(t * (7 + pr * 14));
           for (const pg of bu.podGlow) pg.material.opacity = 0.2 + 0.6 * pk;
           const shy = Math.sin(t * 62) * (0.18 + 0.3 * pr) + (Math.random() - 0.5) * 0.12 * pr;
           bu.body.position.y += shy;
