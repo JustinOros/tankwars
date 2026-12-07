@@ -385,6 +385,7 @@ const Aud = {
     this.sfxGain.connect(this.master);
     this.applyVolumes();
     setTimeout(() => { try { this.howlBuffer(); } catch (e) {} }, 1500);
+    setTimeout(() => { try { this.chargeBuffer(); } catch (e) {} }, 2500);
     for (const k in SOUNDS) {
       fetch(SOUNDS[k]).then(r => r.arrayBuffer()).then(b => this.ctx.decodeAudioData(b)).then(buf => { this.bufs[k] = buf; this.apply(k); }).catch(() => {});
     }
@@ -478,6 +479,46 @@ const Aud = {
     buf.copyToChannel(out, 0);
     this._howlBuf = buf;
     return buf;
+  },
+  chargeBuffer() {
+    const sr = this.ctx.sampleRate;
+    if (this._chgBuf && this._chgBuf.sampleRate === sr) return this._chgBuf;
+    const D = 5, n = Math.floor(sr * D), out = new Float32Array(n);
+    let sd = 777;
+    const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+    const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * PI * rnd());
+    const W = 200, ring = new Float32Array(W);
+    let ph = 0, pp = 0, run = 0, mx = 0;
+    for (let i = 0; i < n; i++) {
+      const p = i / n;
+      ph += 2 * PI * (90 + 430 * Math.pow(p, 1.6)) / sr;
+      const saw = 2 * ((ph / (2 * PI)) % 1) - 1;
+      const sq = Math.sin(ph * 0.5) >= 0 ? 1 : -1;
+      pp += 2 * PI * (2 + 10 * Math.pow(p, 1.4)) / sr;
+      const pulse = 0.55 + (Math.sin(pp) > 0 ? 0.45 : 0);
+      const g = gauss();
+      run += g - ring[i % W];
+      ring[i % W] = g;
+      const rum = run / W * 3;
+      const env = Math.min(1, i / (sr * 0.3)) * (0.35 + 0.65 * p);
+      const v = ((0.6 * saw + 0.4 * sq) * pulse * 0.5 + rum * 0.5 * (1 - 0.5 * p)) * env;
+      out[i] = v;
+      if (Math.abs(v) > mx) mx = Math.abs(v);
+    }
+    for (let i = 0; i < n; i++) out[i] *= 0.95 / (mx || 1);
+    const buf = this.ctx.createBuffer(1, n, sr);
+    buf.copyToChannel(out, 0);
+    this._chgBuf = buf;
+    return buf;
+  },
+  missileCharge(v) {
+    if (!this.ctx) return;
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    src.buffer = this.chargeBuffer();
+    g.gain.value = 0.4 * v;
+    src.connect(g);
+    g.connect(this.sfxGain);
+    src.start();
   },
   hHowl(v) {
     if (!this.ctx) return;
@@ -1777,7 +1818,7 @@ function buildBoss(accent, sc) {
   const glowM = reg(new THREE.MeshBasicMaterial({ color: accent, transparent: true }));
   const redM = reg(new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true }));
   const jointM = reg(new THREE.MeshBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(0.55), transparent: true }));
-  const joints = [];
+  const joints = [], podGlow = [];
   const add = (geo, x, y, z, parent, mat) => {
     const m = new THREE.Mesh(geo, mat || bodyM);
     m.position.set(x, y, z);
@@ -1790,16 +1831,6 @@ function buildBoss(accent, sc) {
   add(oct(3.75, 3.75, 0.1), 0, 0.95, 0, body, glowM);
   add(oct(2.5, 3.2, 0.8), 0, 1.75, 0, top);
   add(oct(3.3, 2.9, 0.5), 0, 0.3, 0);
-  for (let i = 0; i < 8; i++) {
-    const a = PI / 4 + i * PI / 4;
-    const sp = add(new THREE.ConeGeometry(0.26, 1.2, 4), Math.sin(a) * 3.55, 1.45, Math.cos(a) * 3.55, body);
-    sp.rotation.z = -Math.sin(a) * 0.9;
-    sp.rotation.x = Math.cos(a) * 0.9;
-  }
-  for (const sx of [-1, 1]) {
-    const sh = add(new THREE.ConeGeometry(0.42, 3.0, 5), sx * 2.2, 3.1, 1.3, top);
-    sh.rotation.z = -sx * 0.28; sh.rotation.x = 0.25;
-  }
   const tur = new THREE.Group();
   tur.position.y = 2.1;
   top.add(tur);
@@ -1807,23 +1838,33 @@ function buildBoss(accent, sc) {
   add(oct(1.7, 1.7, 0.7), 0, 1.0, 0, tur);
   add(new THREE.BoxGeometry(0.9, 0.5, 1.2), 0, 1.6, 0.2, tur);
   add(new THREE.CylinderGeometry(0.5, 0.7, 0.35, 8), 0, 1.95, 0.2, tur);
-  add(new THREE.CylinderGeometry(0.34, 0.4, 5.4, 10).rotateX(PI / 2), 0, 0.95, -3.3, tur);
-  add(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 10).rotateX(PI / 2), 0, 0.95, -5.55, tur);
-  add(new THREE.TorusGeometry(0.46, 0.07, 6, 16), 0, 0.95, -6.05, tur, glowM);
   for (const sx of [-1, 1]) {
-    add(new THREE.CylinderGeometry(0.16, 0.2, 3.6, 8).rotateX(PI / 2), sx * 1.05, 0.75, -2.8, tur);
-    add(new THREE.TorusGeometry(0.2, 0.05, 6, 12), sx * 1.05, 0.75, -4.65, tur, glowM);
-    add(new THREE.BoxGeometry(1.0, 0.95, 1.8), sx * 2.2, 0.9, 0.1, tur);
+    const pod = new THREE.Group();
+    pod.position.set(sx * 2.2, 0.9, 0.1);
+    pod.rotation.x = 0.55;
+    tur.add(pod);
+    add(new THREE.BoxGeometry(1.0, 0.95, 1.8), 0, 0, 0, pod);
+    const pg = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.07, 1.92), new THREE.MeshBasicMaterial({ color: 0xff1a08, transparent: true, opacity: 0, depthWrite: false }));
+    pod.add(pg);
+    podGlow.push(pg);
     for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
       const t = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.12, 8).rotateX(PI / 2), redM);
-      t.position.set(sx * 2.2 - 0.3 + c * 0.3, 0.65 + r * 0.42, -0.82);
-      tur.add(t);
+      t.position.set(-0.3 + c * 0.3, -0.25 + r * 0.42, -0.92);
+      pod.add(t);
     }
   }
-  const limbGeo = (len, r) => new THREE.CylinderGeometry(r, r * 0.8, len, 6);
-  const limb = (parent, ax, ay, bx, by, r) => {
+  const EYES = [[-1.05, 1.45, 0.15], [-0.35, 1.45, 0.15], [0.35, 1.45, 0.15], [1.05, 1.45, 0.15], [-1.3, 0.85, 0.11], [-0.7, 0.85, 0.11], [0.7, 0.85, 0.11], [1.3, 0.85, 0.11]];
+  add(new THREE.BoxGeometry(3.4, 1.4, 0.45), 0, 1.15, -1.75, tur);
+  for (const [ex, ey, er] of EYES) {
+    add(new THREE.CylinderGeometry(er, er * 1.3, 0.75, 8).rotateX(PI / 2), ex, ey, -2.28, tur);
+    const tipE = new THREE.Mesh(new THREE.CircleGeometry(er * 0.85, 8).rotateY(PI), redM);
+    tipE.position.set(ex, ey, -2.67);
+    tur.add(tipE);
+  }
+  const limbGeo = (len, r, tip) => new THREE.CylinderGeometry(tip === undefined ? r : tip, tip === undefined ? r * 0.8 : r, len, 6);
+  const limb = (parent, ax, ay, bx, by, r, tip) => {
     const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
-    const geo = limbGeo(len, r);
+    const geo = limbGeo(len, r, tip);
     const m = new THREE.Mesh(geo, bodyM);
     m.position.set((ax + bx) / 2, (ay + by) / 2, 0);
     m.rotation.z = Math.atan2(-dx, dy);
@@ -1851,20 +1892,13 @@ function buildBoss(accent, sc) {
       const knee = new THREE.Group();
       knee.position.set(3.63 * n, 1.69, 0);
       up.add(knee);
-      limb(knee, 0, 0, 1.57 * n, -3.64, 0.26);
+      limb(knee, 0, 0, 1.57 * n, -3.8, 0.3, 0.02);
       const kj = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), jointM);
       knee.add(kj); joints.push(kj);
-      const ft = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.9, 5), bodyM);
-      ft.position.set(1.57 * n, -3.34, 0);
-      ft.rotation.z = PI;
-      knee.add(ft);
-      const fe = new THREE.LineSegments(new THREE.EdgesGeometry(ft.geometry), lineM);
-      fe.position.copy(ft.position); fe.rotation.z = PI;
-      knee.add(fe);
       legs.push({ hipG, up, knee, baseYaw, sx, grp: (i + (sx > 0 ? 1 : 0)) % 2 });
     }
   });
-  g.userData = { turret: top, mats, lineM, glowM, jointM, joints, baseC: new THREE.Color(accent), legs, body, gait: { ph: 0, amp: 0, lx: null, lz: 0, ly: 0 } };
+  g.userData = { turret: top, mats, lineM, glowM, jointM, joints, podGlow, baseC: new THREE.Color(accent), legs, body, gait: { ph: 0, amp: 0, lx: null, lz: 0, ly: 0 } };
   g.scale.setScalar(sc || 1);
   return g;
 }
@@ -2920,7 +2954,7 @@ const shellMatFor = c => { let m = shellMats.get(c); if (!m) { m = new THREE.Mes
 const cubeGeo = new THREE.BoxGeometry(0.5, 0.5, 0.5);
 const ringGeo = new THREE.RingGeometry(0.85, 1, 36).rotateX(-PI / 2);
 const fx = [];
-function spawnBoom(x, z, kind, k, color) {
+function spawnBoom(x, z, kind, k, color, by) {
   k = k || 1;
   const col = color || (kind === 1 ? 0x7df9ff : 0xff7a00);
   const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true });
@@ -2929,7 +2963,7 @@ function spawnBoom(x, z, kind, k, color) {
   const n = Math.max(4, Math.round(14 * k));
   for (let i = 0; i < n; i++) {
     const m = new THREE.Mesh(cubeGeo, mat);
-    m.position.set(x, 1.5, z);
+    m.position.set(x, by || 1.5, z);
     m.scale.setScalar(rand(0.5, 1.2) * Math.max(0.5, k));
     const a = rand(0, 2 * PI), sp = rand(6, 18) * Math.max(0.6, k);
     parts.push({ m, vx: Math.cos(a) * sp, vy: rand(5, 14), vz: Math.sin(a) * sp });
@@ -2937,6 +2971,7 @@ function spawnBoom(x, z, kind, k, color) {
   }
   const ring = new THREE.Mesh(ringGeo, ringMat);
   ring.position.set(x, 0.15, z);
+  ring.visible = !by;
   scene.add(ring);
   fx.push({ parts, ring, mat, ringMat, t: 0, k });
 }
@@ -3970,7 +4005,7 @@ function applySnap(m) {
     let s = V.shells.get(a[0]);
     if (!s) { s = { id: a[0], x: a[1], y: a[2], z: a[3] }; V.shells.set(a[0], s); if (a[7] === myId) dropGhosts(); }
     else { s.x += (a[1] - s.x) * 0.5; s.y = a[2]; s.z += (a[3] - s.z) * 0.5; }
-    s.vx = a[4]; s.vy = a[5]; s.vz = a[6]; s.own = a[7]; s.et = a[8]; s.mg = a[9] || 0; s.hm = a[10] || 0; s.gr = a[11] || 0; s.tx = a[12] || 0; s.tz = a[13] || 0; s.pg = a[14] || 0; s.bs = a[15] || 0;
+    s.vx = a[4]; s.vy = a[5]; s.vz = a[6]; s.own = a[7]; s.et = a[8]; s.mg = a[9] || 0; s.hm = a[10] || 0; s.gr = a[11] || 0; s.tx = a[12] || 0; s.tz = a[13] || 0; s.pg = a[14] || 0; s.bs = a[15] || 0; s.mis = a[16] || 0;
   }
   const gn = now();
   for (const [id, sh] of [...V.shells.entries()]) if (!ss.has(id) && !(sh.ghost && gn - sh.ghost < 0.4)) V.shells.delete(id);
@@ -4035,7 +4070,7 @@ function handleEvent(e) {
   }
   else if (k === 'dmg') { const op = V.players.get(e[5]); addDmg(e[1], e[2], e[3], e[4], op ? op.color : '#ffffff'); hitReact(e, op); }
   else if (k === 'cannon') { if (e[3] !== myId) { const cv = vol(e[1], e[2]); if (e[3] >= 0) Aud.cannon(cv); else Aud.enemyShot(e[4] === undefined ? 0 : e[4], cv); } }
-  else if (k === 'boom') { spawnBoom(e[1], e[2], e[3], e[4], e[5]); floorRipple(e[1], e[2], -clamp(e[4] || 1, 0.4, 1.2)); e[6] ? Aud.bulletTick(vol(e[1], e[2])) : Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
+  else if (k === 'boom') { spawnBoom(e[1], e[2], e[3], e[4], e[5], e[7]); if (!e[7]) floorRipple(e[1], e[2], -clamp(e[4] || 1, 0.4, 1.2)); e[6] ? Aud.bulletTick(vol(e[1], e[2])) : Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
   else if (k === 'esh') { const ee = V.enemies.get(e[1]); if (ee) ee.shT = now(); const sv = vol(e[2], e[3]); spawnBoom(e[2], e[3], 1, e[4] ? 1.3 : 0.4, '#6f9bff'); if (e[4]) { Aud.fx('sawtooth', 700, 90, 0.6, 0.3 * sv); Aud.fxNoise(0.5, 0.25 * sv, 'bandpass', 1800, 4000, 1); } else Aud.fx('sine', 1200, 700, 0.12, 0.12 * sv); }
   else if (k === 'bdie') {
     Aud.bossGroan(vol(e[2], e[3]));
@@ -4044,6 +4079,12 @@ function handleEvent(e) {
   else if (k === 'bexp') {
     bossBoomFx(e[2], e[3]);
     Aud.bossBoom(vol(e[2], e[3]));
+  }
+  else if (k === 'mchg') {
+    const bm = tanks.get('e' + e[1]);
+    if (bm) bm.userData.chgUntil = now() + e[2];
+    toast('BOSS MISSILES INCOMING', '#ff2200');
+    Aud.missileCharge(clamp(vol(e[3], e[4]), 0.35, 1));
   }
   else if (k === 'enr') {
     toast('THE BOSS IS ENRAGED', '#ff2200');
@@ -4243,7 +4284,7 @@ function pickType(w) {
 
 function spawnWave() {
   G.peak = 0; G.lastNit = false;
-  for (const q of V.players.values()) { q.bikeLost = false; q.flares = 3; q.gren = 6; }
+  for (const q of V.players.values()) { q.bikeLost = false; q.flares = Math.max(q.flares || 0, 3); q.gren = 6; }
   G.flares = []; G.flareQ = [];
   for (const [did, dd] of [...V.drones.entries()]) { const dp = V.players.get(did); emit(['dz', dd.x, dd.z, dp ? dp.color : '#7dffb0', 0.6, 1]); V.drones.delete(did); }
   for (const p of [...V.players.values()].filter(q => q.spec || q.down)) {
@@ -4765,7 +4806,26 @@ function obUnderAny(p) {
 }
 function enemyFire(e, T, tg) {
   const boss = e.type === 'boss';
-  const offs = boss ? [-0.14, 0, 0.14] : [0];
+  if (boss) {
+    const EYE = [[-1.05, 1.45], [-0.35, 1.45], [0.35, 1.45], [1.05, 1.45], [-1.3, 0.85], [-0.7, 0.85], [0.7, 0.85], [1.3, 0.85]];
+    const fb = fwd(e.ty), rb = [Math.cos(e.ty), -Math.sin(e.ty)];
+    for (const [ex, ey] of EYE) {
+      const id = G.nextSid++;
+      const ox = e.x + fb[0] * 5.9 * e.sc / 2.2 + rb[0] * ex * e.sc, oz = e.z + fb[1] * 5.9 * e.sc / 2.2 + rb[1] * ex * e.sc;
+      const oy = (1.7 + 2.1 + ey) * e.sc;
+      let dx = fb[0], dz = fb[1], vy = 0;
+      if (tg) {
+        const ddx = tg.x - ox, ddz = tg.z - oz, hd = Math.max(8, Math.hypot(ddx, ddz));
+        dx = ddx / hd; dz = ddz / hd;
+        vy = (C.SHELL_Y + (tg.y || 0) - oy) / hd * T.sv;
+      }
+      const sp = rand(-0.03, 0.03), ca = Math.cos(sp), sa = Math.sin(sp);
+      V.shells.set(id, { id, x: ox, y: oy, z: oz, vx: (dx * ca - dz * sa) * T.sv, vy, vz: (dx * sa + dz * ca) * T.sv, life: C.SHELL_LIFE, own: -1, et: T.id, dmg: Math.round(T.dmg * 0.36) });
+    }
+    emit(['cannon', e.x, e.z, -1, T.id]);
+    return;
+  }
+  const offs = [0];
   for (const o of offs) {
     const f = fwd(e.ty + o);
     const id = G.nextSid++;
@@ -5061,20 +5121,24 @@ function bossRockets(e, dt, best, bd) {
     emit(['cannon', e.x, e.z, -1, 4]);
     return;
   }
+  bossMissileTick(e, dt);
+  if (e.chg > 0 || e.mq > 0) return;
   if (e.grT === undefined) e.grT = 30;
   e.grT -= dt;
   if (e.grT > 0 || !best || bd >= C.GR_RANGE) return;
   e.grT = e.enr ? 15 : 30;
-  const gn = e.enr ? 7 : 3;
-  for (let i = 0; i < gn; i++) {
-    const a = Math.random() * 2 * PI, r = Math.sqrt(Math.random()) * C.GR_SCATTER;
-    const tx = best.x + Math.cos(a) * r, tz = best.z + Math.sin(a) * r;
-    const T = clamp(Math.hypot(tx - e.x, tz - e.z) / 40, 1.6, 4) + i * 0.15;
-    const y0 = 5;
-    const id = G.nextSid++;
-    V.shells.set(id, { id, x: e.x, y: y0, z: e.z, vx: (tx - e.x) / T, vy: (C.GR_G * T * T / 2 - y0) / T, vz: (tz - e.z) / T, life: T + 2, own: -1, et: 4, dmg: 0, gr: 1, tx, tz });
+  e.chg = 5;
+  emit(['mchg', e.id, 5, e.x, e.z]);
+}
+function bossMissileTick(e, dt) {
+  if (e.chg > 0) {
+    e.chg -= dt;
+    if (e.chg <= 0) { e.chg = 0; e.mq = e.enr ? 20 : 12; e.mi = 0; e.mt = 0; emit(['cannon', e.x, e.z, -1, 4]); }
   }
-  emit(['cannon', e.x, e.z, -1, 4]);
+  if (e.mq > 0) {
+    e.mt -= dt;
+    while (e.mt <= 0 && e.mq > 0) { spawnMissile(e, e.mi++); e.mq--; e.mt += 0.06; }
+  }
 }
 function rocketBlast(x, z, t) {
   emit(['boom', x, z, 0, 2.2]);
@@ -5222,7 +5286,7 @@ function updateEnemies(dt) {
     }
     if (e.type === 'boss') bossTurret(e, dt);
     else if (best) e.ty = headingTo(best.x - e.x, best.z - e.z);
-    const spd = T.speed * dt * (e.enr ? 1.8 : 1);
+    const spd = e.chg > 0 ? 0 : T.speed * dt * (e.enr ? 1.8 : 1);
     if (rb) {
       const wantR = headingTo(rb.x - e.x, rb.z - e.z) + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
       const diffR = normA(wantR - e.yaw);
@@ -5342,8 +5406,63 @@ function hitPlayer(p, dmg, t, et) {
   } else emit(['boom', p.x, p.z, 1, 0.5, p.color, et === 6 ? 1 : 0]);
 }
 
+const MIS_SPD = 62, MIS_BOOST = 1.4, MIS_DMG = 10, MIS_R = 4;
+function spawnMissile(e, i) {
+  const pod = i % 2 ? 1 : -1, hole = Math.floor(i / 2) % 6, c = hole % 3, r = Math.floor(hole / 3);
+  const fb = fwd(e.yaw), rb = [Math.cos(e.yaw), -Math.sin(e.yaw)];
+  const lat = pod * 2.2 * e.sc + (c - 1) * 0.3 * e.sc;
+  const x = e.x + fb[0] * 2.4 * e.sc / 2.2 + rb[0] * lat, z = e.z + fb[1] * 2.4 * e.sc / 2.2 + rb[1] * lat;
+  const y = (1.7 + 2.1 + 0.9 + (r - 0.5) * 0.42) * e.sc;
+  const sd = pod * 7 + (c - 1) * 4 + rand(-1.5, 1.5);
+  const id = G.nextSid++;
+  V.shells.set(id, { id, x, y, z, vx: fb[0] * 16 + rb[0] * sd, vy: 30 + rand(-3, 3), vz: fb[1] * 16 + rb[1] * sd, life: 9, own: -1, et: 4, dmg: 0, gr: 1, mis: 1, age: 0, tx: x, tz: z });
+}
+function updateMissile(id, s, dt, t) {
+  s.age += dt;
+  let fl = null;
+  if (s.age >= MIS_BOOST) {
+    if (G.flares) for (const f of G.flares) if (t >= f.t0 && t < f.until && Math.hypot(f.x - s.x, f.z - s.z) < 110) { fl = f; break; }
+    let tx, ty, tz, tp = null;
+    if (fl) { tx = fl.x; ty = 12; tz = fl.z; }
+    else {
+      let bd = 1e9;
+      for (const p of V.players.values()) {
+        if (!p.alive || p.spec || p.ride >= 0) continue;
+        const d = Math.hypot(p.x - s.x, p.z - s.z);
+        if (d < bd) { bd = d; tp = p; }
+      }
+      if (tp) { tx = tp.x; ty = tp.foot ? 1.1 : 1.7; tz = tp.z; }
+    }
+    if (tx !== undefined) {
+      const dx = tx - s.x, dy = ty - s.y, dz = tz - s.z, dl = Math.hypot(dx, dy, dz) || 1;
+      const sp = Math.hypot(s.vx, s.vy, s.vz) || MIS_SPD, kk = Math.min(1, dt * 3.4);
+      let nx = s.vx / sp * (1 - kk) + dx / dl * kk, ny = s.vy / sp * (1 - kk) + dy / dl * kk, nz = s.vz / sp * (1 - kk) + dz / dl * kk;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      s.vx = nx / nl * MIS_SPD; s.vy = ny / nl * MIS_SPD; s.vz = nz / nl * MIS_SPD;
+      if (fl && dl < 5) { emit(['boom', s.x, s.z, 0, 0.7, 0xffc060, 1, s.y]); V.shells.delete(id); return; }
+      if (tp && dl < MIS_R) {
+        hitPlayer(tp, tp.foot || tp.bike ? 1000 : MIS_DMG, t, 4);
+        emit(['boom', s.x, s.z, 0, 1.0]);
+        V.shells.delete(id); return;
+      }
+    }
+  } else s.vy -= 14 * dt;
+  s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+  s.life -= dt;
+  for (const [sid, q] of V.shells) {
+    if (q.own < 0 || q.gr || q.mis) continue;
+    if (Math.hypot(q.x - s.x, q.y - s.y, q.z - s.z) < 2.6) {
+      emit(['boom', s.x, s.z, 0, 0.7, 0xffc060, 1, s.y]);
+      V.shells.delete(sid);
+      V.shells.delete(id);
+      return;
+    }
+  }
+  if (s.y <= 0.3 || s.life <= 0) { emit(['boom', s.x, s.z, 0, 0.8]); V.shells.delete(id); }
+}
 function updateShells(dt, t) {
   for (const [id, s] of [...V.shells.entries()]) {
+    if (s.mis) { updateMissile(id, s, dt, t); continue; }
     if (s.gr) {
       if (s.pg && s.tg !== undefined && s.tm > 0) {
         const tgt = V.enemies.get(s.tg);
@@ -5374,7 +5493,25 @@ function updateShells(dt, t) {
     const h = dt / steps;
     let gone = false;
     for (let k = 0; k < steps && !gone; k++) {
+      let ms = null;
       if (s.hm && s.own >= 0) {
+        ms = s.tgm !== undefined ? V.shells.get(s.tgm) : null;
+        if (ms && (!ms.mis || Math.hypot(ms.x - s.x, ms.z - s.z) > C.HOME_R * 2.5)) ms = null;
+        if (!ms) {
+          let md = C.HOME_R * 2;
+          for (const q of V.shells.values()) if (q.mis) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < md) { md = d; ms = q; } }
+        }
+        s.tgm = ms ? ms.id : undefined;
+      }
+      if (ms) {
+        const dx = ms.x - s.x, dy = ms.y - s.y, dz = ms.z - s.z;
+        const dl = Math.hypot(dx, dy, dz) || 1;
+        const spd = Math.hypot(s.vx, s.vy, s.vz) || C.SHELL_V;
+        const kk = Math.min(1, h * 24);
+        const nx = s.vx / spd * (1 - kk) + dx / dl * kk, ny = s.vy / spd * (1 - kk) + dy / dl * kk, nz = s.vz / spd * (1 - kk) + dz / dl * kk;
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        s.vx = nx / nl * spd; s.vy = ny / nl * spd; s.vz = nz / nl * spd;
+      } else if (s.hm && s.own >= 0) {
         let tg = s.tg !== undefined ? V.enemies.get(s.tg) : null;
         if (tg && Math.hypot(tg.x - s.x, tg.z - s.z) > C.HOME_R * 1.5) tg = null;
         if (!tg) {
@@ -5439,6 +5576,7 @@ function updateShells(dt, t) {
 }
 
 const SHOP = [
+  { k: 'flare', t: 8, name: 'Flares', info: '3 extra flares', cost: 15000 },
   { k: 'rapid', t: 1, name: 'Rapid Fire', info: 'extra rapid shots', cost: 30000 },
   { k: 'triple', t: 2, name: '3 Shot', info: 'extra triple shots', cost: 30000 },
   { k: 'nitro', t: 4, name: 'Nitro', info: 'extra boost time', cost: 35000 },
@@ -5459,6 +5597,7 @@ function applyQueue(p) {
     else if (k === 'nitro') p.nitroFuel = (p.nitroFuel || 0) + C.NITRO_TIME;
     else if (k === 'home') p.homeShots = (p.homeShots || 0) + C.HOME_SHOTS;
     else if (k === 'shield') p.shieldHp = C.SHIELD_HP;
+    else if (k === 'flare') p.flares = Math.min(12, (p.flares || 0) + 3);
     else if (k === 'bust') p.busters = (p.busters || 0) + BUST_N;
     else if (k === 'drone') { p.drq = 1; giveDrone(p); }
   }
@@ -5513,7 +5652,17 @@ function updateDrones(dt, t) {
     const kk = Math.min(1, dt * 3);
     d.x += (tx - d.x) * kk; d.z += (tz - d.z) * kk; d.y += (ty - d.y) * kk;
     let tg = null, bd = 130;
-    for (const e of V.enemies.values()) {
+    let md = 130;
+    for (const q of V.shells.values()) {
+      if (!q.mis) continue;
+      const dd = Math.hypot(q.x - d.ax, q.z - d.az);
+      if (dd < md) {
+        md = dd;
+        const lt = Math.hypot(q.x - d.x, q.y - d.y, q.z - d.z) / C.MG_SPEED;
+        tg = { x: q.x + q.vx * lt, y: q.y + q.vy * lt - 1.4, z: q.z + q.vz * lt, fly: false };
+      }
+    }
+    if (!tg) for (const e of V.enemies.values()) {
       const dd = Math.hypot(e.x - d.ax, e.z - d.az);
       if (dd < bd && !(e.alt > 0)) { bd = dd; tg = e; }
     }
@@ -5635,7 +5784,7 @@ function sendSnap() {
   for (const p of V.players.values()) { if (!p.alive) p.flUntil = 0; }
   for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0, p.down ? 1 : 0, r2(Math.min(1, (p.rvp || 0) / C.REV_T)), Math.round(p.bank || 0), (p.queue || []).join(','), p.busters | 0]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp, r2(e.sh || 0), e.msh || 0, r2(e.alt || 0), e.enr ? 1 : 0, e.dying !== undefined ? r2(now() - e.dying) + 0.01 : 0]);
-  for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0), s.pg ? 1 : 0, s.bs ? 1 : 0]);
+  for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0), s.pg ? 1 : 0, s.bs ? 1 : 0, s.mis ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type, r2(k.life)]);
   const bw = [];
   for (const p of V.players.values()) if (p.wf) bw.push([p.id, p.wf]);
@@ -6137,7 +6286,7 @@ function smoothClient(dt) {
     e.x += (e.nx - e.x) * k; e.z += (e.nz - e.z) * k;
     e.yaw += normA(e.nyaw - e.yaw) * k; e.ty += normA(e.nty - e.ty) * k;
   }
-  for (const s of V.shells.values()) { if (s.gr) s.vy -= C.GR_G * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; }
+  for (const s of V.shells.values()) { if (s.gr && !s.mis) s.vy -= C.GR_G * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; }
 }
 
 const shieldIco = new THREE.IcosahedronGeometry(1, 2);
@@ -6638,11 +6787,21 @@ function syncVisuals(dt, t) {
       else animBoss(m, e.x, e.z, e.yaw, dt);
       if (bu.jointM && !dyv) {
         if (e.enr) {
-          const pk = 0.5 + 0.5 * Math.sin(t * 9);
-          bu.jointM.color.setRGB(1.2 + 0.8 * pk, 0.1 + 0.1 * pk, 0.02);
-          const js = 1.5 + 0.35 * pk;
-          for (const j of bu.joints) j.scale.setScalar(js);
+          const on = Math.sin(t * 8) > 0;
+          if (on) bu.jointM.color.setRGB(2.2, 0.04, 0.02); else bu.jointM.color.copy(bu.baseC).multiplyScalar(0.3);
+          for (const j of bu.joints) j.scale.setScalar(on ? 1.5 : 1.1);
         } else bu.jointM.color.copy(bu.baseC).multiplyScalar(0.55);
+      }
+      if (bu.podGlow && !dyv) {
+        const cl = bu.chgUntil !== undefined ? bu.chgUntil - now() : 0;
+        if (cl > 0) {
+          const pr = clamp(1 - cl / 5, 0, 1), pk = 0.5 + 0.5 * Math.sin(t * (7 + pr * 14));
+          for (const pg of bu.podGlow) pg.material.opacity = 0.2 + 0.6 * pk;
+          bu.body.position.y += Math.sin(t * 62) * (0.18 + 0.3 * pr) + (Math.random() - 0.5) * 0.12 * pr;
+          m.position.x += (Math.random() - 0.5) * 0.12 * (0.4 + pr);
+          m.position.z += (Math.random() - 0.5) * 0.12 * (0.4 + pr);
+          bu.turret.rotation.x = Math.sin(t * 47) * 0.03 * (0.5 + pr);
+        } else { for (const pg of bu.podGlow) pg.material.opacity = 0; bu.turret.rotation.x = 0; }
       }
     }
     else if (T.hound) { m.userData.eid = e.id; animHound(m, e.x, e.z, dt, howlK(houndHowl.get(e.id), now())); }
@@ -6713,7 +6872,7 @@ function syncVisuals(dt, t) {
     let m = shellMeshes.get(s.id);
     if (!m) {
       const ow = V.players.get(s.own);
-      const col = s.pg ? (ow ? ow.color : '#7df9ff') : s.gr ? '#ff4d2e' : s.hm ? '#ff7a1a' : s.own >= 0 ? (ow ? ow.color : '#7df9ff') : ETYPES[ETYPE_IDS[s.et] || 'grunt'].color;
+      const col = s.mis ? '#ff8a2a' : s.pg ? (ow ? ow.color : '#7df9ff') : s.gr ? '#ff4d2e' : s.hm ? '#ff7a1a' : s.own >= 0 ? (ow ? ow.color : '#7df9ff') : ETYPES[ETYPE_IDS[s.et] || 'grunt'].color;
       m = new THREE.Mesh(shellGeo, shellMatFor(col));
       if (s.own < 0 && s.et === 3) m.scale.set(2.2, 2.2, 1.2);
       if (s.own < 0 && s.et === 5) m.scale.set(3.2, 3.2, 1.8);
@@ -6721,6 +6880,7 @@ function syncVisuals(dt, t) {
       if (s.mg) m.scale.set(0.45, 0.45, 0.5);
       if (s.bs) m.scale.set(4, 4, 2);
       else if (s.pg) m.scale.set(2.6, 2.6, 1.3);
+      else if (s.mis) m.scale.set(1.6, 1.6, 2.6);
       else if (s.gr) m.scale.set(2.4, 2.4, 1.5);
       scene.add(m);
       shellMeshes.set(s.id, m);
@@ -6729,8 +6889,8 @@ function syncVisuals(dt, t) {
     if (s.gr) {
       grDir.set(s.vx, s.vy, s.vz).normalize();
       m.quaternion.setFromUnitVectors(grZ, grDir);
-      let rg = grRings.get(s.id);
-      if (!rg) {
+      let rg = s.mis ? null : grRings.get(s.id);
+      if (!rg && !s.mis) {
         const pgo = s.pg ? V.players.get(s.own) : null;
         rg = new THREE.Mesh(grRingGeo, new THREE.MeshBasicMaterial({ color: pgo ? new THREE.Color(pgo.color) : 0xff4d2e, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
         rg.position.set(s.tx, 0.15, s.tz);
@@ -6738,8 +6898,8 @@ function syncVisuals(dt, t) {
         scene.add(rg);
         grRings.set(s.id, rg);
       }
-      rg.material.opacity = 0.45 + 0.3 * Math.sin(t * 14);
-      if (s.pg) {
+      if (rg) rg.material.opacity = 0.45 + 0.3 * Math.sin(t * 14);
+      if (s.pg || s.mis) {
         let tr = grTrails.get(s.id);
         if (!tr) {
           const geo = new THREE.BufferGeometry();
@@ -6749,7 +6909,7 @@ function syncVisuals(dt, t) {
           line.frustumCulled = false;
           scene.add(line);
           const pw = V.players.get(s.own);
-          tr = { geo, line, pts: [], col: new THREE.Color(pw ? pw.color : '#7df9ff') };
+          tr = { geo, line, pts: [], col: new THREE.Color(s.mis ? '#ff8a2a' : pw ? pw.color : '#7df9ff') };
           grTrails.set(s.id, tr);
         }
         tr.pts.push({ x: s.x, y: s.y, z: s.z, t });
