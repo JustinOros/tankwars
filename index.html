@@ -1835,33 +1835,46 @@ function buildBoss(accent, sc) {
   const tur = new THREE.Group();
   tur.position.y = 2.1;
   top.add(tur);
-  add(new THREE.CylinderGeometry(1.6, 1.9, 0.8, 8), 0, 0.4, 0, tur);
-  add(oct(1.7, 1.7, 0.7), 0, 1.0, 0, tur);
-  add(new THREE.BoxGeometry(0.9, 0.5, 1.2), 0, 1.6, 0.2, tur);
-  add(new THREE.CylinderGeometry(0.5, 0.7, 0.35, 8), 0, 1.95, 0.2, tur);
-  for (const sx of [-1, 1]) {
-    const pod = new THREE.Group();
-    pod.position.set(sx * 2.2, 0.9, 0.1);
-    pod.rotation.x = 0.55;
-    tur.add(pod);
-    add(new THREE.BoxGeometry(1.0, 0.95, 1.8), 0, 0, 0, pod);
-    const pg = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.07, 1.92), new THREE.MeshBasicMaterial({ color: 0xff1a08, transparent: true, opacity: 0, depthWrite: false }));
-    pod.add(pg);
-    podGlow.push(pg);
-    for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
-      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.12, 8).rotateX(PI / 2), redM);
-      t.position.set(-0.3 + c * 0.3, -0.25 + r * 0.42, -0.92);
-      pod.add(t);
-      tubes[(sx > 0 ? 1 : 0) + (r * 3 + c) * 2] = t;
-    }
-  }
-  const EYES = [[-1.05, 1.45, 0.15], [-0.35, 1.45, 0.15], [0.35, 1.45, 0.15], [1.05, 1.45, 0.15], [-1.3, 0.85, 0.11], [-0.7, 0.85, 0.11], [0.7, 0.85, 0.11], [1.3, 0.85, 0.11]];
-  add(new THREE.BoxGeometry(3.4, 1.4, 0.45), 0, 1.15, -1.75, tur);
+  const dkM = new THREE.MeshBasicMaterial({ color: 0x060606, transparent: true });
+  add(oct(1.9, 2.3, 0.6), 0, 0.3, 0, tur);
+  add(new THREE.CylinderGeometry(1.0, 1.8, 2.8, 6).rotateX(-PI / 2).scale(1, 0.72, 1), 0, 0.85, -1.5, tur);
+  add(new THREE.SphereGeometry(1.25, 8, 4, 0, 2 * PI, 0, PI / 2).scale(1, 0.55, 1.5), 0, 1.15, -1.3, tur);
+  const EYES = [[-0.32, 0.98, 0.24], [0.32, 0.98, 0.24], [-0.78, 0.88, 0.16], [0.78, 0.88, 0.16], [-0.5, 1.36, 0.12], [0.5, 1.36, 0.12], [-0.46, 0.5, 0.11], [0.46, 0.5, 0.11]];
   for (const [ex, ey, er] of EYES) {
-    add(new THREE.CylinderGeometry(er, er * 1.3, 0.75, 8).rotateX(PI / 2), ex, ey, -2.28, tur);
-    const tipE = new THREE.Mesh(new THREE.CircleGeometry(er * 0.85, 8).rotateY(PI), redM);
-    tipE.position.set(ex, ey, -2.67);
+    add(new THREE.CylinderGeometry(er * 1.3, er * 1.45, 0.22, 8).rotateX(PI / 2), ex, ey, -2.9, tur, dkM);
+    const tipE = new THREE.Mesh(new THREE.CircleGeometry(er, 8).rotateY(PI), redM);
+    tipE.position.set(ex, ey, -3.02);
     tur.add(tipE);
+  }
+  for (const sx of [-1, 1]) {
+    const md = add(new THREE.CylinderGeometry(0.2, 0.3, 1.5, 6).rotateX(PI / 2), sx * 0.62, 0.22, -3.15, tur);
+    md.rotation.x = 0.35;
+    const pd = add(new THREE.CylinderGeometry(0.15, 0.22, 2.0, 6).rotateX(PI / 2), sx * 1.5, 0.45, -2.3, tur);
+    pd.rotation.y = sx * 0.22; pd.rotation.x = 0.18;
+    const pt = add(new THREE.SphereGeometry(0.24, 6, 5), sx * 1.68, 0.4, -3.25, tur);
+  }
+  for (const sx of [-1, 1]) {
+    const sk = add(new THREE.BoxGeometry(0.35, 0.8, 3.6), sx * 3.5, 0.95, 0.2, body);
+    sk.rotation.z = -sx * 0.4;
+  }
+  add(new THREE.SphereGeometry(2.3, 8, 6).scale(1, 0.72, 1.45), 0, 2.0, 3.5);
+  for (const sx of [-1, 1]) {
+    for (let k = 0; k < 6; k++) {
+      const tx = sx * 0.72, dz = -2.0 + k * 0.8;
+      const ty = 2.0 + 1.656 * Math.sqrt(Math.max(0.05, 1 - (tx / 2.3) * (tx / 2.3) - (dz / 3.335) * (dz / 3.335)));
+      const slope = Math.atan2(dz / 3.335 * 1.656, 1.2);
+      add(new THREE.CylinderGeometry(0.24, 0.3, 0.1, 8), tx, ty + 0.03, 3.5 + dz, body, dkM).rotation.x = slope;
+      const t = new THREE.Mesh(new THREE.CircleGeometry(0.17, 8).rotateX(-PI / 2), redM);
+      t.position.set(tx, ty + 0.1, 3.5 + dz);
+      t.rotation.x = slope;
+      body.add(t);
+      tubes[(sx > 0 ? 1 : 0) + k * 2] = t;
+      const pg = new THREE.Mesh(new THREE.CircleGeometry(0.42, 10).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xff1a08, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+      pg.position.set(tx, ty + 0.13, 3.5 + dz);
+      pg.rotation.x = slope;
+      body.add(pg);
+      podGlow.push(pg);
+    }
   }
   const limbGeo = (len, r, tip) => new THREE.CylinderGeometry(tip === undefined ? r : tip, tip === undefined ? r * 0.8 : r, len, 6);
   const limb = (parent, ax, ay, bx, by, r, tip) => {
@@ -4810,11 +4823,11 @@ function obUnderAny(p) {
 function enemyFire(e, T, tg) {
   const boss = e.type === 'boss';
   if (boss) {
-    const EYE = [[-1.05, 1.45], [-0.35, 1.45], [0.35, 1.45], [1.05, 1.45], [-1.3, 0.85], [-0.7, 0.85], [0.7, 0.85], [1.3, 0.85]];
+    const EYE = [[-0.32, 0.98], [0.32, 0.98], [-0.78, 0.88], [0.78, 0.88], [-0.5, 1.36], [0.5, 1.36], [-0.46, 0.5], [0.46, 0.5]];
     const fb = fwd(e.ty), rb = [Math.cos(e.ty), -Math.sin(e.ty)];
     for (const [ex, ey] of EYE) {
       const id = G.nextSid++;
-      const ox = e.x + fb[0] * 5.9 * e.sc / 2.2 + rb[0] * ex * e.sc, oz = e.z + fb[1] * 5.9 * e.sc / 2.2 + rb[1] * ex * e.sc;
+      const ox = e.x + fb[0] * 6.64 * e.sc / 2.2 + rb[0] * ex * e.sc, oz = e.z + fb[1] * 6.64 * e.sc / 2.2 + rb[1] * ex * e.sc;
       const oy = (1.7 + 2.1 + ey) * e.sc;
       let dx = fb[0], dz = fb[1], vy = 0;
       if (tg) {
@@ -5412,14 +5425,14 @@ function hitPlayer(p, dmg, t, et) {
 
 const MIS_SPD = 62, MIS_BOOST = 1.4, MIS_DMG = 25, MIS_R = 4, MIS_MAX = 12;
 function spawnMissile(e, i) {
-  const pod = i % 2 ? 1 : -1, hole = Math.floor(i / 2) % 6, c = hole % 3, r = Math.floor(hole / 3);
+  const sx = i % 2 ? 1 : -1, k = Math.floor(i / 2) % 6;
   const fb = fwd(e.yaw), rb = [Math.cos(e.yaw), -Math.sin(e.yaw)];
-  const lat = pod * 2.2 * e.sc + (c - 1) * 0.3 * e.sc;
-  const x = e.x + fb[0] * 2.4 * e.sc / 2.2 + rb[0] * lat, z = e.z + fb[1] * 2.4 * e.sc / 2.2 + rb[1] * lat;
-  const y = (1.7 + 2.1 + 0.9 + (r - 0.5) * 0.42) * e.sc;
-  const sd = pod * 7 + (c - 1) * 4 + rand(-1.5, 1.5);
+  const lx = sx * 0.72, dz = -2.0 + k * 0.8, zl = 3.5 + dz;
+  const ty = 2.0 + 1.656 * Math.sqrt(Math.max(0.05, 1 - (lx / 2.3) * (lx / 2.3) - (dz / 3.335) * (dz / 3.335)));
+  const x = e.x + rb[0] * lx * e.sc - fb[0] * zl * e.sc, z = e.z + rb[1] * lx * e.sc - fb[1] * zl * e.sc;
+  const y = (1.7 + ty + 0.2) * e.sc;
   const id = G.nextSid++;
-  V.shells.set(id, { id, x, y, z, vx: fb[0] * 16 + rb[0] * sd, vy: 30 + rand(-3, 3), vz: fb[1] * 16 + rb[1] * sd, life: 9, own: -1, et: 4, dmg: 0, gr: 1, mis: 1, age: 0, tx: x, tz: z, tpid: e.lastHit });
+  V.shells.set(id, { id, x, y, z, vx: fb[0] * 5 + rb[0] * sx * 4 + rand(-1.5, 1.5), vy: 36 + rand(-2, 2), vz: fb[1] * 5 + rb[1] * sx * 4 + rand(-1.5, 1.5), life: 9, own: -1, et: 4, dmg: 0, gr: 1, mis: 1, age: 0, tx: x, tz: z, tpid: e.lastHit });
 }
 function updateMissile(id, s, dt, t) {
   s.age += dt;
