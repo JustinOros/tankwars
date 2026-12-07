@@ -4473,6 +4473,7 @@ function spawnWave() {
     }
   }
   G.waveActive = true;
+  if (G.bossOnly) for (const [eid, en] of [...V.enemies.entries()]) if (en.type !== 'boss') V.enemies.delete(eid);
   emit(['wave', G.wave, boss ? 1 : 0]);
 }
 
@@ -4480,6 +4481,7 @@ function startGameHost() {
   started = true;
   const t = now();
   G.wave = 1; G.cleared = 0;
+  { const bp = new URLSearchParams(location.search).get('boss'); G.bossOnly = bp === null ? 0 : Math.max(5, Math.round((parseInt(bp) || 5) / 5) * 5); if (G.bossOnly) G.wave = G.bossOnly; }
   G.seed = Math.floor(Math.random() * 1e9) + 1;
   genObstacles(G.seed);
   V.enemies.clear(); snFled.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear();
@@ -5903,6 +5905,7 @@ function hostStep(dt, t) {
     for (const p of V.players.values()) if (p.wk > 0 && (!top || p.wk > top.wk)) top = p;
     emit(['clear', G.wave, top ? top.id : -1, top ? top.wk : 0, [...V.players.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths).map(q => [q.id, q.kills, q.deaths])]);
     G.cleared++; G.wave++;
+    if (G.bossOnly) G.wave = G.bossOnly;
     for (const p of V.players.values()) if (p.alive) p.life = p.ride >= 0 ? 100 : tankMax(p);
     G.interAt = t + C.WAVE_DELAY;
   }
