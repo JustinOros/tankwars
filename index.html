@@ -4508,8 +4508,8 @@ function busterBlast(s, t) {
   const ow = V.players.get(s.own);
   emit(['boom', s.x, s.z, 0, 3.2, ow ? ow.color : undefined]);
   for (const e of [...V.enemies.values()]) {
-    const near = e.fly ? Math.hypot(e.x - s.x, flyH(e) - s.y, e.z - s.z) < BUST_R : Math.hypot(e.x - s.x, e.z - s.z) < BUST_R;
-    if (!near) continue;
+    if (e.fly && e.type !== 'drone') continue;
+    if (Math.hypot(e.x - s.x, e.z - s.z) >= BUST_R) continue;
     const dm = e.type === 'boss' ? 6 : 99;
     hurtEnemy(e, dm, undefined, s.own);
     emit(['dmg', e.x, e.fly ? flyH(e) : 2, e.z, Math.min(dm, 9) * 10, s.own, Math.max(0, e.hp / e.maxhp), 0, e.id]);
@@ -5280,7 +5280,7 @@ function updateShells(dt, t) {
       if (s.pg) {
         let hit = s.y <= 0.3 || s.life <= 0;
         if (!hit && s.vy < 0 && s.y < 3) for (const e of V.enemies.values()) if (!e.fly && Math.hypot(e.x - s.x, e.z - s.z) < 2.2) { hit = true; break; }
-        if (!hit) for (const e of V.enemies.values()) if (e.fly && Math.hypot(e.x - s.x, flyH(e) - s.y, e.z - s.z) < 3.5) { hit = true; break; }
+        if (!hit && !s.bs) for (const e of V.enemies.values()) if (e.fly && Math.hypot(e.x - s.x, flyH(e) - s.y, e.z - s.z) < 3.5) { hit = true; break; }
         if (hit) { s.y = Math.max(s.y, 0.3); if (s.bs) busterBlast(s, t); else grenBlast(s, t); V.shells.delete(id); }
         continue;
       }
