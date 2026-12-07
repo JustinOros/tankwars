@@ -4265,7 +4265,7 @@ function spawnWave() {
     V.enemies.set(id, { id, type: 'drone', fly: true, hp: T.hp, maxhp: T.hp, sc: T.sc, x: pos[0], z: pos[1], yaw, ty: yaw, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: Math.random() < 0.5 ? -1 : 1, cd: rand(2, 4), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1 });
   }
   {
-    const nh = G.wave === 1 ? 1 : Math.min(6, 1 + Math.floor((G.wave - 2) / 2)) + (P >= 3 ? 1 : 0);
+    const nh = Math.min(15, G.wave) + (P >= 3 ? 1 : 0);
     const T = ETYPES.hound;
     for (let i = 0; i < nh; i++) {
       let pos = null;
