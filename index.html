@@ -6880,7 +6880,7 @@ function updateHud(dt) {
       const s = document.createElement('span');
       s.style.color = a[0].color;
       const cn = Math.ceil(a[1]);
-      s.textContent = a[0].key === 'bust' ? a[0].label + ' ' + cn + '  (G)' : a[0].key === 'shield' ? a[0].label + ' ' + cn : a[0].shots ? a[0].label + ' ' + cn + (cn === 1 ? ' shot' : ' shots') : a[0].label + ' ' + cn + 's';
+      s.textContent = a[0].key === 'bust' ? a[0].label + ' (' + cn + ')  [G]' : a[0].shots || a[0].key === 'shield' ? a[0].label + ' (' + cn + ')' : a[0].label + ' (' + cn + 's)';
       $('pus').appendChild(s);
     }
   }
