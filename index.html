@@ -5174,6 +5174,7 @@ function bossHunt(e, T, dt, al, tnow, best, spd) {
   }
 }
 function spawnBossDrones(e, n) {
+  if (G.bossOnly) return;
   const DT = ETYPES.drone, ra = rand(0, 2 * PI);
   for (let k = 0; k < n; k++) {
     const ka = ra + k * 2 * PI / n, did = G.nextEid++;
@@ -5378,12 +5379,12 @@ function updateEnemies(dt) {
       }
       if (bossStomp(e, dt, al, tnow)) continue;
       bossRockets(e, dt, best, bd);
-      if (!e.fc && e.hitT !== undefined) { e.fc = 1; e.callGo = tnow + CALL_SPAWN; e.callFrz = tnow + CALL_T; emit(['bcall', e.id, e.x, e.z]); }
+      if (!e.fc && e.hitT !== undefined && !G.bossOnly) { e.fc = 1; e.callGo = tnow + CALL_SPAWN; e.callFrz = tnow + CALL_T; emit(['bcall', e.id, e.x, e.z]); }
       let hdn = 0;
       for (const d of V.enemies.values()) if (d.esc === e.id) hdn++;
       if ((e.hdn || 0) > 0 && hdn === 0 && !e.callGo) { e.callGo = tnow + CALL_SPAWN; e.callFrz = tnow + CALL_T; emit(['bcall', e.id, e.x, e.z]); }
       e.hdn = hdn;
-      if (e.enr && hdn < 12 && !e.callGo) {
+      if (e.enr && hdn < 12 && !e.callGo && !G.bossOnly) {
         e.enT = (e.enT === undefined ? 8 : e.enT) - dt;
         if (e.enT <= 0) { e.enT = 25; e.callGo = tnow + CALL_SPAWN; e.callFrz = tnow + CALL_T; emit(['bcall', e.id, e.x, e.z]); }
       }
