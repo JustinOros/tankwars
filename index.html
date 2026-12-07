@@ -1661,6 +1661,52 @@ function updateReviveBeams() {
   for (const [id, b] of [...reviveBeams.entries()]) if (!V.players.has(id)) { scene.remove(b.grp); for (const m of b.mats) m.dispose(); reviveBeams.delete(id); }
 }
 const bossBeams = [];
+const sapFx = new Map();
+const sapCylGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
+const sapA = new THREE.Vector3(), sapB = new THREE.Vector3(), sapD = new THREE.Vector3(), sapUp = new THREE.Vector3(0, 1, 0);
+function startSap(eid, bid) {
+  let f = sapFx.get(eid);
+  if (!f) {
+    const grp = new THREE.Group();
+    const mk = (c, op) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const outM = mk(0xff1a3d, 0.6), coreM = mk(0xffffff, 0.95), orbM = mk(0xffd0d8, 1);
+    const out = new THREE.Mesh(sapCylGeo, outM), core = new THREE.Mesh(sapCylGeo, coreM);
+    grp.add(out, core);
+    const orbs = [];
+    for (let i = 0; i < 7; i++) { const o = new THREE.Mesh(cubeGeo, orbM); grp.add(o); orbs.push(o); }
+    scene.add(grp);
+    f = { grp, out, core, orbs, mats: [outM, coreM, orbM], bid, until: 0 };
+    sapFx.set(eid, f);
+  }
+  f.bid = bid;
+  f.until = now() + 0.45;
+}
+function updateSapFx() {
+  const t = now();
+  for (const [eid, f] of [...sapFx.entries()]) {
+    const en = V.enemies.get(eid), bo = V.enemies.get(f.bid);
+    if (!en || !bo || t > f.until) { scene.remove(f.grp); for (const m of f.mats) m.dispose(); sapFx.delete(eid); continue; }
+    sapA.set(en.x, en.fly ? flyH(en) : 1.5, en.z);
+    sapB.set(bo.x, 5.5, bo.z);
+    sapD.subVectors(sapB, sapA);
+    const len = Math.max(0.01, sapD.length());
+    f.out.position.copy(sapA).addScaledVector(sapD, 0.5);
+    f.core.position.copy(f.out.position);
+    f.out.quaternion.setFromUnitVectors(sapUp, sapD.normalize());
+    f.core.quaternion.copy(f.out.quaternion);
+    const k = Math.min(1, (f.until - t) / 0.2);
+    const fl = 0.75 + 0.25 * Math.sin(t * 50);
+    f.out.scale.set(0.7 * fl, len, 0.7 * fl);
+    f.core.scale.set(0.2, len, 0.2);
+    f.mats[0].opacity = 0.6 * k; f.mats[1].opacity = 0.95 * k; f.mats[2].opacity = k;
+    for (let i = 0; i < f.orbs.length; i++) {
+      const ph = (t * 1.6 + i / f.orbs.length) % 1;
+      f.orbs[i].position.copy(sapA).addScaledVector(sapD, ph * len);
+      f.orbs[i].scale.setScalar(1.6 + 1.4 * Math.sin(ph * PI));
+      f.orbs[i].rotation.set(t * 5 + i, t * 4, 0);
+    }
+  }
+}
 function addBossBeams(eid, x, z) {
   const grp = new THREE.Group();
   const mats = [];
@@ -3379,6 +3425,8 @@ function clearScene() {
   for (const m of shellMeshes.values()) scene.remove(m);
   for (const m of grRings.values()) scene.remove(m);
   grRings.clear();
+  for (const f of sapFx.values()) scene.remove(f.grp);
+  sapFx.clear();
   for (const m of pickMeshes.values()) scene.remove(m);
   for (const m of droneMeshes.values()) scene.remove(m);
   droneMeshes.clear();
@@ -4013,6 +4061,8 @@ function handleEvent(e) {
     const bv = vol(e[2], e[3]);
     Aud.bossLaser(bv);
   }
+  else if (k === 'sap') startSap(e[1], e[2]);
+  else if (k === 'bsap') { toast('THE BOSS IS DRAINING ITS ALLIES', '#ff0044'); }
   else if (k === 'spark') { spawnBoom(e[1], e[2], 0, 0.3, e[3]); }
   else if (k === 'flarel') { launchFlareFx(e[2], e[3]); const fv = vol(e[2], e[3]); Aud.fx('sawtooth', 240, 1100, 0.7, 0.14 * fv); Aud.fxNoise(0.6, 0.12 * fv, 'bandpass', 1200, 3000, 1); }
   else if (k === 'flare') { popFlareFx(e[1], e[2]); const fv = vol(e[1], e[2]); Aud.fxNoise(0.9, 0.3 * fv, 'highpass', 2500, 7000, 1); Aud.fx('sine', 900, 260, 0.5, 0.2 * fv); }
@@ -4483,6 +4533,7 @@ function hurtEnemy(e, amt, floor, who) {
     e.agro = who; e.agroT = now() + 8;
   }
   e.hitT = now();
+  const b0 = e.hp + e.sh;
   if (e.sh > 0) {
     const a = Math.min(amt, e.sh);
     e.sh -= a; amt -= a;
@@ -4491,6 +4542,7 @@ function hurtEnemy(e, amt, floor, who) {
     emit(['esh', e.id, e.x, e.z, br ? 1 : 0]);
   }
   e.hp = floor === undefined ? e.hp - amt : Math.max(floor, e.hp - amt);
+  if (e.type === 'boss' && e.hp > 0.001) sapBoss(e, b0 - e.hp - e.sh);
 }
 function grenBlast(s, t) {
   const ow = V.players.get(s.own);
@@ -4965,6 +5017,34 @@ function bossHunt(e, T, dt, al, tnow, best, spd) {
     }
   }
 }
+function spawnBossDrones(e, n) {
+  const DT = ETYPES.drone, ra = rand(0, 2 * PI);
+  for (let k = 0; k < n; k++) {
+    const ka = ra + k * 2 * PI / n, did = G.nextEid++;
+    V.enemies.set(did, { id: did, type: 'drone', fly: true, hp: DT.hp, maxhp: DT.hp, sc: DT.sc, x: e.x + Math.cos(ka) * 16, z: e.z + Math.sin(ka) * 16, yaw: ka, ty: ka, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: k % 2 ? -1 : 1, cd: rand(2, 4), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1, esc: e.id, hlp: 1, hunt: 1, alt: 110 });
+  }
+}
+const SAP_R = 70;
+function sapBoss(e, dealt) {
+  if (dealt <= 0.0001) return;
+  let best = null, bd = SAP_R;
+  for (const o of V.enemies.values()) {
+    if (o === e || o.type === 'boss' || o.dying !== undefined || o.hp <= 0.001) continue;
+    const d = Math.hypot(o.x - e.x, o.z - e.z);
+    if (d < bd) { bd = d; best = o; }
+  }
+  if (!best) return;
+  const pct = dealt / Math.max(1, e.maxhp + e.msh);
+  best.hp -= pct * best.maxhp;
+  let back = dealt;
+  const hr = Math.min(back, e.maxhp - e.hp);
+  e.hp += hr; back -= hr;
+  if (back > 0) e.sh = Math.min(e.msh, e.sh + back);
+  const tn = now();
+  emit(['sap', best.id, e.id]);
+  if (!(e.sapMsgT > tn)) { e.sapMsgT = tn + 8; emit(['bsap', e.id]); }
+  if (best.hp <= 0.001) killEnemy(best, null, tn);
+}
 function bossRockets(e, dt, best, bd) {
   const ag = bossAgro(e, now());
   if (ag) {
@@ -4981,10 +5061,10 @@ function bossRockets(e, dt, best, bd) {
     emit(['cannon', e.x, e.z, -1, 4]);
     return;
   }
-  if (e.grT === undefined) e.grT = rand(15, 40);
+  if (e.grT === undefined) e.grT = 30;
   e.grT -= dt;
   if (e.grT > 0 || !best || bd >= C.GR_RANGE) return;
-  e.grT = e.enr ? rand(30, 45) : rand(50, 70);
+  e.grT = e.enr ? 15 : 30;
   const gn = e.enr ? 7 : 3;
   for (let i = 0; i < gn; i++) {
     const a = Math.random() * 2 * PI, r = Math.sqrt(Math.random()) * C.GR_SCATTER;
@@ -5102,24 +5182,26 @@ function updateEnemies(dt) {
     if (T.hound) { updateHound(e, T, dt, best, bd, tnow); continue; }
     if (T.turret) { updateTurret(e, T, dt, best, bd); continue; }
     if (e.type === 'boss') {
-      if (!e.enr && e.hp <= e.maxhp * 0.5) { e.enr = 1; emit(['enr', e.id, e.x, e.z]); }
+      if (!e.enr && e.hp <= e.maxhp * 0.5) {
+        e.enr = 1; emit(['enr', e.id, e.x, e.z]);
+        if (e.grT !== undefined) e.grT = Math.min(e.grT, 15);
+        let hd0 = 0;
+        for (const d of V.enemies.values()) if (d.esc === e.id) hd0++;
+        if (hd0 > 0) spawnBossDrones(e, hd0);
+      }
       bossRockets(e, dt, best, bd);
       if (!e.fc && e.hitT !== undefined) { e.fc = 1; e.callGo = tnow + 2.0; emit(['bcall', e.id, e.x, e.z]); }
       let hdn = 0;
       for (const d of V.enemies.values()) if (d.esc === e.id) hdn++;
       if ((e.hdn || 0) > 0 && hdn === 0 && !e.callGo) { e.callGo = tnow + 2.0; emit(['bcall', e.id, e.x, e.z]); }
       e.hdn = hdn;
-      if (e.enr && hdn < 6 && !e.callGo) {
+      if (e.enr && hdn < 12 && !e.callGo) {
         e.enT = (e.enT === undefined ? 8 : e.enT) - dt;
         if (e.enT <= 0) { e.enT = 25; e.callGo = tnow + 2.0; emit(['bcall', e.id, e.x, e.z]); }
       }
       if (e.callGo && tnow >= e.callGo) {
         e.callGo = 0;
-        const DT = ETYPES.drone, ra = rand(0, 2 * PI);
-        for (let k = 0; k < 3; k++) {
-          const ka = ra + k * 2 * PI / 3, did = G.nextEid++;
-          V.enemies.set(did, { id: did, type: 'drone', fly: true, hp: DT.hp, maxhp: DT.hp, sc: DT.sc, x: e.x + Math.cos(ka) * 16, z: e.z + Math.sin(ka) * 16, yaw: ka, ty: ka, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: k % 2 ? -1 : 1, cd: rand(2, 4), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1, esc: e.id, hlp: 1, hunt: 1, alt: 110 });
-        }
+        spawnBossDrones(e, e.enr ? 6 : 3);
       }
     }
     if (e.detourT > 0) e.detourT -= dt;
@@ -6745,6 +6827,7 @@ function syncVisuals(dt, t) {
   for (const [id, m] of [...droneMeshes.entries()]) if (!V.drones.has(id)) { scene.remove(m); droneMeshes.delete(id); }
   updateFx(dt);
   updateBossBeams();
+  updateSapFx();
   updateReviveBeams();
   updateBossDeathFx(dt);
   updateFlareFx(dt);
