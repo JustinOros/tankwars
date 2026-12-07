@@ -1818,7 +1818,8 @@ function buildBoss(accent, sc) {
   const glowM = reg(new THREE.MeshBasicMaterial({ color: accent, transparent: true }));
   const redM = reg(new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true }));
   const jointM = reg(new THREE.MeshBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(0.55), transparent: true }));
-  const joints = [], podGlow = [];
+  const joints = [], podGlow = [], tubes = [];
+  const darkM = reg(new THREE.MeshBasicMaterial({ color: 0x060606, transparent: true }));
   const add = (geo, x, y, z, parent, mat) => {
     const m = new THREE.Mesh(geo, mat || bodyM);
     m.position.set(x, y, z);
@@ -1851,6 +1852,7 @@ function buildBoss(accent, sc) {
       const t = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.12, 8).rotateX(PI / 2), redM);
       t.position.set(-0.3 + c * 0.3, -0.25 + r * 0.42, -0.92);
       pod.add(t);
+      tubes[(sx > 0 ? 1 : 0) + (r * 3 + c) * 2] = t;
     }
   }
   const EYES = [[-1.05, 1.45, 0.15], [-0.35, 1.45, 0.15], [0.35, 1.45, 0.15], [1.05, 1.45, 0.15], [-1.3, 0.85, 0.11], [-0.7, 0.85, 0.11], [0.7, 0.85, 0.11], [1.3, 0.85, 0.11]];
@@ -1898,7 +1900,7 @@ function buildBoss(accent, sc) {
       legs.push({ hipG, up, knee, baseYaw, sx, grp: (i + (sx > 0 ? 1 : 0)) % 2 });
     }
   });
-  g.userData = { turret: top, mats, lineM, glowM, jointM, joints, podGlow, baseC: new THREE.Color(accent), legs, body, gait: { ph: 0, amp: 0, lx: null, lz: 0, ly: 0 } };
+  g.userData = { turret: top, mats, lineM, glowM, jointM, joints, podGlow, tubes, darkM, redM, baseC: new THREE.Color(accent), legs, body, gait: { ph: 0, amp: 0, lx: null, lz: 0, ly: 0 } };
   g.scale.setScalar(sc || 1);
   return g;
 }
@@ -3996,7 +3998,7 @@ function applySnap(m) {
     es.add(a[0]);
     let e = V.enemies.get(a[0]);
     if (!e) { e = { id: a[0], x: a[1], z: a[2], yaw: a[3], ty: a[4], type: ETYPE_IDS[a[5]], sc: ETYPES[ETYPE_IDS[a[5]]].sc, fly: !!ETYPES[ETYPE_IDS[a[5]]].fly, y: ETYPES[ETYPE_IDS[a[5]]].turret ? blockTopAt(a[1], a[2]) : 0 }; V.enemies.set(a[0], e); }
-    e.nx = a[1]; e.nz = a[2]; e.nyaw = a[3]; e.nty = a[4]; e.hp = a[6]; e.maxhp = a[7]; e.sh = a[8] || 0; e.msh = a[9] || 0; e.alt = a[10] || 0; e.enr = a[11] || 0; e.dy = a[12] || 0;
+    e.nx = a[1]; e.nz = a[2]; e.nyaw = a[3]; e.nty = a[4]; e.hp = a[6]; e.maxhp = a[7]; e.sh = a[8] || 0; e.msh = a[9] || 0; e.alt = a[10] || 0; e.enr = a[11] || 0; e.dy = a[12] || 0; e.ms = a[13] || 0;
   }
   for (const id of [...V.enemies.keys()]) if (!es.has(id)) V.enemies.delete(id);
   const ss = new Set();
@@ -4083,7 +4085,7 @@ function handleEvent(e) {
   else if (k === 'mchg') {
     const bm = tanks.get('e' + e[1]);
     if (bm) bm.userData.chgUntil = now() + e[2];
-    toast('BOSS MISSILES INCOMING', '#ff2200');
+    toast('BOSS MISSILE INCOMING', '#ff2200');
     Aud.missileCharge(clamp(vol(e[3], e[4]), 0.35, 1));
   }
   else if (k === 'enr') {
@@ -4572,6 +4574,7 @@ function hurtEnemy(e, amt, floor, who) {
   if (e.type === 'boss' && who !== undefined && who >= 0) {
     if (e.agro !== who || !(e.agroT > now())) emit(['warn', who]);
     e.agro = who; e.agroT = now() + 8;
+    e.lastHit = who;
   }
   e.hitT = now();
   const b0 = e.hp + e.sh;
@@ -5123,21 +5126,22 @@ function bossRockets(e, dt, best, bd) {
   }
   bossMissileTick(e, dt);
   if (e.chg > 0 || e.mq > 0) return;
-  if (e.grT === undefined) e.grT = 30;
+  if ((e.mfired || 0) >= MIS_MAX) return;
+  if (e.grT === undefined) e.grT = 12;
   e.grT -= dt;
   if (e.grT > 0 || !best || bd >= C.GR_RANGE) return;
-  e.grT = e.enr ? 15 : 30;
+  e.grT = e.enr ? 4 : 8;
   e.chg = 5;
   emit(['mchg', e.id, 5, e.x, e.z]);
 }
 function bossMissileTick(e, dt) {
   if (e.chg > 0) {
     e.chg -= dt;
-    if (e.chg <= 0) { e.chg = 0; e.mq = e.enr ? 20 : 12; e.mi = 0; e.mt = 0; emit(['cannon', e.x, e.z, -1, 4]); }
+    if (e.chg <= 0) { e.chg = 0; e.mq = 1; e.mt = 0; emit(['cannon', e.x, e.z, -1, 4]); }
   }
   if (e.mq > 0) {
     e.mt -= dt;
-    while (e.mt <= 0 && e.mq > 0) { spawnMissile(e, e.mi++); e.mq--; e.mt += 0.06; }
+    while (e.mt <= 0 && e.mq > 0) { spawnMissile(e, e.mfired || 0); e.mfired = (e.mfired || 0) + 1; e.mq--; e.mt += 0.06; }
   }
 }
 function rocketBlast(x, z, t) {
@@ -5248,7 +5252,7 @@ function updateEnemies(dt) {
     if (e.type === 'boss') {
       if (!e.enr && e.hp <= e.maxhp * 0.5) {
         e.enr = 1; emit(['enr', e.id, e.x, e.z]);
-        if (e.grT !== undefined) e.grT = Math.min(e.grT, 15);
+        if (e.grT !== undefined) e.grT = Math.min(e.grT, 4);
         let hd0 = 0;
         for (const d of V.enemies.values()) if (d.esc === e.id) hd0++;
         if (hd0 > 0) spawnBossDrones(e, hd0);
@@ -5406,7 +5410,7 @@ function hitPlayer(p, dmg, t, et) {
   } else emit(['boom', p.x, p.z, 1, 0.5, p.color, et === 6 ? 1 : 0]);
 }
 
-const MIS_SPD = 62, MIS_BOOST = 1.4, MIS_DMG = 10, MIS_R = 4;
+const MIS_SPD = 62, MIS_BOOST = 1.4, MIS_DMG = 25, MIS_R = 4, MIS_MAX = 12;
 function spawnMissile(e, i) {
   const pod = i % 2 ? 1 : -1, hole = Math.floor(i / 2) % 6, c = hole % 3, r = Math.floor(hole / 3);
   const fb = fwd(e.yaw), rb = [Math.cos(e.yaw), -Math.sin(e.yaw)];
@@ -5415,7 +5419,7 @@ function spawnMissile(e, i) {
   const y = (1.7 + 2.1 + 0.9 + (r - 0.5) * 0.42) * e.sc;
   const sd = pod * 7 + (c - 1) * 4 + rand(-1.5, 1.5);
   const id = G.nextSid++;
-  V.shells.set(id, { id, x, y, z, vx: fb[0] * 16 + rb[0] * sd, vy: 30 + rand(-3, 3), vz: fb[1] * 16 + rb[1] * sd, life: 9, own: -1, et: 4, dmg: 0, gr: 1, mis: 1, age: 0, tx: x, tz: z });
+  V.shells.set(id, { id, x, y, z, vx: fb[0] * 16 + rb[0] * sd, vy: 30 + rand(-3, 3), vz: fb[1] * 16 + rb[1] * sd, life: 9, own: -1, et: 4, dmg: 0, gr: 1, mis: 1, age: 0, tx: x, tz: z, tpid: e.lastHit });
 }
 function updateMissile(id, s, dt, t) {
   s.age += dt;
@@ -5425,11 +5429,15 @@ function updateMissile(id, s, dt, t) {
     let tx, ty, tz, tp = null;
     if (fl) { tx = fl.x; ty = 12; tz = fl.z; }
     else {
-      let bd = 1e9;
-      for (const p of V.players.values()) {
-        if (!p.alive || p.spec || p.ride >= 0) continue;
-        const d = Math.hypot(p.x - s.x, p.z - s.z);
-        if (d < bd) { bd = d; tp = p; }
+      const lp = s.tpid !== undefined ? V.players.get(s.tpid) : null;
+      if (lp && lp.alive && !lp.spec && lp.ride < 0) tp = lp;
+      else {
+        let bd = 1e9;
+        for (const p of V.players.values()) {
+          if (!p.alive || p.spec || p.ride >= 0) continue;
+          const d = Math.hypot(p.x - s.x, p.z - s.z);
+          if (d < bd) { bd = d; tp = p; }
+        }
       }
       if (tp) { tx = tp.x; ty = tp.foot ? 1.1 : 1.7; tz = tp.z; }
     }
@@ -5783,7 +5791,7 @@ function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
   for (const p of V.players.values()) { if (!p.alive) p.flUntil = 0; }
   for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0, p.down ? 1 : 0, r2(Math.min(1, (p.rvp || 0) / C.REV_T)), Math.round(p.bank || 0), (p.queue || []).join(','), p.busters | 0]);
-  for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp, r2(e.sh || 0), e.msh || 0, r2(e.alt || 0), e.enr ? 1 : 0, e.dying !== undefined ? r2(now() - e.dying) + 0.01 : 0]);
+  for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp, r2(e.sh || 0), e.msh || 0, r2(e.alt || 0), e.enr ? 1 : 0, e.dying !== undefined ? r2(now() - e.dying) + 0.01 : 0, e.mfired || 0]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0), s.pg ? 1 : 0, s.bs ? 1 : 0, s.mis ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type, r2(k.life)]);
   const bw = [];
@@ -6791,6 +6799,10 @@ function syncVisuals(dt, t) {
           if (on) bu.jointM.color.setRGB(2.2, 0.04, 0.02); else bu.jointM.color.copy(bu.baseC).multiplyScalar(0.3);
           for (const j of bu.joints) j.scale.setScalar(on ? 1.5 : 1.1);
         } else bu.jointM.color.copy(bu.baseC).multiplyScalar(0.55);
+      }
+      if (bu.tubes && !dyv) {
+        const ms = e.ms || 0;
+        for (let ti = 0; ti < bu.tubes.length; ti++) { const tm = ti < ms ? bu.darkM : bu.redM; if (bu.tubes[ti].material !== tm) bu.tubes[ti].material = tm; }
       }
       if (bu.podGlow && !dyv) {
         const cl = bu.chgUntil !== undefined ? bu.chgUntil - now() : 0;
