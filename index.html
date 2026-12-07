@@ -6749,15 +6749,31 @@ function drawRadar(dt) {
       const an = Math.atan2(sy, sx), rr = R - 4;
       const ax = cx + Math.cos(an) * rr, ay = cy + Math.sin(an) * rr;
       radar.save();
-      radar.translate(ax, ay); radar.rotate(an);
       radar.globalAlpha = pu;
       radar.fillStyle = ETYPES[e.type].color;
       radar.shadowColor = ETYPES[e.type].color; radar.shadowBlur = 8;
-      radar.beginPath(); radar.moveTo(7, 0); radar.lineTo(-5, -6); radar.lineTo(-2, 0); radar.lineTo(-5, 6); radar.closePath(); radar.fill();
+      radar.beginPath(); radar.arc(ax, ay, e.type === 'boss' ? 5 : 3.5, 0, 2 * PI); radar.fill();
       radar.restore();
     }
   }
-  for (const q of V.players.values()) if (q !== p && q.alive && q.ride < 0) dot(q, q.color, 3.2, true);
+  for (const q of V.players.values()) if (q !== p && q.alive && q.ride < 0) {
+    const dx = q.x - p.x, dz = q.z - p.z, dd = Math.hypot(dx, dz);
+    const sx = (dx * r[0] + dz * r[1]), sy = -(dx * f[0] + dz * f[1]);
+    let an, ax, ay;
+    if (dd > radarRange) {
+      an = Math.atan2(sy, sx);
+      ax = cx + Math.cos(an) * (R - 6); ay = cy + Math.sin(an) * (R - 6);
+    } else {
+      const qf = fwd(q.yaw);
+      an = Math.atan2(-(qf[0] * f[0] + qf[1] * f[1]), qf[0] * r[0] + qf[1] * r[1]);
+      ax = cx + sx / radarRange * R; ay = cy + sy / radarRange * R;
+    }
+    radar.save();
+    radar.translate(ax, ay); radar.rotate(an);
+    radar.fillStyle = q.color; radar.shadowColor = q.color; radar.shadowBlur = 6;
+    radar.beginPath(); radar.moveTo(7, 0); radar.lineTo(-5, -5.5); radar.lineTo(-2, 0); radar.lineTo(-5, 5.5); radar.closePath(); radar.fill();
+    radar.restore();
+  }
   if (p.foot) dot({ x: p.px, z: p.pz }, p.color, 4.2, true);
   if (Math.floor(now() * 3) % 2 === 0) for (const q of V.players.values()) if (q.down && q !== p) {
     let dx = q.x - p.x, dz = q.z - p.z;
