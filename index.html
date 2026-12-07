@@ -5105,7 +5105,7 @@ function sapBoss(e, dealt) {
   if (dealt <= 0.0001) return;
   let best = null, bd = SAP_R;
   for (const o of V.enemies.values()) {
-    if (o === e || o.type === 'boss' || o.dying !== undefined || o.hp <= 0.001) continue;
+    if (o === e || o.type === 'boss' || o.esc !== undefined || o.hlp || o.dying !== undefined || o.hp <= 0.001) continue;
     const d = Math.hypot(o.x - e.x, o.z - e.z);
     if (d < bd) { bd = d; best = o; }
   }
