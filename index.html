@@ -276,7 +276,7 @@ const ETYPES = {
   snitch: { id: 8, hp: 2, speed: 16, cd: 99, dmg: 0, sc: 1, color: '#c66bff', sv: 0, range: 0, pts: 250, turn: 120, detect: 110, fly: true, snitch: true, hit: 4.2 },
   hound: { id: 9, hp: 1, speed: 15, cd: 1.8, dmg: 4, sc: 0.675, color: '#a6ff00', sv: 95, range: 90, pts: 200, turn: 220, detect: 150, keep: 26, hound: true, hit: 2.4 },
   turret: { id: 7, hp: 1, speed: 0, cd: 2.4, dmg: 4, sc: 1, color: '#ffd21a', sv: 90, range: 170, pts: 200, turn: 0, detect: 180, hit: 1.7, turret: true },
-  boss: { id: 4, hp: 12, speed: 1.6, cd: 1.3, dmg: 25, sc: 2.2, color: '#ff0044', sv: 60, range: 90, pts: 1500, turn: 80, detect: 200 }
+  boss: { id: 4, hp: 12, speed: 4, cd: 1.3, dmg: 25, sc: 2.2, color: '#ff0044', sv: 60, range: 90, pts: 1500, turn: 80, detect: 200 }
 };
 const ETYPE_IDS = ['grunt', 'scout', 'heavy', 'arty', 'boss', 'flyer', 'drone', 'turret', 'snitch', 'hound'];
 const FLY_Y = 36, DRONE_Y = 18, SNITCH_Y = 27;
@@ -4647,8 +4647,11 @@ function hostGrenade(p, t) {
 function hurtEnemy(e, amt, floor, who) {
   if (e.dying !== undefined) return;
   if (e.type === 'boss' && who !== undefined && who >= 0) {
-    if (e.agro !== who || !(e.agroT > now())) emit(['warn', who]);
-    e.agro = who; e.agroT = now() + 8;
+    const lk = e.agro !== undefined && e.agroT > now() && e.agro !== who && (() => { const ap = V.players.get(e.agro); return ap && ap.alive && !ap.spec; })();
+    if (!lk) {
+      if (e.agro !== who || !(e.agroT > now())) emit(['warn', who]);
+      e.agro = who; e.agroT = now() + 8;
+    }
     e.lastHit = who;
   }
   e.hitT = now();
@@ -5111,19 +5114,30 @@ function bossAgro(e, tnow) {
   if (!p || !p.alive || p.spec || isJammed(p, tnow)) return null;
   return p;
 }
+function bossStrafe(e, T, dt, toward, spd, ang) {
+  const want = toward + e.sdir * ang * DEG + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
+  const diff = normA(want - e.yaw), step = T.turn * DEG * dt * (e.enr ? 1.4 : 1);
+  e.yaw += clamp(diff, -step, step);
+  if (Math.abs(diff) < 45 * DEG) moveEnemy(e, spd);
+  if (e.stuck > 20) { e.detourT = 1.5; e.detourDir = Math.random() < 0.5 ? -1 : 1; e.stuck = 0; }
+}
 function bossHunt(e, T, dt, al, tnow, best, spd) {
+  e.sdT = (e.sdT || 0) - dt;
+  if (e.sdT <= 0 || !e.sdir) { e.sdir = Math.random() < 0.5 ? -1 : 1; e.sdT = rand(2, 4); }
   const ag = bossAgro(e, tnow);
   if (ag) {
     e.bpid = ag.id; e.bph = undefined;
     const dist = Math.hypot(ag.x - e.x, ag.z - e.z);
     const toward = headingTo(ag.x - e.x, ag.z - e.z);
     e.tt = toward;
-    const want = toward + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
-    const diff = normA(want - e.yaw);
-    const step = T.turn * DEG * dt * (e.enr ? 1.4 : 1);
-    e.yaw += clamp(diff, -step, step);
-    if (dist > T.range * 0.45 && Math.abs(diff) < 45 * DEG) moveEnemy(e, spd);
-    if (e.stuck > 20) { e.detourT = 1.5; e.detourDir = Math.random() < 0.5 ? -1 : 1; e.stuck = 0; }
+    if (dist > 45) {
+      const want = toward + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
+      const diff = normA(want - e.yaw);
+      const step = T.turn * DEG * dt * (e.enr ? 1.4 : 1);
+      e.yaw += clamp(diff, -step, step);
+      if (Math.abs(diff) < 45 * DEG) moveEnemy(e, spd * 1.6);
+      if (e.stuck > 20) { e.detourT = 1.5; e.detourDir = Math.random() < 0.5 ? -1 : 1; e.stuck = 0; }
+    } else bossStrafe(e, T, dt, toward, dist < 22 ? spd * 0.7 : spd, dist > 25 ? 60 : 90);
     e.bfT = (e.bfT || 0) - dt;
     if (e.bfT <= 0 && dist < T.range && Math.abs(normA(e.ty - toward)) < 6 * DEG) { enemyFire(e, T, ag); e.bfT = e.enr ? 0.45 : 0.9; }
     return;
@@ -5135,6 +5149,8 @@ function bossHunt(e, T, dt, al, tnow, best, spd) {
   const toward = headingTo(tg.x - e.x, tg.z - e.z);
   e.tt = toward;
   e.bphT += dt;
+  if (e.rpT > 0) { e.rpT -= dt; if (e.bph !== 'walk') bossStrafe(e, T, dt, toward, spd * 1.3, 85); }
+  else if (e.bph === 'aim' || e.bph === 'fire') bossStrafe(e, T, dt, toward, spd * 0.6, 80);
   if (e.bph === 'walk') {
     const want = toward + (e.arc || 0) + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
     const diff = normA(want - e.yaw);
@@ -5197,7 +5213,7 @@ function bossStomp(e, dt, al, tnow) {
         emit(['bstkh', tp.x, tp.z, tp.id]);
       }
     }
-    if (a >= STK_T) { e.stk = null; e.stCd = STK_CD; }
+    if (a >= STK_T) { e.stk = null; e.stCd = STK_CD; e.rpT = 3; }
     return true;
   }
   if (e.stCd > 0) e.stCd -= dt;
@@ -5373,7 +5389,7 @@ function updateEnemies(dt) {
         e.callGo = 0;
         spawnBossDrones(e, e.enr ? 6 : 3);
       }
-      if (e.callFrz > tnow) continue;
+      if (e.callFrz > tnow) { e.rpT = 3; continue; }
     }
     if (e.detourT > 0) e.detourT -= dt;
     if (best && (bd < T.detect * (e.hlp ? 2 : 1) || last || e.hunt || e.snT > tnow || (e.type === 'boss' && e.agroT > tnow))) {
@@ -5393,6 +5409,7 @@ function updateEnemies(dt) {
     }
     if (e.type === 'boss') bossTurret(e, dt);
     else if (best) e.ty = headingTo(best.x - e.x, best.z - e.z);
+    if (e.chg > 0) e.rpT = 3;
     const spd = e.chg > 0 ? 0 : T.speed * dt * (e.enr ? 1.8 : 1);
     if (rb) {
       const wantR = headingTo(rb.x - e.x, rb.z - e.z) + (e.detourT > 0 ? e.detourDir * 70 * DEG : 0);
