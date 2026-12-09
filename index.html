@@ -3637,8 +3637,9 @@ function tronUpdate(dt, t) {
   for (let i = 0; i < 6; i++) { const p = ePos[i]; if (p) U.uE.value[i].set(p[1], p[2], p[3], 0); else U.uE.value[i].set(0, 0, 0, 0); }
   for (const f of towerFx) {
     f.mat.uniforms.uT.value = t;
-    f.mat.uniforms.uC.value.copy(f.m.material.color);
-    f.sp.material.color.copy(f.m.material.color);
+    const fc = mode === 'game' ? f.m.material.color : goodC;
+    f.mat.uniforms.uC.value.copy(fc);
+    f.sp.material.color.copy(fc);
     const pz = 0.65 + 0.35 * Math.sin(t * 2.4 + f.ph);
     f.sp.scale.set(14 + 12 * pz, 14 + 12 * pz, 1);
     f.sp.material.opacity = 0.4 + 0.5 * pz;
