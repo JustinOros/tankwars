@@ -1670,7 +1670,7 @@ function updateReviveBeams() {
   const t = now();
   for (const p of V.players.values()) {
     let b = reviveBeams.get(p.id);
-    if (!p.down) { if (b) { scene.remove(b.grp); for (const m of b.mats) m.dispose(); reviveBeams.delete(p.id); } continue; }
+    if (!(p.down || (p.tankLost && p.alive))) { if (b) { scene.remove(b.grp); for (const m of b.mats) m.dispose(); reviveBeams.delete(p.id); } continue; }
     if (!b) {
       const col = new THREE.Color(p.color);
       const grp = new THREE.Group();
@@ -4202,7 +4202,7 @@ function applySnap(m) {
     p.bikeLost = !!a[34]; p.bank = a[39] || 0; p.queue = a[40] ? String(a[40]).split(',') : [];
     if (a[35] !== undefined) p.flares = a[35];
     if (a[36] !== undefined) p.gren = a[36];
-    p.busters = a[41] || 0;
+    p.busters = a[41] || 0; p.tankLost = !!a[42];
     p.down = !!a[37]; p.rvp = (a[38] || 0) * C.REV_T;
     p.foot = !!a[17]; p.px = a[18] || 0; p.pz = a[19] || 0; p.pyaw = a[20] || 0; p.ds = a[21] || 0; p.dx = a[22] || 0; p.dz = a[23] || 0;
     p.ride = a[24] === undefined ? -1 : a[24]; p.gun = a[25] === undefined ? -1 : a[25]; p.dy = a[26] === undefined ? 1.1 : a[26];
@@ -4476,7 +4476,7 @@ function clusterSpawn(list, cx, cz) {
 }
 function revive(p) {
   p.y = 0; p.air = false; p.vy = 0; p.gvy = 0;
-  p.alive = true; p.spec = false; p.foot = false; p.bike = false; p.bcd = 0; p.bikeFuel = 0; p.ds = 0; p.ride = -1; p.gun = -1; V.drones.delete(p.id); p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
+  p.alive = true; p.spec = false; p.foot = false; p.tankLost = false; p.bike = false; p.bcd = 0; p.bikeFuel = 0; p.ds = 0; p.ride = -1; p.gun = -1; V.drones.delete(p.id); p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
   p.homeShots = 0; p.rapidShots = 0; p.tripleShots = 0; p.shieldUntil = 0; p.shieldHp = 0; p.nitroUntil = 0; p.nitroFuel = 0; p.busters = 0;
   applyQueue(p);
 }
@@ -4705,6 +4705,21 @@ function reviveTick(dt, t) {
     }
   }
 }
+function reviveManTick(dt, t) {
+  for (const p of V.players.values()) {
+    if (!p.tankLost || !p.alive || p.spec || p.ride >= 0 || p.bike) continue;
+    let n = 0;
+    for (const q of V.players.values()) if (q !== p && q.alive && !q.spec && Math.hypot(q.x - p.x, q.z - p.z) <= C.REV_R) n++;
+    if (n > 0) p.rvp = (p.rvp || 0) + dt * n; else p.rvp = Math.max(0, (p.rvp || 0) - dt * 0.5);
+    if (p.rvp >= C.REV_T) {
+      if (obsHit(p.x, p.z, C.TANK_R)) { p.x = p.px; p.z = p.pz; }
+      p.tankLost = false; p.foot = false; p.life = 100; p.rvp = 0; p.pitch = 0; p.rs++; p.hitImm = t + 2;
+      resetDisc(p);
+      emit(['swap', p.id, p.x, p.z]);
+      emit(['rvv', p.id, p.x, p.z]);
+    }
+  }
+}
 function tryRespawn(p, t) {
   if (!p.alive && !p.spec && !p.down && t >= p.respawnAt - 0.05) respawnPlayer(p, t);
 }
@@ -4898,7 +4913,7 @@ function toggleFoot(p, t) {
     p.pitch = 0; p.rs++;
     resetDisc(p);
     emit(['swap', p.id, p.px, p.pz]);
-  } else if (Math.hypot(p.x - p.px, p.z - p.pz) < 8) enterTank(p);
+  } else if (!p.tankLost && Math.hypot(p.x - p.px, p.z - p.pz) < 8) enterTank(p);
   else {
     const d = nearbyDriver(p);
     if (d) boardTank(p, d);
@@ -5724,6 +5739,20 @@ function killEnemy(e, sp, t) {
   } else if (e.type !== 'turret' && Math.random() < Math.min(0.65, C.DROP + 0.03 * Math.max(0, G.wave - 1))) dropPickup(e.x, e.z, undefined, sp);
 }
 
+function loseTank(p, t, et) {
+  emit(['pdie', p.id, et === undefined ? -1 : et]);
+  emit(['dz', p.x, p.z, p.color, 1, 0]);
+  emit(['boom', p.x, p.z, 1, 1.4, p.color]);
+  ejectGunner(p);
+  V.drones.delete(p.id);
+  const r = [Math.cos(p.yaw), -Math.sin(p.yaw)];
+  p.tankLost = true; p.rvp = 0;
+  p.foot = true; p.px = p.x; p.pz = p.z; p.pyaw = p.yaw; p.exitT = t;
+  p.x += r[0] * 4.2; p.z += r[1] * 4.2;
+  p.life = 100; p.pitch = 0; p.rs++; p.hitImm = t + 1.5;
+  resetDisc(p);
+  emit(['swap', p.id, p.px, p.pz]);
+}
 function hitPlayer(p, dmg, t, et) {
   if (p.shieldHp > 0 && !p.foot && !p.bike) {
     emit(['shield', p.id, p.x, p.z]);
@@ -5736,12 +5765,13 @@ function hitPlayer(p, dmg, t, et) {
   if (p.bike) { endBike(p, t, true); return; }
   p.life -= p.foot ? 1000 : dmg;
   emit(['hit', p.id]);
+  if (p.life <= 0 && !p.foot) { loseTank(p, t, et); return; }
   if (p.life <= 0) {
     emit(['pdie', p.id, et === undefined ? -1 : et]);
     emit(['dz', p.x, p.z, p.color, p.foot ? 0.3 : 1, 0]);
     ejectGunner(p);
     V.drones.delete(p.id);
-    p.life = 0; p.alive = false; p.foot = false; p.bike = false; p.ds = 0; p.deaths++;
+    p.life = 0; p.alive = false; p.foot = false; p.tankLost = false; p.bike = false; p.ds = 0; p.deaths++;
     const solo = V.players.size <= 1;
     p.respawnAt = solo ? t : t + C.RESPAWN; p.rem = solo ? 0 : C.RESPAWN;
     p.down = false; p.rvp = 0;
@@ -6073,6 +6103,7 @@ function hostStep(dt, t) {
   }
   if (G.flares && G.flares.length) G.flares = G.flares.filter(f => t < f.until);
   reviveTick(dt, t);
+  reviveManTick(dt, t);
   for (const p of V.players.values()) {
     if (!p.alive) p.rem = Math.max(0, p.respawnAt - t);
     p.rapidRem = p.rapidShots;
@@ -6110,8 +6141,8 @@ function hostStep(dt, t) {
       const dv = V.players.get(p.ride);
       if (dv && dv.alive && !dv.foot) { p.x = dv.x; p.z = dv.z; } else leaveSeat(p);
     }
-    if (p.foot && !p.bike && p.ride < 0 && p.alive && t - p.exitT > 1.2 && Math.hypot(p.x - p.px, p.z - p.pz) < C.ENTER_R) enterTank(p);
-    else if (p.foot && !p.bike && p.ride < 0 && p.alive && !p.spec && t - p.exitT > 1.2 && Math.hypot(p.x - p.px, p.z - p.pz) >= 8) {
+    if (p.foot && !p.tankLost && !p.bike && p.ride < 0 && p.alive && t - p.exitT > 1.2 && Math.hypot(p.x - p.px, p.z - p.pz) < C.ENTER_R) enterTank(p);
+    else if (p.foot && !p.bike && p.ride < 0 && p.alive && !p.spec && t - p.exitT > 1.2 && (p.tankLost || Math.hypot(p.x - p.px, p.z - p.pz) >= 8)) {
       for (const d of V.players.values()) {
         if (d !== p && d.alive && !d.foot && !d.spec && d.ride < 0 && !tankFull(d) && Math.hypot(d.x - p.x, d.z - p.z) < C.ENTER_R) { boardTank(p, d); break; }
       }
@@ -6140,7 +6171,7 @@ function hostStep(dt, t) {
 function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
   for (const p of V.players.values()) { if (!p.alive) p.flUntil = 0; }
-  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0, p.down ? 1 : 0, r2(Math.min(1, (p.rvp || 0) / C.REV_T)), Math.round(p.bank || 0), (p.queue || []).join(','), p.busters | 0]);
+  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0, p.down ? 1 : 0, r2(Math.min(1, (p.rvp || 0) / C.REV_T)), Math.round(p.bank || 0), (p.queue || []).join(','), p.busters | 0, p.tankLost ? 1 : 0]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp, r2(e.sh || 0), e.msh || 0, r2(e.alt || 0), e.enr ? 1 : 0, e.dying !== undefined ? r2(now() - e.dying) + 0.01 : 0, e.mfired || 0]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg ? 1 : 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0), s.pg ? 1 : 0, s.bs ? 1 : 0, s.mis ? 1 : 0, s.vn ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type, r2(k.life)]);
@@ -6957,7 +6988,7 @@ function syncVisuals(dt, t) {
       m.visible = true;
       if (m.userData.trk) m.userData.trk.lx = null;
       m.position.set(q.foot ? q.px : q.x, 0, q.foot ? q.pz : q.z); if (!q.foot) { startMaterialize(m, q.color, 1, false); floorRipple(q.x, q.z, 0.8); } }
-    m.visible = !(q.id === myId && hideSelf);
+    m.visible = !(q.id === myId && hideSelf) && !q.tankLost;
     const tx0 = q.foot ? q.px : q.x, tz0 = q.foot ? q.pz : q.z, tyw = q.foot ? q.pyaw : q.yaw;
     m.position.set(tx0, q.foot ? groundY(tx0, tz0) : q.y || 0, tz0);
     m.rotation.order = 'YXZ';
@@ -7650,7 +7681,7 @@ function drawRadar(dt) {
     radar.beginPath(); radar.moveTo(7, 0); radar.lineTo(-5, -5.5); radar.lineTo(-2, 0); radar.lineTo(-5, 5.5); radar.closePath(); radar.fill();
     radar.restore();
   }
-  if (p.foot) dot({ x: p.px, z: p.pz }, p.color, 4.2, true);
+  if (p.foot && !p.tankLost) dot({ x: p.px, z: p.pz }, p.color, 4.2, true);
   if (Math.floor(now() * 3) % 2 === 0) for (const q of V.players.values()) if (q.down && q !== p) {
     let dx = q.x - p.x, dz = q.z - p.z;
     const dd = Math.hypot(dx, dz), lim = radarRange;
@@ -7711,9 +7742,10 @@ function updateHud(dt) {
     if (p.ride >= 0) hint = 'GUNNER: left click machine gun, right click grenade (' + (p.gren | 0) + ' left' + ((p.gT || 0) > now() && (p.gren | 0) > 0 ? ', reloading' : '') + '), F / X to jump out';
     else if (p.bike) hint = 'LIGHT CYCLE: its wall destroys enemies. Q / Y or F / X to park it';
     else if (p.foot) {
-      const nd = Math.hypot(p.x - p.px, p.z - p.pz) < 8 ? null : nearbyDriver(p);
-      const fd = !nd && !(Math.hypot(p.x - p.px, p.z - p.pz) < 8) ? nearbyDriver(p, true) : null;
-      hint = nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : fd ? fd.name + "'s tank is full (4 players max)" : 'ON FOOT: ' + (p.bikeLost ? (lostLeft > 0 ? 'light cycle destroyed until the next wave' : 'walk into your tank / F / X') : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
+      const nearT = !p.tankLost && Math.hypot(p.x - p.px, p.z - p.pz) < 8;
+      const nd = nearT ? null : nearbyDriver(p);
+      const fd = !nd && !nearT ? nearbyDriver(p, true) : null;
+      hint = p.tankLost && !nd && !fd ? 'TANK DESTROYED: Q / Y for light cycle, board a teammate tank with F / X, or stay near a teammate to rebuild your tank' : nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : fd ? fd.name + "'s tank is full (4 players max)" : 'ON FOOT: ' + (p.bikeLost ? (lostLeft > 0 ? 'light cycle destroyed until the next wave' : 'walk into your tank / F / X') : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
     } else hint = 'F / X: leave tank';
   }
   $('modeHint').textContent = hint;
