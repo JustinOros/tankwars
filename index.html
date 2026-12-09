@@ -9,6 +9,28 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#01060c;color:#7df9ff;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px;user-select:none;-webkit-user-select:none}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 body.ingame #c{cursor:none}
+#menu{align-items:flex-start;justify-content:center;gap:10px;padding-left:clamp(28px,8vw,150px);background:linear-gradient(90deg,#01060cf2 0%,#01060cb8 38%,#01060c33 62%,transparent 80%),radial-gradient(ellipse at 70% 55%,transparent 30%,#01060c99 100%),repeating-linear-gradient(0deg,#00e5ff08 0 1px,transparent 1px 4px)}
+#menu::before{content:'';position:absolute;left:clamp(14px,4vw,70px);top:9%;bottom:9%;width:2px;background:linear-gradient(transparent,#00e5ff,transparent);box-shadow:0 0 14px #00e5ff}
+#menu h1{display:flex;flex-direction:column;align-items:flex-start;gap:0;line-height:.9;font-size:clamp(40px,min(10vw,17vh),124px);letter-spacing:6px;margin:0 0 2px;font-style:italic;transform:skewX(-6deg);animation:none}
+#menu h1 span{display:block;color:#f2ffff;text-shadow:0 0 4px #00e5ff,0 0 20px #00e5ff,0 0 52px #008cff}
+#menu h1 .w2{color:transparent;-webkit-text-stroke:2px #00e5ff;text-shadow:0 0 18px #00e5ff,0 0 46px #008cffcc;letter-spacing:14px;animation:flick 6s infinite}
+.msub{font-size:clamp(10px,min(1.5vw,2.4vh),16px);letter-spacing:9px;color:#ffb000;text-shadow:0 0 10px #ffb00088;margin:0 0 min(18px,2.5vh) 4px}
+.mlab{font-size:12px;letter-spacing:6px;color:#4fd8ee;margin:8px 0 -4px 2px;text-shadow:0 0 8px #00e5ff77}
+.mlab::before{content:'> ';color:#ffb000}
+#menu .mpanel{display:flex;flex-direction:column;align-items:flex-start;gap:min(12px,1.8vh)}
+#menu input#nameIn{width:min(320px,70vw);text-align:left;letter-spacing:3px;background:#00131fcc;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+#menu .swatches{justify-content:flex-start;max-width:min(400px,86vw);gap:10px}
+#menu .sw{width:34px;height:34px;border-radius:2px;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
+#menu #mainBtns{align-items:flex-start;gap:min(12px,1.6vh);margin-top:min(10px,1.4vh)}
+#menu button.big{position:relative;overflow:hidden;font-size:clamp(20px,4.2vh,28px);letter-spacing:10px;padding:min(16px,2.4vh) 70px min(16px,2.4vh) 34px;background:linear-gradient(90deg,#00e5ff33,#00e5ff0d);border:0;border-left:4px solid #00e5ff;clip-path:polygon(0 0,100% 0,calc(100% - 22px) 100%,0 100%);box-shadow:none;animation:playpulse 2.4s ease-in-out infinite}
+#menu button.big::after{content:'';position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(90deg,transparent,#ffffff55,transparent);transform:skewX(-20deg);animation:sheen 3.2s ease-in-out infinite}
+#menu button.big:hover{background:linear-gradient(90deg,#00e5ff77,#00e5ff22);letter-spacing:13px}
+@keyframes sheen{0%,55%{left:-40%}100%{left:130%}}
+@keyframes playpulse{0%,100%{filter:drop-shadow(0 0 6px #00e5ff88)}50%{filter:drop-shadow(0 0 18px #00e5ff)}}
+#menu #showJoin{background:transparent;border:0;border-left:3px solid #00e5ff66;color:#9fe7f5;letter-spacing:8px;padding:min(10px,1.5vh) 40px min(10px,1.5vh) 22px;font-size:clamp(15px,3vh,20px);box-shadow:none}
+#menu #showJoin:hover{border-left-color:#ffb000;color:#fff;background:#00e5ff14}
+#menu #joinBox{align-items:flex-start}
+@media (max-width:760px){#menu{align-items:center;padding-left:0;background:linear-gradient(#01060ccc,#01060c88 60%,#01060c99)}#menu::before,#menu::after{display:none}#menu h1{align-items:center}#menu .mpanel{align-items:center}#menu .swatches{justify-content:center}.msub{margin-left:0}}
 #paused{cursor:default}
 #paused,#paused *{cursor:default!important}
 #paused button{cursor:pointer!important}
@@ -158,12 +180,17 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <canvas id="c"></canvas>
 
 <div id="menu" class="screen">
-<h1>TANK WARS</h1>
+<h1><span>TANK</span><span class="w2">WARS</span></h1>
+<div class="msub">CO-OP ARENA COMBAT</div>
+<div class="mpanel">
+<div class="mlab">CALLSIGN</div>
 <input id="nameIn" maxlength="14" placeholder="Your name" autocomplete="off">
+<div class="mlab">TANK COLOR</div>
 <div id="swatches" class="swatches"></div>
 <div id="mainBtns" class="col"><button id="playBtn" class="big">PLAY</button><button id="showJoin">JOIN</button></div>
 <div id="joinBox" class="col hidden"><div class="row"><input id="codeIn" maxlength="4" placeholder="CODE" autocomplete="off"><button id="joinBtn">JOIN</button></div><button id="joinBack" class="ghost">BACK</button></div>
 <div id="status"></div>
+</div>
 </div>
 
 <div id="lobby" class="screen hidden">
@@ -8582,6 +8609,52 @@ function syncInterUi() {
     if (sig !== interSig) { interSig = sig; renderLobby(); }
   }
 }
+
+let menuTank = null, menuTankCol = '', menuA = 0, menuRing = null, menuRip = 0;
+function menuShow(dt, t) {
+  const col = settings.color || '#00e5ff';
+  if (!menuTank || menuTankCol !== col) {
+    if (menuTank) scene.remove(menuTank);
+    menuTank = buildTank(col, 1.7, true, 7);
+    scene.add(menuTank);
+    menuTankCol = col;
+    if (!menuRing) {
+      menuRing = new THREE.Group();
+      const m1 = new THREE.Mesh(new THREE.RingGeometry(10.2, 10.7, 64).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.75, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const m2 = new THREE.Mesh(new THREE.RingGeometry(7.4, 7.6, 6, 1).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb000, transparent: true, opacity: 0.6, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      m1.position.y = m2.position.y = 0.12;
+      menuRing.add(m1, m2);
+      menuRing.userData = { m1, m2 };
+      scene.add(menuRing);
+    }
+    menuRing.userData.m1.material.color.set(col);
+  }
+  menuA += dt * 0.32;
+  menuTank.visible = true; menuRing.visible = true;
+  menuTank.rotation.y = menuA * 0.0 + Math.sin(menuA * 0.9) * 0.35;
+  if (menuTank.userData.turret) menuTank.userData.turret.rotation.y = Math.sin(menuA * 1.3) * 0.6;
+  menuRing.userData.m1.rotation.y = menuA * 0.6;
+  menuRing.userData.m2.rotation.y = -menuA * 1.1;
+  const wide = innerWidth > 760;
+  const cx = Math.cos(menuA * 0.5) * 12, cz = 19 + Math.sin(menuA * 0.5) * 3;
+  camera.position.set(cx, 6 + Math.sin(menuA * 0.7) * 0.8, cz);
+  camera.lookAt(0, 2.6, 0);
+  camera.setViewOffset(innerWidth, innerHeight, wide ? -innerWidth * 0.2 : 0, wide ? 0 : innerHeight * 0.18, innerWidth, innerHeight);
+  menuRip -= dt;
+  if (menuRip <= 0) { menuRip = 3.2; floorRipple(0, 0, 0.9); }
+  for (const v of floorR) if (v.w !== 0) { v.z += dt; if (v.z > 2.4) v.w = 0; }
+  const U = groundMat.uniforms;
+  for (let i = 0; i < 4; i++) U.uR.value[i].copy(floorR[i]);
+  for (let i = 0; i < 6; i++) U.uE.value[i].set(0, 0, 0, 0);
+  U.uM.value = 0; U.uP.value = 0; U.uC.value.copy(camera.position); U.uT.value = t;
+  sky.material.uniforms.uM.value = 0; sky.material.uniforms.uP.value = 0;
+  if (composer && bloomOn) composer.render(); else renderer.render(scene, camera);
+}
+function menuHide() {
+  if (menuTank) menuTank.visible = false;
+  if (menuRing) menuRing.visible = false;
+  if (camera.view && camera.view.enabled) camera.clearViewOffset();
+}
 function frame() {
   requestAnimationFrame(frame);
   const frz = soloFreeze();
@@ -8590,7 +8663,8 @@ function frame() {
   const t = now();
   const dt = Math.min(0.1, t - last);
   last = t;
-  if (mode !== 'game') { menuPad(); return; }
+  if (mode !== 'game') { menuShow(dt, t); menuPad(); return; }
+  menuHide();
   syncInterUi();
   if (V.inter) menuPad();
   localUpdate(dt, t);
