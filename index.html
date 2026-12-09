@@ -4323,6 +4323,7 @@ function setJoinView(on) {
   $('joinBox').classList.toggle('hidden', !on);
   $('nameIn').classList.toggle('hidden', on);
   $('swatches').classList.toggle('hidden', on);
+  for (const lab of document.querySelectorAll('#menu .mpanel > .mlab')) lab.classList.toggle('hidden', on);
   ui.status('');
   if (on && !padMode) $('codeIn').focus();
 }
