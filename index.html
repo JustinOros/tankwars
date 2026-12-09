@@ -7804,22 +7804,33 @@ function syncVisuals(dt, t) {
         lb = document.createElement('div');
         lb.style.cssText = 'position:fixed;z-index:4;pointer-events:none;font:bold 15px ui-monospace,monospace;text-shadow:0 0 6px currentColor,0 0 2px #000;transform:translate(-50%,-100%);white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:3px';
         const nm = document.createElement('div');
+        nm.style.cssText = 'padding:3px 12px;letter-spacing:3px;font-size:14px;text-transform:uppercase;background:linear-gradient(90deg,#00101ad0,#00101a99,#00101ad0);border-left:2px solid currentColor;border-right:2px solid currentColor;text-shadow:0 0 10px currentColor,0 0 2px #000';
+        nm.style.boxShadow = '0 0 14px color-mix(in srgb, currentColor 33%, transparent), inset 0 0 10px color-mix(in srgb, currentColor 20%, transparent)';
         const bar = document.createElement('div');
-        bar.style.cssText = 'width:64px;height:7px;border:1px solid currentColor;background:#00101acc;box-shadow:0 0 8px currentColor';
-        const fill = document.createElement('div');
-        fill.style.cssText = 'height:100%;width:100%';
-        bar.appendChild(fill);
+        bar.style.cssText = 'width:96px;height:5px;display:flex;gap:2px';
+        const segs = [];
+        for (let i = 0; i < 10; i++) {
+          const sg = document.createElement('div');
+          sg.style.cssText = 'flex:1';
+          bar.appendChild(sg);
+          segs.push(sg);
+        }
+        lb.style.gap = '4px';
         lb.append(nm, bar);
         lb._nm = nm;
-        lb._fill = fill;
+        lb._segs = segs;
         document.body.appendChild(lb);
         labels.set(q.id, lb);
       }
       lb._nm.textContent = q.name;
       lb.style.color = q.color;
       const lf = lifePct(q);
-      lb._fill.style.width = lf + '%';
-      lb._fill.style.background = lf > 50 ? '#3dff7a' : lf > 25 ? '#ffe14a' : '#ff3b3b';
+      const lc = lf > 50 ? '#3dff7a' : lf > 25 ? '#ffe14a' : '#ff3b3b', lit = Math.ceil(lf / 10);
+      for (let si = 0; si < 10; si++) {
+        const sg = lb._segs[si], on = si < lit;
+        sg.style.background = on ? lc : '#ffffff22';
+        sg.style.boxShadow = on ? '0 0 6px ' + lc : 'none';
+      }
       projV.set(q.x, q.foot ? 1.1 : 3.6, q.z).project(camera);
       const d = Math.hypot(q.x - myPos.x, q.z - myPos.z);
       if (projV.z < 1 && d < 150 && q.ride < 0) {
