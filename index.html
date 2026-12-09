@@ -6782,7 +6782,7 @@ function enterGame() {
   paused = false;
   ui.show('game');
   Aud.init();
-  Aud.setTrack('grid');
+  Aud.setTrack('dub');
   if (!isTouch) tryLock();
   if (isTouch && innerHeight > innerWidth) {
     const rm = $('rotateMsg');
@@ -8607,7 +8607,7 @@ function menuPad() {
 addEventListener('mousedown', () => { if (mode !== 'game') { padMode = false; clearPadSel(); } });
 
 function updateMusic() {
-  let tr = V.wave % 2 === 0 ? 'dub' : 'grid';
+  let tr = V.wave % 2 === 1 ? 'dub' : 'grid';
   for (const e of V.enemies.values()) if (e.type === 'boss') { tr = 'boss'; break; }
   if (tr === 'grid') { const p = me(); if (p && p.bike) tr = 'chase'; }
   Aud.setTrack(tr);
