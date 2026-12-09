@@ -6818,7 +6818,7 @@ function enterGame() {
 }
 
 const keys = new Set();
-let xhMode = '', crCam = 0, lostAt = 0;
+let xhMode = '', crCam = 0, lostAt = 0, tdAt = 0;
 const crossEl = $('cross');
 const input = { dx: 0, dy: 0, mouse: false, rmb: false, blk: false, joy: [0, 0], aim: [0, 0], fire: false, run: false };
 let hideSelf = false;
@@ -8414,6 +8414,7 @@ function updateHud(dt) {
   if (p.bikeLost) { if (!lostAt) lostAt = now(); } else lostAt = 0;
   const lostLeft = p.bikeLost ? 3 - (now() - lostAt) : 0;
   const lostFade = clamp(lostLeft / 0.8, 0, 1);
+  if (p.tankLost && p.foot) { if (!tdAt) tdAt = now(); } else tdAt = 0;
   let hint = '';
   if (!isTouch && p.alive && !p.spec) {
     if (p.ride >= 0) hint = 'GUNNER: left click machine gun, right click grenade (' + (p.gren | 0) + ' left' + ((p.gT || 0) > now() && (p.gren | 0) > 0 ? ', reloading' : '') + '), F / X to jump out';
@@ -8425,6 +8426,7 @@ function updateHud(dt) {
       hint = p.tankLost && !nd && !fd ? 'TANK DESTROYED: Q / Y for light cycle, board a teammate tank with F / X, or stay near a teammate to rebuild your tank' : nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : fd ? fd.name + "'s tank is full (4 players max)" : 'ON FOOT: ' + (p.bikeLost ? (lostLeft > 0 ? 'light cycle destroyed until the next wave' : 'walk into your tank / F / X') : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
     } else hint = 'F / X: leave tank';
   }
+  if (hint.startsWith('TANK DESTROYED') && tdAt && now() - tdAt > 5) hint = '';
   $('modeHint').textContent = hint;
   updateJamHud(p);
   $('modeHint').style.opacity = p.bikeLost && p.foot && p.ride < 0 && !p.bike && lostLeft > 0 ? lostFade : '';
