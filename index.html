@@ -1802,7 +1802,9 @@ function updateReviveBeams() {
   const t = now();
   for (const p of V.players.values()) {
     let b = reviveBeams.get(p.id);
-    if (!(p.down || (p.tankLost && p.alive))) { if (b) { scene.remove(b.grp); for (const m of b.mats) m.dispose(); reviveBeams.delete(p.id); } continue; }
+    let helper = false;
+    if (p.tankLost && p.alive && !p.down) for (const q of V.players.values()) if (q !== p && q.alive && !q.spec) { helper = true; break; }
+    if (!(p.down || helper)) { if (b) { scene.remove(b.grp); for (const m of b.mats) m.dispose(); reviveBeams.delete(p.id); } continue; }
     if (!b) {
       const col = new THREE.Color(p.color);
       const grp = new THREE.Group();
