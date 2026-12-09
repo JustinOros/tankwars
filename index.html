@@ -8097,8 +8097,7 @@ function syncVisuals(dt, t) {
     if (!m) {
       m = new THREE.Group();
       const col = PU[k.type].color;
-      const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: puIcon(PU[k.type].key, col), transparent: true, depthWrite: false, toneMapped: false }));
-      core.scale.set(5.4, 5.4, 1);
+      const core = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 5.4), new THREE.MeshBasicMaterial({ map: puIcon(PU[k.type].key, col), transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
       core.position.y = 2;
       const ring = new THREE.Mesh(pickRingGeo, new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide }));
       ring.position.y = 0.1;
@@ -8116,7 +8115,7 @@ function syncVisuals(dt, t) {
     m.position.set(k.x, 4 - 11 * sinkF, k.z);
     m.visible = !pickBlocked(me(), k);
     m.userData.ring.position.y = groundY(k.x, k.z) + 0.1 - m.position.y;
-    m.userData.core.rotation.y = t * 2.2;
+    m.userData.core.rotation.y = t * 1.6 + k.id;
     m.userData.core.position.y = 3 + Math.sin(t * 1.6 + k.id) * 1.4;
     const lf = k.life === undefined ? 99 : k.life;
     let op = 1;
