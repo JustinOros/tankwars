@@ -8866,6 +8866,8 @@ function djConsole(c, c2) {
   const base = new THREE.Mesh(new THREE.BoxGeometry(34, 3.4, 7), djFlat(0x05080f));
   const edge = new THREE.LineSegments(new THREE.EdgesGeometry(base.geometry), new THREE.LineBasicMaterial({ color: c, toneMapped: false }));
   base.add(edge);
+  base.scale.y = 0.5;
+  base.position.y = 0.85;
   b.add(base);
   const lip = djStrip(34, 0.22, 0.2, c);
   lip.position.set(0, 1.7, 3.5);
@@ -9065,10 +9067,11 @@ function djUpdate(t) {
   const l = Math.hypot(djV.x, djV.z) || 1, D = 330;
   const kk = mode === 'game' ? 1 : 2.6;
   if (kk !== djK) { djK = kk; for (const [m, o] of djBase) m.opacity = Math.min(1, o * kk); }
-  const dy = mode === 'game' ? 2 : 6;
+  const dsc = mode === 'game' ? 12 : 10;
+  const dy = mode === 'game' ? camera.position.y - 41 : 6;
   djGroup.position.set(camera.position.x + djV.x / l * D, dy, camera.position.z + djV.z / l * D);
   djGroup.lookAt(camera.position.x, dy, camera.position.z);
-  djGroup.scale.setScalar(mode === 'game' ? 12 : 10);
+  djGroup.scale.setScalar(dsc);
   const u = djGroup.userData;
   const bt = t * 3.9;
   for (const f of [u.f1, u.f2]) {
@@ -9093,8 +9096,8 @@ function djUpdate(t) {
   cu.decks[1].rotation.y = -t * 2.0;
   for (let i = 0; i < cu.bars.length; i++) {
     const h = 0.4 + 2.6 * Math.abs(Math.sin(t * (2.4 + (i % 6) * 0.5) + i * 0.8)) * (0.55 + 0.45 * Math.sin(t * 1.1 + i));
-    cu.bars[i].scale.y = h;
-    cu.bars[i].position.y = -1.6 + h * 0.5;
+    cu.bars[i].scale.y = h * 0.5;
+    cu.bars[i].position.y = 0.05 + h * 0.25;
   }
   for (let i = 0; i < cu.leds.length; i++) cu.leds[i].scale.y = 0.6 + 1.8 * Math.abs(Math.sin(t * 5 + i * 1.3));
   for (const b of u.beams) {
