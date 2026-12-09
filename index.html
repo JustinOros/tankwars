@@ -8029,7 +8029,7 @@ function syncVisuals(dt, t) {
     let m = shellMeshes.get(s.id);
     if (!m) {
       const ow = V.players.get(s.own);
-      const col = s.vn ? '#7dff3a' : s.mis ? '#ff8a2a' : s.pg ? (ow ? ow.color : '#7df9ff') : s.gr ? '#ff4d2e' : s.hm ? '#ff7a1a' : s.own >= 0 ? (ow ? ow.color : '#7df9ff') : ETYPES[ETYPE_IDS[s.et] || 'grunt'].color;
+      const col = s.vn ? '#7dff3a' : s.mis ? '#ff8a2a' : s.pg ? (ow ? ow.color : '#7df9ff') : s.gr ? '#ff4d2e' : s.hm && !(s.own >= 0 && s.et === 5) ? '#ff7a1a' : s.own >= 0 ? (ow ? ow.color : '#7df9ff') : ETYPES[ETYPE_IDS[s.et] || 'grunt'].color;
       const isTr = s.mg === 2;
       m = isTr ? makeTracer() : new THREE.Mesh(shellGeo, shellMatFor(col));
       if (s.own < 0 && s.et === 3) m.scale.set(2.2, 2.2, 1.2);
