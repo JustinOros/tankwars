@@ -7484,7 +7484,8 @@ function syncVisuals(dt, t) {
       core.position.y = 2;
       const ring = new THREE.Mesh(pickRingGeo, new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide }));
       ring.position.y = 0.1;
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 70, 6, 1, true), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide }));
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 70, 6, 1, true), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0, depthWrite: false }));
+      beam.visible = false;
       beam.position.y = 35;
       m.add(core, ring, beam);
       m.userData.core = core;
@@ -7502,7 +7503,7 @@ function syncVisuals(dt, t) {
     let op = 1;
     if (lf <= 10) op = clamp(lf / 3, 0, 1) * (Math.sin(t * (10 + (10 - lf) * 2.2)) > 0 ? 1 : 0.05);
     for (const ch of m.children) { const mt = ch.material; const o2 = ch === m.userData.beam ? (lf <= 10 ? op * 0.4 : 0) : op;
-      if (ch === m.userData.beam) { const bs = Math.max(0.05, Math.min(1, lf / 10)); ch.scale.y = bs; ch.position.y = 35 * bs - m.position.y; } if (mt.opacity !== o2) { mt.transparent = true; mt.opacity = o2; } }
+      if (ch === m.userData.beam) { const bs = Math.max(0.05, Math.min(1, lf / 10)); ch.scale.y = bs; ch.position.y = 35 * bs - m.position.y; } if (mt.opacity !== o2) { mt.transparent = true; mt.opacity = o2; } if (ch === m.userData.beam) ch.visible = o2 > 0.01; }
   }
   for (const [id, m] of [...pickMeshes.entries()]) if (!ps.has(id)) { scene.remove(m); pickMeshes.delete(id); }
   for (const d of V.drones.values()) {
