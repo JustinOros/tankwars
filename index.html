@@ -9070,7 +9070,7 @@ function djUpdate(t) {
   const kk = mode === 'game' ? 1 : 2.6;
   if (kk !== djK) { djK = kk; for (const [m, o] of djBase) m.opacity = Math.min(1, o * kk); }
   const dsc = mode === 'game' ? 12 : 10;
-  const dy = mode === 'game' ? camera.position.y - 14 : 6;
+  const dy = mode === 'game' ? camera.position.y - 10 : 6;
   if (!djClipSet) {
     djClipSet = true;
     for (const f of [djGroup.userData.f1, djGroup.userData.f2]) f.traverse(o => {
