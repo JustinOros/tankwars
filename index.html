@@ -279,7 +279,7 @@ const ETYPES = {
 };
 const ETYPE_IDS = ['grunt', 'scout', 'heavy', 'arty', 'boss', 'flyer', 'drone', 'turret', 'snitch', 'hound'];
 const FLY_Y = 36, DRONE_Y = 18, SNITCH_Y = 27;
-const AIR_ID = 10000, AIR_HP = 500, AIR_SPD = 40, AIR_R = 55, AIR_RANGE = 170;
+const AIR_ID = 10000, AIR_HP = ETYPES.flyer.hp, AIR_SPD = 40, AIR_R = 55, AIR_RANGE = 170;
 const flyH = e => (e.type === 'drone' ? DRONE_Y : e.type === 'snitch' ? (e.alt || SNITCH_Y) : FLY_Y);
 const PU = [
   { key: 'hp', label: 'HEALTH', color: '#3dff7a' },
@@ -6049,7 +6049,7 @@ function updateShells(dt, t) {
         }
         if (!gone) for (const a of V.air.values()) {
           if (Math.abs(s.y - FLY_Y) > 6) continue;
-          if (segDist(a.x, a.z, ox, oz, s.x, s.z) < 6) { gone = true; airHit(a, s.dmg || 5); break; }
+          if (segDist(a.x, a.z, ox, oz, s.x, s.z) < 6) { gone = true; airHit(a, s.mg ? C.MG_PW : 1); break; }
         }
       }
     }
