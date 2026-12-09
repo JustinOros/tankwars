@@ -3126,6 +3126,96 @@ function digitMat(ch, color) {
   }
   return new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false });
 }
+const crashes = [], crashParts = [];
+let crashGlow = null;
+function crashSpark(x, y, z, col, sz, life, vx, vy, vz, grow) {
+  if (!crashGlow) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const c = cv.getContext('2d');
+    const gr = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.35, 'rgba(255,255,255,0.6)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = gr;
+    c.fillRect(0, 0, 64, 64);
+    crashGlow = new THREE.CanvasTexture(cv);
+  }
+  const m = new THREE.SpriteMaterial({ map: crashGlow, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const sp = new THREE.Sprite(m);
+  sp.scale.set(sz, sz, 1);
+  sp.position.set(x, y, z);
+  scene.add(sp);
+  crashParts.push({ sp, m, vx, vy, vz, life, age: 0, sz, grow: grow || 0 });
+}
+function spawnCrash(x, z, yaw, color, enemy) {
+  const m = buildFlyer(color, ETYPES.flyer.sc);
+  for (const mt of m.userData.mats) { mt.transparent = true; mt.opacity = 1; }
+  const pv = new THREE.Group();
+  pv.rotation.order = 'YXZ';
+  m.position.set(0, -FLY_Y * m.scale.y, 0);
+  pv.add(m);
+  pv.position.set(x, FLY_Y, z);
+  pv.rotation.set(0, yaw, 0);
+  scene.add(pv);
+  crashes.push({ pv, x, y: FLY_Y, z, yaw, vy: 2, pitch: 0, color, enemy, acc: 0 });
+}
+function updateCrashes(dt, t) {
+  for (let i = crashes.length - 1; i >= 0; i--) {
+    const c = crashes[i];
+    const f = fwd(c.yaw);
+    c.vy -= 30 * dt;
+    c.y += c.vy * dt;
+    c.x += f[0] * 30 * dt; c.z += f[1] * 30 * dt;
+    c.pitch = Math.min(1.15, c.pitch + 1.2 * dt);
+    c.pv.position.set(c.x, c.y, c.z);
+    c.pv.rotation.set(-c.pitch, c.yaw, 0);
+    c.acc += dt;
+    while (c.acc >= 1 / 30) {
+      c.acc -= 1 / 30;
+      const hot = c.enemy ? '#ff8a2a' : '#8ff3ff';
+      for (let k = 0; k < 2; k++) crashSpark(c.x, c.y, c.z, k ? hot : '#ff4a10', 2.2 + Math.random() * 2.2, 0.6 + Math.random() * 0.4, Math.random() * 4 - 2, Math.random() * 3, Math.random() * 4 - 2, 6);
+      crashSpark(c.x, c.y, c.z, '#7a8794', 3 + Math.random() * 2, 1, Math.random() * 2 - 1, 2 + Math.random() * 2, Math.random() * 2 - 1, 8);
+    }
+    const gy = groundY(c.x, c.z);
+    if (c.y <= gy + 2) {
+      scene.remove(c.pv);
+      for (const mt of c.pv.children[0].userData.mats) mt.dispose();
+      crashes.splice(i, 1);
+      spawnBoom(c.x, c.z, 1, 1.8, c.color);
+      spawnBoom(c.x, c.z, 0, 1.2, '#ff7a1a');
+      floorRipple(c.x, c.z, -1);
+      Aud.play('boom', vol(c.x, c.z));
+      for (let k = 0; k < 30; k++) {
+        const a = Math.random() * 6.283, sp = 8 + Math.random() * 16;
+        crashSpark(c.x, gy + 1, c.z, k % 3 ? '#ffb040' : c.color, 1.4 + Math.random() * 1.8, 0.7 + Math.random() * 0.7, Math.cos(a) * sp, 6 + Math.random() * 16, Math.sin(a) * sp, 0);
+      }
+      for (let k = 0; k < 10; k++) {
+        const a = Math.random() * 6.283;
+        crashSpark(c.x, gy + 1, c.z, '#ffffff', 5 + Math.random() * 4, 0.35, Math.cos(a) * 3, 2 + Math.random() * 3, Math.sin(a) * 3, 26);
+      }
+      if (c.enemy) spawnDigits(c.x, c.z, c.color, ETYPES.flyer.sc, 0);
+    }
+  }
+  for (let i = crashParts.length - 1; i >= 0; i--) {
+    const p = crashParts[i];
+    p.age += dt;
+    if (p.age > p.life) { scene.remove(p.sp); p.m.dispose(); crashParts.splice(i, 1); continue; }
+    if (!p.grow) p.vy -= 20 * dt;
+    p.sp.position.x += p.vx * dt;
+    p.sp.position.y = Math.max(0.3, p.sp.position.y + p.vy * dt);
+    p.sp.position.z += p.vz * dt;
+    p.m.opacity = 1 - p.age / p.life;
+    const g = p.sz + p.grow * p.age;
+    p.sp.scale.set(g, g, 1);
+  }
+}
+function clearCrashes() {
+  for (const c of crashes) scene.remove(c.pv);
+  crashes.length = 0;
+  for (const p of crashParts) scene.remove(p.sp);
+  crashParts.length = 0;
+}
 function spawnDigits(x, z, color, sc, fly) {
   sc = sc || 1;
   if (fly === 1 || fly === true) fly = DRONE_Y;
@@ -3754,6 +3844,7 @@ function clearScene() {
   droneMeshes.clear();
   for (const m of airMeshes.values()) scene.remove(m);
   airMeshes.clear();
+  clearCrashes();
   for (const f of fx) { for (const p of f.parts) scene.remove(p.m); scene.remove(f.ring); }
   for (const t of trails.values()) { scene.remove(t.mesh); t.geo.dispose(); t.mesh.material.dispose(); }
   for (const w of walls.values()) { scene.remove(w.mesh); w.geo.dispose(); w.mesh.material.dispose(); }
@@ -4350,6 +4441,7 @@ function handleEvent(e) {
   else if (k === 'mg') { if (e[4] !== undefined) houndFlash.set(e[4], now()); if (e[3] !== myId) Aud.tone(240, 0.045, 'square', 0.05 * vol(e[1], e[2]), 110); }
   else if (k === 'dthrow') { const dv = vol(e[1], e[2]); Aud.tone(350, 0.24, 'triangle', 0.16 * dv, 1500); setTimeout(() => Aud.tone(500, 0.2, 'sine', 0.07 * dv, 900), 60); }
   else if (k === 'zap') { const zv = vol(e[1], e[2]); Aud.tone(1500, 0.32, 'sawtooth', 0.09 * zv, 200); setTimeout(() => Aud.tone(300, 0.3, 'square', 0.06 * zv, 90), 40); }
+  else if (k === 'fcrash') spawnCrash(e[1], e[2], e[3], e[4], e[5]);
   else if (k === 'dz') { (e[6] ? spawnDigits : spawnDerez)(e[1], e[2], e[3], e[4], e[5]); Aud.derezz(vol(e[1], e[2])); }
   else if (k === 'kill') {
     if (e[1] === myId) { hitMarker(true); Aud.crunch(1); }
@@ -5814,8 +5906,11 @@ function killEnemy(e, sp, t) {
   if (e.type === 'boss') { e.dying = now(); e.hp = 0; e.sh = 0; emit(['bdie', e.id, e.x, e.z]); }
   else {
     V.enemies.delete(e.id);
-    emit(['boom', e.x, e.z, 0, e.sc, null, 0, 0, 1]);
-    emit(['dz', e.x, e.z, ETYPES[e.type].color, e.sc, e.fly ? flyH(e) : 0, 1]);
+    if (e.type === 'flyer') { emit(['fcrash', e.x, e.z, e.yaw, ETYPES.flyer.color, 1]); queueCrash(e.x, e.z, e.yaw, 1, -1); }
+    else {
+      emit(['boom', e.x, e.z, 0, e.sc, null, 0, 0, 1]);
+      emit(['dz', e.x, e.z, ETYPES[e.type].color, e.sc, e.fly ? flyH(e) : 0, 1]);
+    }
   }
   emit(['kill', sp ? sp.id : -1, e.type]);
   if (sp) {
@@ -6149,7 +6244,8 @@ function airHit(a, dmg) {
   emit(['spark', a.x, a.z]);
   if (a.hp <= 0) {
     const o = V.players.get(a.own);
-    emit(['dz', a.x, a.z, o ? o.color : '#00e5ff', 1.4, FLY_Y]);
+    emit(['fcrash', a.x, a.z, a.yaw, o ? o.color : '#00e5ff', 0]);
+    queueCrash(a.x, a.z, a.yaw, 0, a.own);
     V.air.delete(a.own);
   }
 }
@@ -6256,7 +6352,39 @@ function hostHorn(p, t) {
   p.hornHost = t;
   emit(['horn', p.x, p.z]);
 }
+function queueCrash(x, z, yaw, enemy, own) {
+  if (!G.crashQ) G.crashQ = [];
+  G.crashQ.push({ x, z, yaw, y: FLY_Y, vy: 2, enemy, own });
+}
+function crashBlast(c, t) {
+  const R = 14;
+  if (c.enemy) {
+    for (const p of [...V.players.values()]) {
+      if (!p.alive || p.spec || p.ride >= 0) continue;
+      if (Math.hypot(p.x - c.x, p.z - c.z) < R) hitPlayer(p, p.foot || p.bike ? 1000 : 50, t, 5);
+    }
+  } else {
+    const ow = V.players.get(c.own);
+    for (const e of [...V.enemies.values()]) {
+      if (e.fly || e.dying !== undefined) continue;
+      if (Math.hypot(e.x - c.x, e.z - c.z) < R) {
+        hurtEnemy(e, 3, undefined, c.own);
+        emit(['dmg', e.x, 3, e.z, 30, c.own, Math.max(0, e.hp / e.maxhp), 0, e.id]);
+        if (e.hp <= 0.001) killEnemy(e, ow, t);
+      }
+    }
+  }
+}
 function hostStep(dt, t) {
+  if (G.crashQ && G.crashQ.length) {
+    for (let i = G.crashQ.length - 1; i >= 0; i--) {
+      const c = G.crashQ[i], f = fwd(c.yaw);
+      c.vy -= 30 * dt;
+      c.y += c.vy * dt;
+      c.x += f[0] * 30 * dt; c.z += f[1] * 30 * dt;
+      if (c.y <= groundY(c.x, c.z) + 2) { G.crashQ.splice(i, 1); crashBlast(c, t); }
+    }
+  }
   if (G.flareQ && G.flareQ.length) {
     for (let i = G.flareQ.length - 1; i >= 0; i--) {
       const f = G.flareQ[i];
@@ -7713,6 +7841,7 @@ function syncVisuals(dt, t) {
   }
   for (const [id, m] of [...airMeshes.entries()]) if (!V.air.has(id)) { scene.remove(m); airMeshes.delete(id); }
   updateFx(dt);
+  updateCrashes(dt, t);
   updateBossBeams();
   updateDerez(dt);
   updateDigits(dt);
