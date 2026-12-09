@@ -8815,6 +8815,7 @@ function menuShow(dt, t) {
   menuTank.visible = true; menuRing.visible = true;
   menuTank.rotation.y = menuA * 0.0 + Math.sin(menuA * 0.9) * 0.35;
   if (menuTank.userData.turret) menuTank.userData.turret.rotation.y = Math.sin(menuA * 1.3) * 0.6;
+  configWhips(menuTank, [col]);
   updateWhips(menuTank, 0, 0, menuTank.rotation.y, dt, true, false);
   menuRing.userData.m1.rotation.y = menuA * 0.6;
   menuRing.userData.m2.rotation.y = -menuA * 1.1;
