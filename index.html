@@ -1736,7 +1736,25 @@ function buildSnitch(accent) {
   const cone = new THREE.Mesh(new THREE.ConeGeometry(9, 24, 24, 1, true), coneM);
   cone.position.y = -13;
   g.add(cone);
-  g.userData = { mats, lineM, glowM, baseC: new THREE.Color(accent), fly: true, snLights: lights, snCone: cone, coneM, coneBase: 0.045, rot: null };
+  const beams = [];
+  for (let bi = 0; bi < 3; bi++) {
+    const bm = new THREE.MeshBasicMaterial({ color: 0xd9b0ff, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const bg = new THREE.ConeGeometry(2.6, 1, 20, 1, true).translate(0, -0.5, 0);
+    const bmesh = new THREE.Mesh(bg, bm);
+    const tilt = new THREE.Group();
+    tilt.add(bmesh);
+    const piv = new THREE.Group();
+    piv.add(tilt);
+    piv.position.y = -0.9;
+    g.add(piv);
+    beams.push({ piv, tilt, bmesh, bm });
+  }
+  const spM = new THREE.MeshBasicMaterial({ color: 0xd9b0ff, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  const spR = new THREE.MeshBasicMaterial({ color: 0xd9b0ff, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  const spot = new THREE.Mesh(new THREE.CircleGeometry(2.4, 28).rotateX(-Math.PI / 2), spM);
+  const spotRing = new THREE.Mesh(new THREE.RingGeometry(2.4, 3.0, 32).rotateX(-Math.PI / 2), spR);
+  g.add(spot, spotRing);
+  g.userData = { mats, lineM, glowM, baseC: new THREE.Color(accent), fly: true, snLights: lights, snCone: cone, coneM, coneBase: 0.045, rot: null, beams, spot, spotRing, spM, spR, snAng: 0, snK: 0 };
   return g;
 }
 function animSnitch(m, t, dt) {
@@ -1745,8 +1763,53 @@ function animSnitch(m, t, dt) {
   for (let i = 0; i < u.snLights.length; i++) u.snLights[i].color.setHex((i + ph) % 2 ? 0xff2a2a : 0x2a6aff);
   u.snCone.rotation.y += dt * 1.2;
   const off = snFled.has(u.eid);
-  u.coneM.opacity += ((off ? 0 : u.coneBase) - u.coneM.opacity) * Math.min(1, dt * 6);
+  u.coneM.opacity += (0 - u.coneM.opacity) * Math.min(1, dt * 6);
   u.snCone.visible = u.coneM.opacity > 0.004;
+  const en = V.enemies.get(u.eid);
+  const alt = Math.max(8, (en && en.alt) || SNITCH_Y);
+  let tgt = null;
+  if (en && en.sn === 'confirm') { const tp = V.players.get(en.tgt); if (tp && tp.alive) tgt = tp; }
+  const ry = m.rotation.y;
+  let hAng, tl;
+  if (tgt) {
+    const dx = tgt.x - m.position.x, dz = tgt.z - m.position.z;
+    hAng = Math.atan2(-dx, -dz);
+    tl = Math.atan2(Math.hypot(dx, dz), alt + 0.9);
+    u.snK += (1 - u.snK) * Math.min(1, dt * 7);
+    u.snAng = hAng;
+  } else {
+    u.snAng += dt * 1.7;
+    hAng = u.snAng;
+    tl = 0.9;
+    u.snK += (0 - u.snK) * Math.min(1, dt * 7);
+  }
+  const lk = u.snK;
+  const col = new THREE.Color(0xd9b0ff).lerp(new THREE.Color(0xff3a3a), lk);
+  const L = (alt + 0.9) / Math.cos(tl);
+  const on = !off && (en ? en.sn !== 'flee' : true);
+  for (let bi = 0; bi < 3; bi++) {
+    const b = u.beams[bi];
+    const lag = bi * 0.2 * (1 - lk);
+    b.piv.rotation.y = hAng - lag - ry;
+    b.tilt.rotation.x = tl;
+    b.bmesh.scale.set(1, L, 1);
+    b.bm.color.copy(col);
+    const tgtO = (bi === 0 ? 0.2 : bi === 1 ? 0.09 : 0.04) * (1 + lk * 0.5);
+    b.bm.opacity += ((on ? tgtO : 0) - b.bm.opacity) * Math.min(1, dt * 8);
+    b.piv.visible = b.bm.opacity > 0.004;
+  }
+  const R = (alt + 0.9) * Math.tan(tl);
+  const wx = -Math.sin(hAng) * R, wz = -Math.cos(hAng) * R;
+  const ca = Math.cos(-ry), sa = Math.sin(-ry);
+  u.spot.position.set(wx * ca + wz * sa, -alt + 0.2, -wx * sa + wz * ca);
+  u.spotRing.position.copy(u.spot.position);
+  u.spM.color.copy(col); u.spR.color.copy(col);
+  const pulse = 1 + Math.sin(t * 14) * 0.08 * lk;
+  u.spot.scale.setScalar((1 - lk * 0.35) * pulse);
+  u.spotRing.scale.setScalar((1 + (1 - lk) * 0.0 + lk * (0.9 + 0.25 * Math.sin(t * 10))));
+  u.spM.opacity += ((on ? 0.16 + lk * 0.1 : 0) - u.spM.opacity) * Math.min(1, dt * 8);
+  u.spR.opacity += ((on ? 0.45 + lk * 0.4 : 0) - u.spR.opacity) * Math.min(1, dt * 8);
+  u.spot.visible = u.spM.opacity > 0.004; u.spotRing.visible = u.spR.opacity > 0.004;
 }
 const bdParts = [];
 const bdBooms = [];
