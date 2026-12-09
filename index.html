@@ -405,6 +405,52 @@ const Aud = {
     g.connect(this.sfxGain);
     s.start();
   },
+  hornBuffer() {
+    const sr = this.ctx.sampleRate;
+    if (this._hornBuf && this._hornBuf.sampleRate === sr) return this._hornBuf;
+    const parts = [[430, 540, 0.17, 0.15, 0.09], [430, 540, 0.28, 0.15, 0]];
+    let total = 0;
+    for (const p of parts) total += Math.floor(sr * (p[2] + p[4]));
+    const out = new Float32Array(total);
+    let off = 0, pk = 0;
+    for (const [f1, f2, d, bz, gap] of parts) {
+      const n = Math.floor(sr * d), x = new Float32Array(n);
+      let mx = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr;
+        let v = 0;
+        for (let k = 1; k <= 14; k++) v += (Math.sin(2 * PI * f1 * k * t + 0.3 * k) + Math.sin(2 * PI * f2 * k * t + 0.3 * k)) / Math.pow(k, 0.8);
+        v *= 1 + bz * Math.sin(2 * PI * 100 * t);
+        x[i] = v;
+        if (Math.abs(v) > mx) mx = Math.abs(v);
+      }
+      const na = Math.floor(sr * 0.006), nr = Math.floor(sr * 0.03);
+      for (let i = 0; i < n; i++) {
+        let e = 1;
+        if (i < na) e = i / na;
+        if (i >= n - nr) e = Math.min(e, (n - i) / nr);
+        const y = Math.tanh(2.2 * x[i] / mx) * e;
+        out[off + i] = y;
+        if (Math.abs(y) > pk) pk = Math.abs(y);
+      }
+      off += n + Math.floor(sr * gap);
+    }
+    for (let i = 0; i < total; i++) out[i] *= 0.8 / pk;
+    const buf = this.ctx.createBuffer(1, total, sr);
+    buf.getChannelData(0).set(out);
+    this._hornBuf = buf;
+    return buf;
+  },
+  horn(v) {
+    if (!this.ctx) return;
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.hornBuffer();
+    const g = this.ctx.createGain();
+    g.gain.value = 0.5 * v;
+    s.connect(g);
+    g.connect(this.sfxGain);
+    s.start();
+  },
   snPing(v) {
     this.tone(1400, 0.12, 'sine', 0.16 * v, 2100);
     setTimeout(() => this.tone(2100, 0.18, 'sine', 0.16 * v, 2800), 130);
@@ -4102,6 +4148,8 @@ function onHostMsg(c, m) {
   } else if (m.t === 'bust') {
     if (isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) { p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP); }
     hostBuster(p, now());
+  } else if (m.t === 'horn') {
+    hostHorn(p, now());
   } else if (m.t === 'flare') {
     if (isFinite(m.x) && isFinite(m.z)) { p.x = m.x; p.z = m.z; }
     hostFlare(p, now());
@@ -4365,6 +4413,7 @@ function handleEvent(e) {
     Aud.fxNoise(0.3, 0.35 * sv, 'bandpass', 2200, 500, 1);
     Aud.fx('sawtooth', 380, 110, 0.25, 0.16 * sv);
   }
+  else if (k === 'horn') Aud.horn(vol(e[1], e[2]));
   else if (k === 'sap') startSap(e[1], e[2]);
   else if (k === 'bsap') { toast('THE BOSS IS DRAINING ITS ALLIES', '#ff0044'); }
   else if (k === 'spark') { spawnBoom(e[1], e[2], 0, 0.3, e[3]); }
@@ -6103,6 +6152,11 @@ function hostFlare(p, t) {
   G.flareQ.push({ x: p.x, z: p.z, pop: t + 0.9 });
   emit(['flarel', p.id, p.x, p.z]);
 }
+function hostHorn(p, t) {
+  if (!p.alive || p.spec || t - (p.hornHost || 0) < 1.2) return;
+  p.hornHost = t;
+  emit(['horn', p.x, p.z]);
+}
 function hostStep(dt, t) {
   if (G.flareQ && G.flareQ.length) {
     for (let i = G.flareQ.length - 1; i >= 0; i--) {
@@ -6291,6 +6345,15 @@ function requestFlare() {
   if (isHost) hostFlare(p, t);
   else if (conn && conn.open) { p.flUntil = t + 0.9 + FLARE_J; conn.send({ t: 'flare', x: r2(p.x), z: r2(p.z) }); }
 }
+function requestHorn() {
+  const p = me();
+  if (mode !== 'game' || paused || settingsOpen || shopOpen || lastPause || !p || !p.alive || p.spec) return;
+  const t = now();
+  if (t - (p.hornT || 0) < 1.2) return;
+  p.hornT = t;
+  if (isHost) hostHorn(p, t);
+  else if (conn && conn.open) conn.send({ t: 'horn' });
+}
 function requestBuster() {
   const p = me();
   if (mode !== 'game' || paused || settingsOpen || shopOpen || lastPause || !p || !p.alive || p.spec || p.foot || p.bike || p.ride >= 0) return;
@@ -6352,6 +6415,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF') requestFoot();
   if (e.code === 'KeyQ') requestBike();
   if (e.code === 'KeyG') requestBuster();
+  if (e.code === 'KeyH' && !e.repeat) requestHorn();
   if (e.code === 'KeyU') { openShop(); return; }
   if (e.code === 'KeyM') Aud.toggleMute();
   if (e.code === 'KeyB') { bloomOn = !bloomOn; store.set('tw_bloom', bloomOn ? '1' : '0'); }
@@ -6451,6 +6515,7 @@ function pollPad() {
     } else if (i === 2) { requestFoot(); requestRespawn(); }
     else if (i === 3) requestBike();
     else if (i === 13) toggleBikeView();
+    else if (i === 11) requestHorn();
     else if (i === 1) { requestFlare(); requestRespawn(); }
     else if (i !== 8) requestRespawn();
   }
