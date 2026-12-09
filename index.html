@@ -3062,6 +3062,58 @@ function spawnDerez(x, z, color, sc, fly) {
   dzList.push({ im, mat, cells, t: 0 });
   floorRipple(x, z, -Math.min(1.2, 0.5 + sc * 0.3));
 }
+const digList = [], digTex = new Map();
+function digitMat(ch, color) {
+  const key = ch + color;
+  let tx = digTex.get(key);
+  if (!tx) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const cx = cv.getContext('2d');
+    cx.font = 'bold 52px monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.shadowColor = color; cx.shadowBlur = 4; cx.fillStyle = color;
+    cx.fillText(ch, 32, 34); cx.fillText(ch, 32, 34);
+    tx = new THREE.CanvasTexture(cv);
+    tx.colorSpace = THREE.SRGBColorSpace;
+    digTex.set(key, tx);
+  }
+  return new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false });
+}
+function spawnDigits(x, z, color, sc, fly) {
+  sc = sc || 1;
+  if (fly === 1 || fly === true) fly = DRONE_Y;
+  const K = sc / 1.6, n = clamp(Math.round(sc * sc * 15.6), 8, 90), base = fly ? fly - 1 : 0;
+  const list = [];
+  for (let i = 0; i < n; i++) {
+    const m = digitMat(Math.random() < 0.5 ? '1' : '0', color);
+    const g = new THREE.Sprite(m);
+    const sz = rand(0.8, 1.2) * (0.8 + 0.3 * K);
+    g.scale.set(sz, sz, 1);
+    const lx = rand(-1.8, 1.8) * K, ly = rand(0.3, 2.4) * K, lz = rand(-2.6, 2.6) * K;
+    g.position.set(x + lx, base + ly, z + lz);
+    scene.add(g);
+    const d = Math.hypot(lx, lz) || 1, sp = rand(3, 9) * (0.7 + 0.3 * K);
+    list.push({ g, m, vx: lx / d * sp + rand(-1.5, 1.5), vy: rand(4, 12) * (0.7 + 0.3 * K), vz: lz / d * sp + rand(-1.5, 1.5), life: rand(1.3, 2.3) });
+  }
+  digList.push({ list, t: 0 });
+  floorRipple(x, z, -Math.min(1.2, 0.5 + sc * 0.3));
+}
+function updateDigits(dt) {
+  for (let i = digList.length - 1; i >= 0; i--) {
+    const f = digList[i];
+    f.t += dt;
+    let alive = false;
+    for (const p of f.list) {
+      if (f.t >= p.life) { if (p.g.parent) { scene.remove(p.g); p.m.dispose(); } continue; }
+      alive = true;
+      p.vy -= 14 * dt;
+      p.g.position.x += p.vx * dt; p.g.position.y += p.vy * dt; p.g.position.z += p.vz * dt;
+      if (p.g.position.y < 0.4) { p.g.position.y = 0.4; p.vy = Math.abs(p.vy) > 2 ? -p.vy * 0.3 : 0; p.vx *= 0.85; p.vz *= 0.85; }
+      p.m.opacity = f.t > p.life - 0.5 ? clamp((p.life - f.t) / 0.5, 0, 1) : 1;
+    }
+    if (!alive) digList.splice(i, 1);
+  }
+}
 function startMaterialize(m, color, sc, fly, y0) {
   const mats = [];
   m.traverse(o => { const a = o.material; if (a) for (const mt of Array.isArray(a) ? a : [a]) if (mats.indexOf(mt) < 0) mats.push(mt); });
@@ -4223,7 +4275,7 @@ function handleEvent(e) {
   else if (k === 'mg') { if (e[4] !== undefined) houndFlash.set(e[4], now()); if (e[3] !== myId) Aud.tone(240, 0.045, 'square', 0.05 * vol(e[1], e[2]), 110); }
   else if (k === 'dthrow') { const dv = vol(e[1], e[2]); Aud.tone(350, 0.24, 'triangle', 0.16 * dv, 1500); setTimeout(() => Aud.tone(500, 0.2, 'sine', 0.07 * dv, 900), 60); }
   else if (k === 'zap') { const zv = vol(e[1], e[2]); Aud.tone(1500, 0.32, 'sawtooth', 0.09 * zv, 200); setTimeout(() => Aud.tone(300, 0.3, 'square', 0.06 * zv, 90), 40); }
-  else if (k === 'dz') { spawnDerez(e[1], e[2], e[3], e[4], e[5]); Aud.derezz(vol(e[1], e[2])); }
+  else if (k === 'dz') { (e[6] ? spawnDigits : spawnDerez)(e[1], e[2], e[3], e[4], e[5]); Aud.derezz(vol(e[1], e[2])); }
   else if (k === 'kill') {
     if (e[1] === myId) { hitMarker(true); Aud.crunch(1); }
     const kp = V.players.get(e[1]);
@@ -4244,7 +4296,7 @@ function handleEvent(e) {
   }
   else if (k === 'dmg') { const op = V.players.get(e[5]); addDmg(e[1], e[2], e[3], e[4], op ? op.color : '#ffffff'); hitReact(e, op); }
   else if (k === 'cannon') { if (e[3] !== myId) { const cv = vol(e[1], e[2]); if (e[3] >= 0) Aud.cannon(cv); else Aud.enemyShot(e[4] === undefined ? 0 : e[4], cv); } }
-  else if (k === 'boom') { spawnBoom(e[1], e[2], e[3], e[4], e[5], e[7]); if (!e[7]) floorRipple(e[1], e[2], -clamp(e[4] || 1, 0.4, 1.2)); e[6] ? Aud.bulletTick(vol(e[1], e[2])) : Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
+  else if (k === 'boom') { if (!e[8]) spawnBoom(e[1], e[2], e[3], e[4], e[5], e[7]); if (!e[7]) floorRipple(e[1], e[2], -clamp(e[4] || 1, 0.4, 1.2)); e[6] ? Aud.bulletTick(vol(e[1], e[2])) : Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
   else if (k === 'esh') { const ee = V.enemies.get(e[1]); if (ee) ee.shT = now(); const sv = vol(e[2], e[3]); spawnBoom(e[2], e[3], 1, e[4] ? 1.3 : 0.4, '#6f9bff'); if (e[4]) { Aud.fx('sawtooth', 700, 90, 0.6, 0.3 * sv); Aud.fxNoise(0.5, 0.25 * sv, 'bandpass', 1800, 4000, 1); } else Aud.fx('sine', 1200, 700, 0.12, 0.12 * sv); }
   else if (k === 'bdie') {
     Aud.bossGroan(vol(e[2], e[3]));
@@ -5656,8 +5708,8 @@ function killEnemy(e, sp, t) {
   if (e.type === 'boss') { e.dying = now(); e.hp = 0; e.sh = 0; emit(['bdie', e.id, e.x, e.z]); }
   else {
     V.enemies.delete(e.id);
-    emit(['boom', e.x, e.z, 0, e.sc]);
-    emit(['dz', e.x, e.z, ETYPES[e.type].color, e.sc, e.fly ? flyH(e) : 0]);
+    emit(['boom', e.x, e.z, 0, e.sc, null, 0, 0, 1]);
+    emit(['dz', e.x, e.z, ETYPES[e.type].color, e.sc, e.fly ? flyH(e) : 0, 1]);
   }
   emit(['kill', sp ? sp.id : -1, e.type]);
   if (sp) {
@@ -7415,6 +7467,7 @@ function syncVisuals(dt, t) {
   updateFx(dt);
   updateBossBeams();
   updateDerez(dt);
+  updateDigits(dt);
   updateSapFx();
   updateReviveBeams();
   updateBossDeathFx(dt);
