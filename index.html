@@ -4183,7 +4183,7 @@ function clearScene() {
   for (const t of trails.values()) { scene.remove(t.mesh); t.geo.dispose(); t.mesh.material.dispose(); }
   for (const w of walls.values()) { scene.remove(w.mesh); w.geo.dispose(); w.mesh.material.dispose(); }
   walls.clear();
-  for (const l of labels.values()) l.remove();
+  for (const l of labels.values()) { l.remove(); if (l._ar) l._ar.remove(); }
   tanks.clear(); shellMeshes.clear(); pickMeshes.clear(); trails.clear(); labels.clear(); fx.length = 0;
   clearObs();
 }
@@ -7699,6 +7699,7 @@ function syncVisuals(dt, t) {
             sg.style.boxShadow = on ? '0 0 6px #3dff7a' : 'none';
           }
         } else lb.style.display = 'none';
+        if (lb._ar) lb._ar.style.display = 'none';
       }
       continue;
     }
@@ -7853,6 +7854,37 @@ function syncVisuals(dt, t) {
         lb.style.left = ((projV.x * 0.5 + 0.5) * innerWidth) + 'px';
         lb.style.top = ((-projV.y * 0.5 + 0.5) * innerHeight) + 'px';
       } else lb.style.display = 'none';
+      let ar = lb._ar;
+      if (!ar) {
+        ar = document.createElement('div');
+        ar.style.cssText = 'position:fixed;z-index:4;pointer-events:none;width:0;height:0;display:none';
+        const tri = document.createElement('div');
+        tri.style.cssText = 'position:absolute;left:-11px;top:-11px;width:22px;height:22px;background:currentColor;clip-path:polygon(100% 50%,15% 0,40% 50%,15% 100%);filter:drop-shadow(0 0 6px currentColor)';
+        const tg = document.createElement('div');
+        tg.style.cssText = 'position:absolute;left:0;top:0;transform:translate(-50%,-50%);padding:2px 9px;font:bold 12px ui-monospace,monospace;letter-spacing:2px;text-transform:uppercase;white-space:nowrap;background:#00101acc;border-left:2px solid currentColor;text-shadow:0 0 8px currentColor';
+        ar.append(tri, tg);
+        ar._tri = tri; ar._tg = tg;
+        document.body.appendChild(ar);
+        lb._ar = ar;
+      }
+      const onScr = projV.z < 1 && Math.abs(projV.x) < 1 && Math.abs(projV.y) < 1;
+      if (!onScr && q.ride < 0 && d < 400 && mode === 'game') {
+        let dx = projV.x, dy = projV.y;
+        if (projV.z >= 1) { dx = -dx; dy = -dy; }
+        if (Math.abs(dx) < 1e-4 && Math.abs(dy) < 1e-4) dy = -1;
+        const k = 1 / Math.max(Math.abs(dx), Math.abs(dy));
+        const ex = Math.max(-0.9, Math.min(0.9, dx * k)), ey = Math.max(-0.84, Math.min(0.84, dy * k));
+        const px = (ex * 0.5 + 0.5) * innerWidth, py = (-ey * 0.5 + 0.5) * innerHeight;
+        const ang = Math.atan2(-ey, ex);
+        ar.style.display = 'block';
+        ar.style.left = px + 'px'; ar.style.top = py + 'px';
+        ar.style.color = q.color;
+        ar._tri.style.transform = 'rotate(' + ang + 'rad)';
+        ar._tg.textContent = q.name;
+        const tw = ar._tg.offsetWidth;
+        ar._tg.style.left = (-Math.cos(ang) * (20 + tw * 0.5)) + 'px';
+        ar._tg.style.top = (-Math.sin(ang) * 22) + 'px';
+      } else ar.style.display = 'none';
     }
   }
   for (const e of V.enemies.values()) {
@@ -8104,7 +8136,7 @@ function syncVisuals(dt, t) {
   if (Aud.bikeNodes) for (const hk in Aud.bikeNodes) if (hk !== 'me' && !humSeen.has(hk)) Aud.bikeHum(false, 0, hk);
   introCleanup();
   for (const [key, m] of [...tanks.entries()]) if (!seen.has(key)) { scene.remove(m); if (m.userData.trk) { m.userData.trk.cl.dispose(); m.userData.trk.rb.dispose(); for (const k of ['wSm', 'wHx', 'rSm', 'rHx']) m.userData.trk[k].dispose(); } tanks.delete(key); }
-  for (const [id, lb] of [...labels.entries()]) if (!V.players.has(id)) { lb.remove(); labels.delete(id); }
+  for (const [id, lb] of [...labels.entries()]) if (!V.players.has(id)) { lb.remove(); if (lb._ar) lb._ar.remove(); labels.delete(id); }
   for (const [id, tr] of [...trails.entries()]) if (typeof id === 'string' ? !trSeen.has(id) : !V.players.has(id)) { scene.remove(tr.mesh); tr.geo.dispose(); trails.delete(id); }
   for (const [id, w] of [...walls.entries()]) if (!V.players.has(id)) { scene.remove(w.mesh); w.geo.dispose(); walls.delete(id); }
   const ss = new Set();
