@@ -665,6 +665,49 @@ const Aud = {
     o.start(t);
     o.stop(t + d + 0.02);
   },
+  crashFall(v) {
+    if (!this.ctx || v < 0.02) return;
+    const c = this.ctx, t = c.currentTime, d = 1.7;
+    const o = c.createOscillator(), g = c.createGain();
+    const fl = c.createBiquadFilter();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(700, t);
+    o.frequency.exponentialRampToValueAtTime(60, t + d);
+    fl.type = 'lowpass';
+    fl.frequency.value = 2200;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(v * 0.14, t + 0.05);
+    g.gain.linearRampToValueAtTime(v * 0.4, t + d);
+    g.gain.linearRampToValueAtTime(0.0001, t + d + 0.05);
+    const gate = c.createGain();
+    gate.gain.value = 0.5;
+    const l = c.createOscillator(), lg = c.createGain();
+    l.type = 'square';
+    l.frequency.setValueAtTime(9, t);
+    l.frequency.linearRampToValueAtTime(23, t + d);
+    lg.gain.value = 0.5;
+    l.connect(lg);
+    lg.connect(gate.gain);
+    o.connect(fl);
+    fl.connect(gate);
+    gate.connect(g);
+    g.connect(this.sfxGain);
+    o.start(t); l.start(t);
+    o.stop(t + d + 0.1); l.stop(t + d + 0.1);
+    const n = Math.floor(c.sampleRate * d);
+    const buf = c.createBuffer(1, n, c.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (0.2 + 0.5 * i / n);
+    const src = c.createBufferSource(), ng = c.createGain(), nf = c.createBiquadFilter();
+    src.buffer = buf;
+    nf.type = 'bandpass';
+    nf.frequency.value = 1400;
+    nf.Q.value = 0.6;
+    ng.gain.setValueAtTime(v * 0.3, t);
+    ng.gain.linearRampToValueAtTime(0.0001, t + d);
+    src.connect(nf); nf.connect(ng); ng.connect(this.sfxGain);
+    src.start(t);
+  },
   bossLegCrunch(v) {
     if (!this.ctx || v < 0.02) return;
     this.fxNoise(0.14, v * 0.9, 'lowpass', 1800, 700, 0.8);
@@ -4441,7 +4484,7 @@ function handleEvent(e) {
   else if (k === 'mg') { if (e[4] !== undefined) houndFlash.set(e[4], now()); if (e[3] !== myId) Aud.tone(240, 0.045, 'square', 0.05 * vol(e[1], e[2]), 110); }
   else if (k === 'dthrow') { const dv = vol(e[1], e[2]); Aud.tone(350, 0.24, 'triangle', 0.16 * dv, 1500); setTimeout(() => Aud.tone(500, 0.2, 'sine', 0.07 * dv, 900), 60); }
   else if (k === 'zap') { const zv = vol(e[1], e[2]); Aud.tone(1500, 0.32, 'sawtooth', 0.09 * zv, 200); setTimeout(() => Aud.tone(300, 0.3, 'square', 0.06 * zv, 90), 40); }
-  else if (k === 'fcrash') spawnCrash(e[1], e[2], e[3], e[4], e[5]);
+  else if (k === 'fcrash') { spawnCrash(e[1], e[2], e[3], e[4], e[5]); Aud.crashFall(vol(e[1], e[2])); }
   else if (k === 'dz') { (e[6] ? spawnDigits : spawnDerez)(e[1], e[2], e[3], e[4], e[5]); Aud.derezz(vol(e[1], e[2])); }
   else if (k === 'kill') {
     if (e[1] === myId) { hitMarker(true); Aud.crunch(1); }
