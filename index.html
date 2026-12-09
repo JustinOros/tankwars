@@ -5687,7 +5687,7 @@ function updateEnemies(dt) {
     let best = null, bd = 1e9;
     for (const p of al) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (d > 8 && isJammed(p, tnow)) continue; if (d < bd) { bd = d; best = p; } }
     if (e.snT > tnow && !T.snitch) { const sp = V.players.get(e.snP); if (sp && sp.alive && !sp.spec) { best = sp; bd = Math.hypot(sp.x - e.x, sp.z - e.z); } }
-    if (V.air.size && !T.hound && !T.snitch && e.type !== 'boss') for (const a of V.air.values()) { const d = Math.hypot(a.x - e.x, a.z - e.z); if (d < bd) { bd = d; best = a; } }
+    if (V.air.size && !T.hound && !T.snitch && !T.drone && e.type !== 'boss') for (const a of V.air.values()) { const d = Math.hypot(a.x - e.x, a.z - e.z); if (d < bd) { bd = d; best = a; } }
     e.cd -= dt;
     if (e.dying !== undefined) { if (tnow - e.dying >= 4.8) finishBoss(e); continue; }
     if (T.snitch) { updateSnitch(e, T, dt, al, tnow); continue; }
