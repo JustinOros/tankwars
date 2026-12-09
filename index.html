@@ -9050,6 +9050,8 @@ void main() {
   scene.add(starMesh);
 }
 const djV = new THREE.Vector3();
+const djClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+let djClipSet = false;
 function djUpdate(t) {
   if (!settings.bgfx) { djGroup.visible = false; if (auroraMesh) auroraMesh.visible = false; if (starMesh) starMesh.visible = false; return; }
   const showDj = !Aud.muted && settings.music > 0;
@@ -9068,7 +9070,15 @@ function djUpdate(t) {
   const kk = mode === 'game' ? 1 : 2.6;
   if (kk !== djK) { djK = kk; for (const [m, o] of djBase) m.opacity = Math.min(1, o * kk); }
   const dsc = mode === 'game' ? 12 : 10;
-  const dy = mode === 'game' ? camera.position.y - 8 : 6;
+  const dy = mode === 'game' ? camera.position.y - 14 : 6;
+  if (!djClipSet) {
+    djClipSet = true;
+    for (const f of [djGroup.userData.f1, djGroup.userData.f2]) f.traverse(o => {
+      const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of ms) m.clippingPlanes = [djClip];
+    });
+  }
+  djClip.constant = mode === 'game' ? -(dy - 0.6) : 100000;
   djGroup.position.set(camera.position.x + djV.x / l * D, dy, camera.position.z + djV.z / l * D);
   djGroup.lookAt(camera.position.x, dy, camera.position.z);
   djGroup.scale.setScalar(dsc);
