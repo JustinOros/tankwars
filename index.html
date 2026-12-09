@@ -6458,7 +6458,7 @@ function updateAir(dt, t) {
           const sx = a.x + px * sd, sz = a.z + pz * sd;
           const ex = tg.x - sx, ez = tg.z - sz, ed = Math.max(1, Math.hypot(ex, ez));
           const sid = G.nextSid++;
-          V.shells.set(sid, { id: sid, x: sx, y: FLY_Y, z: sz, vx: ex / ed * FT.sv, vy: (gy - FLY_Y) * FT.sv / ed, vz: ez / ed * FT.sv, life: C.SHELL_LIFE, own: id, et: 5, dmg: 0, pw: 3 });
+          V.shells.set(sid, { id: sid, x: sx, y: FLY_Y, z: sz, vx: ex / ed * FT.sv, vy: (gy - FLY_Y) * FT.sv / ed, vz: ez / ed * FT.sv, life: C.SHELL_LIFE, own: id, et: 5, dmg: 0, pw: 3, hm: 1 });
         }
         emit(['cannon', a.x, a.z, -1, FT.id]);
       }
