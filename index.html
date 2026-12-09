@@ -3094,7 +3094,7 @@ function buildWhips(g, accent) {
     return { side, g: wg, k1, k2, z1: 0, vz1: 0, z2: 0, vz2: 0, x1: 0, vx1: 0, x2: 0, vx2: 0, meshes: [], on: null, rest: false, darkM, coreM, glowM, ringM, shown: true };
   };
   g.userData.whips = { list: [mk(-1, 56, 640), mk(-0.33, 60, 680), mk(0.33, 62, 700), mk(1, 64, 720)], v: 0, af: 0, om: 0, lx: null, lz: 0, ly: 0, pv: 0, cfg: '' };
-  configWhips(g, [accent, accent]);
+  configWhips(g, [accent]);
 }
 function configWhips(m, cols) {
   const W = m.userData.whips;
@@ -8810,6 +8810,7 @@ function menuShow(dt, t) {
   menuTank.visible = true; menuRing.visible = true;
   menuTank.rotation.y = menuA * 0.0 + Math.sin(menuA * 0.9) * 0.35;
   if (menuTank.userData.turret) menuTank.userData.turret.rotation.y = Math.sin(menuA * 1.3) * 0.6;
+  updateWhips(menuTank, 0, 0, menuTank.rotation.y, dt, true, false);
   menuRing.userData.m1.rotation.y = menuA * 0.6;
   menuRing.userData.m2.rotation.y = -menuA * 1.1;
   const wide = innerWidth > 760;
