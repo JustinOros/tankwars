@@ -6849,7 +6849,7 @@ function hostStep(dt, t) {
     const mvx = p.foot ? p.px : p.x, mvz = p.foot ? p.pz : p.z;
     if (p.lmx === undefined || Math.hypot(mvx - p.lmx, mvz - p.lmz) > 0.02) p.mvT = t;
     p.lmx = mvx; p.lmz = mvz;
-    if (p.alive && p.boost && t - (p.mvT || 0) < 0.3 && p.nitroFuel > 0 && !(G.lastNit && V.enemies.size === 1)) p.nitroFuel = Math.max(0, p.nitroFuel - dt / crewN(p));
+    if (p.alive && p.boost && G.waveActive && t - (p.mvT || 0) < 0.3 && p.nitroFuel > 0 && !(G.lastNit && V.enemies.size === 1)) p.nitroFuel = Math.max(0, p.nitroFuel - dt / crewN(p));
     p.nitroRem = p.nitroFuel;
     p.cb = p.alive && t - p.lastKill < C.COMBO_WINDOW ? p.combo : 0;
     stepDisc(p, dt, t);
