@@ -5126,6 +5126,7 @@ function hostFire(p, t) {
   if (p.rapidShots > 0) p.rapidShots--;
   if (p.tripleShots > 0) p.tripleShots--;
   if (p.homeShots > 0) p.homeShots--;
+  if ((p.busters || 0) > 0) hostBuster(p, t);
   emit(['cannon', p.x, p.z, p.id]);
   return true;
 }
@@ -6031,7 +6032,7 @@ const SHOP = [
   { k: 'triple', t: 2, name: '3 Shot', info: 'extra triple shots', cost: 30000 },
   { k: 'nitro', t: 4, name: 'Nitro', info: 'extra boost time', cost: 35000 },
   { k: 'home', t: 5, name: 'Homing', info: 'extra homing shots', cost: 40000 },
-  { k: 'bust', t: 7, name: 'Tank Busters', info: '10 huge blast lobs, press G', cost: 45000 },
+  { k: 'bust', t: 7, name: 'Tank Busters', info: '10 huge blast lobs, fired with your shots', cost: 45000 },
   { k: 'drone', t: 6, name: 'Wingman Drone', info: 'helper drone with extra ammo', cost: 45000 },
   { k: 'shield', t: 3, name: 'Shield', info: 'full shield', cost: 50000 }
 ];
@@ -6414,7 +6415,6 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV') hideSelf = !hideSelf;
   if (e.code === 'KeyF') requestFoot();
   if (e.code === 'KeyQ') requestBike();
-  if (e.code === 'KeyG') requestBuster();
   if (e.code === 'KeyH' && !e.repeat) requestHorn();
   if (e.code === 'KeyU') { openShop(); return; }
   if (e.code === 'KeyM') Aud.toggleMute();
@@ -7830,7 +7830,7 @@ function updateHud(dt) {
       const im = document.createElement('img');
       im.src = puIconURL(a[0].key, a[0].color);
       const nt = document.createElement('b');
-      nt.textContent = a[0].key === 'bust' ? cn + '  [G]' : a[0].shots || a[0].key === 'shield' ? String(cn) : cn + 's';
+      nt.textContent = a[0].shots || a[0].key === 'shield' || a[0].key === 'bust' ? String(cn) : cn + 's';
       s.append(im, nt);
       $('pus').appendChild(s);
     }
@@ -7880,7 +7880,7 @@ function updateHud(dt) {
     fb.style.opacity = fl > 0 ? 0.4 : 1;
   }
   const bsb = $('bustBtn');
-  const bsOn = isTouch && p.alive && !p.spec && !p.foot && !p.bike && p.ride < 0 && (p.busters | 0) > 0;
+  const bsOn = false;
   bsb.style.display = bsOn ? '' : 'none';
   if (bsOn) bsb.innerHTML = 'BUST<br>' + (p.busters | 0);
   const bb = $('bikeBtn');
