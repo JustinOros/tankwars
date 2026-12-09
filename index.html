@@ -416,19 +416,121 @@ const MUSIC = {
       A.mOsc('sawtooth', mtof(n) * 2.01, t, q * 0.9, 0.025, 3500, 500);
     }
   } },
+  wave2: { bpm: 144, fn(A, s, t, q) {
+    const bar = Math.floor(s / 16) % 8, st = s % 16, ci = bar >> 1, drop = bar >= 4;
+    const ROOT = [43, 39, 41, 38];
+    const CH = [[67, 70, 74], [63, 67, 70], [65, 69, 72], [62, 66, 69]];
+    const PERS = [q * 3, q * 2, q * 1.5, q * 4];
+    const r = ROOT[ci];
+    if (st === 0) A.mPad(t, q * 16, CH[ci].map(n => n - 12), 0.02);
+    if (st === 0) A.mOsc('sine', mtof(r - 12), t, q * 15, 0.3, 300, 120);
+    if (st === 0 || st === 8) A.mWob(mtof(r), t, q * 7.5, drop ? 0.17 : 0.13, PERS[bar % 4]);
+    if (st === 0 || st === 6 || st === 10) A.mKick(t, 0.75);
+    if (st === 8) {
+      A.mHit(t, 0.34, 'bandpass', 1700, 0.22);
+      A.mHit(t, 0.12, 'highpass', 2500, 0.12);
+      A.mOsc('sine', 200, t, 0.1, 0.22, 400, 200);
+    }
+    if (st % 2 === 0) A.mHit(t, 0.06, 'highpass', 8500, 0.045);
+    if (st % 4 === 1) A.mHit(t, 0.035, 'highpass', 9000, 0.03);
+    if (st % 2 === 0) {
+      const n = CH[ci][(st / 2) % 3] + (drop ? 24 : 12);
+      A.mOsc('sawtooth', mtof(n), t, q * 1.8, 0.04, 3600, 500, null, 6);
+      A.mOsc('sawtooth', mtof(n), t, q * 1.8, 0.04, 3600, 500, null, -6);
+    }
+    if (drop && st === 12) [0, 4, 7].forEach(n => A.mOsc('sawtooth', mtof(r + 24 + n), t, q * 3, 0.045, 4200, 500));
+    if (bar % 4 === 3) A.mHit(t, 0.018 + 0.006 * st, 'highpass', 1500 + st * 450, q * 1.4);
+  } },
+  wave3: { bpm: 142, fn(A, s, t, q) {
+    const bar = Math.floor(s / 16) % 8, st = s % 16, ci = bar >> 1, drop = bar >= 4;
+    const ROOT = [40, 36, 43, 38];
+    const CH = [[64, 67, 71], [60, 64, 67], [67, 71, 74], [62, 66, 69]];
+    const r = ROOT[ci];
+    if (st === 0) A.mPad(t, q * 16, CH[ci], 0.017);
+    if (st === 0) A.mOsc('sine', mtof(r - 12), t, q * 15, 0.3, 260, 100);
+    if (!drop) {
+      if (st === 0) A.mYoi(mtof(r), t, q * 8, 0.2, 350, 1800);
+      if (st === 8) A.mYoi(mtof(r + (bar % 2 ? 7 : 0)), t, q * 7, 0.2, 400, 2200);
+    } else {
+      const GR = [0, 3, 6, 10, 12];
+      if (GR.includes(st)) A.mYoi(mtof(r + (st === 6 ? 3 : st === 12 ? 5 : 0)), t, q * (st === 0 ? 3 : 2), 0.19, 300, 2600);
+      if (st === 14 && bar % 2) A.mYoi(mtof(r + 12), t, q * 2, 0.15, 600, 3000);
+    }
+    if (st === 0 || st === 10) A.mKick(t, 0.8);
+    if (drop && st === 6) A.mKick(t, 0.45);
+    if (st === 8) {
+      A.mHit(t, 0.36, 'bandpass', 1650, 0.22);
+      A.mHit(t, 0.14, 'highpass', 2800, 0.14);
+      A.mOsc('sine', 185, t, 0.1, 0.24, 400, 180);
+    }
+    if (st % 2 === 0) A.mHit(t, st % 4 === 0 ? 0.055 : 0.085, 'highpass', 8200, 0.05);
+    if (st % 4 === 3) A.mHit(t, 0.03, 'highpass', 9500, 0.03);
+    if (st === 14) A.mHit(t, 0.1, 'highpass', 7000, 0.18);
+    if (bar === 3) { if (st >= 4 && st % 2 === 0) A.mHit(t, 0.02 + 0.008 * st, 'highpass', 2000 + st * 350, 0.1); }
+    if (bar === 7 && st >= 8) { A.mHit(t, 0.1 + 0.025 * (st - 8), 'bandpass', 2300, 0.07); if (st >= 12) A.mKick(t, 0.45); }
+    if (!drop && bar % 2 === 1 && st === 12) [0, 7, 12].forEach(n => A.mOsc('sawtooth', mtof(r + 24 + n), t, q * 3, 0.035, 3600, 500));
+  } },
+  wave4: { bpm: 140, fn(A, s, t, q) {
+    const bar = Math.floor(s / 16) % 8, st = s % 16, ci = bar >> 1, drop = bar >= 4;
+    const ROOT = [36, 32, 39, 34];
+    const ARP = [[60, 63, 67, 72], [56, 60, 63, 68], [63, 67, 70, 75], [58, 62, 65, 70]];
+    const PAT = [0, 1, 2, 3, 2, 1, 2, 3];
+    const r = ROOT[ci];
+    const sn = ARP[ci][PAT[st % 8]] + (drop ? 12 : 0);
+    const sv = (drop ? 0.05 : 0.026 + 0.007 * bar) * (st % 4 === 0 ? 1.4 : 1);
+    A.mOsc('sawtooth', mtof(sn), t, q * 0.9, sv, 2800, 900, null, 7);
+    A.mOsc('triangle', mtof(sn), t, q * 0.9, sv * 1.2, 2800, 900, null, -7);
+    if (st % 2 === 0) A.mOsc('sawtooth', mtof(r - 12), t, q * 1.8, 0.15, 750, 190, A.shaper());
+    if (st === 0) { A.mOsc('sine', mtof(r - 24), t, q * 15, 0.3, 200, 70); if (bar % 4 === 0) [0, 7, 12, 19].forEach(n => A.mOsc('sawtooth', mtof(r + n), t, q * 7, 0.07, 2400, 260, A.shaper(), 6)); }
+    if (st === 0 || st === 10) { A.mKick(t, 0.85); A.mSlide(120, 45, t, 0.3, 0.3); }
+    if (st === 8) { A.mHit(t, 0.36, 'bandpass', 1500, 0.24); A.mOsc('sine', 170, t, 0.12, 0.26, 380, 160); }
+    if (!drop) {
+      if (st === 4 || st === 12) A.mOsc('sine', 100, t, 0.18, 0.2, 300, 90);
+      if (st % 2 === 1) A.mHit(t, 0.025, 'highpass', 9000, 0.025);
+      if (bar === 3 && st >= 4) A.mHit(t, 0.02 + 0.008 * st, 'highpass', 1500 + st * 380, q * 1.3);
+    } else {
+      if (st === 0 || st === 8) A.mWob(mtof(r), t, q * 7.5, 0.16, bar < 6 ? q * 2 : q * 1.5);
+      if (st % 2 === 0) A.mHit(t, 0.06, 'highpass', 8500, 0.045);
+      if (bar === 7 && st >= 8) {
+        const tom = [150, 130, 110, 95, 85, 75, 65, 60][st - 8];
+        A.mOsc('sine', tom * 1.6, t, 0.16, 0.32, 700, 200);
+        A.mHit(t, 0.1 + 0.025 * (st - 8), 'bandpass', 2300, 0.06);
+      }
+    }
+  } },
   boss: { bpm: 130, fn(A, s, t, q) {
-    const bar = Math.floor(s / 16) % 4, st = s % 16;
-    const PA = [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 0];
-    const PD = [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0];
-    const ROOT = [38, 38, 39, 38];
-    const r = ROOT[bar];
-    const pat = bar === 3 ? PD : PA;
-    if (pat[st]) A.mOsc('sawtooth', mtof(r), t, q * 1.5, 0.2, 1300, 260, A.shaper());
-    const stabs = bar === 3 ? [0, 8] : [0, 6, 10];
-    if (stabs.includes(st)) [24, 27, 31].forEach(n => A.mOsc('sawtooth', mtof(r + n), t, q * 0.9, 0.07, 2500, 600));
-    if (st % 4 === 0 || st === 10) A.mKick(t, 0.9);
-    if (st === 4 || st === 12 || (bar === 3 && st === 14)) A.mHit(t, 0.4, 'bandpass', 1400, 0.14);
-    A.mHit(t, st % 2 ? 0.08 : 0.05, 'highpass', 8000, 0.03);
+    const bar = Math.floor(s / 16) % 8, st = s % 16, ci = bar >> 1, full = bar >= 4;
+    const ROOT = [30, 26, 28, 25];
+    const CH = [[66, 69, 73], [62, 66, 69], [64, 68, 71], [61, 65, 68]];
+    const r = ROOT[ci];
+    const PAT = [0, 1, 2, 3, 2, 1, 2, 1];
+    const an = [CH[ci][0], CH[ci][1], CH[ci][2], CH[ci][0] + 12][PAT[st % 8]] + (full ? 12 : 0);
+    A.mOsc('square', mtof(an), t, q * 0.72, full ? 0.04 : 0.032, 3800, 1500);
+    A.mOsc('square', mtof(an) * 1.007, t, q * 0.72, full ? 0.026 : 0.02, 3800, 1500);
+    if (st % 2 === 0) A.mOsc('sawtooth', mtof(r - 12), t, q * 1.7, 0.15, 800, 180, A.shaper());
+    if (st === 0) A.mOsc('sine', mtof(r - 24), t, q * 15, 0.3, 200, 70);
+    if (st === 0 && bar % 2 === 0) {
+      A.mPad(t, q * 32, CH[ci], 0.022);
+      [0, 7, 12, 19].forEach(n => A.mOsc('sawtooth', mtof(r + n), t, q * 8, 0.065, 2400, 260, A.shaper(), 6));
+    }
+    if (st === 0 || st === 8) A.mKick(t, 0.85);
+    if (full && (st === 6 || st === 14)) A.mKick(t, 0.55);
+    if (st === 4 || st === 12) { A.mHit(t, 0.4, 'bandpass', 1600, 0.22); A.mHit(t, 0.14, 'highpass', 3000, 0.1); A.mOsc('sine', 180, t, 0.1, 0.22, 400, 180); }
+    if (st % 2 === 0) A.mHit(t, 0.055, 'highpass', 8500, 0.04);
+    if (st % 4 === 2) A.mOsc('sine', 1900, t, 0.04, 0.04, 2500, 1500);
+    if (!full) {
+      if (bar === 3 && st >= 4 && st % 2 === 0) A.mHit(t, 0.02 + 0.008 * st, 'highpass', 1500 + st * 380, q * 1.3);
+      if (bar === 3 && st === 0) A.mSiren(mtof(r + 12), mtof(r + 36), t, q * 15, 0.04);
+    } else {
+      if (st === 0 || st === 8) A.mWob(mtof(r), t, q * 7.5, 0.15, bar < 6 ? q * 2 : q);
+      if (st === 3 || st === 11) A.mYoi(mtof(r + 12), t, q * 2.2, 0.13, 350, 2600);
+      if (st === 0 && bar % 2 === 0) A.mSiren(mtof(r + 36), mtof(r + 24), t, q * 12, 0.035);
+      if (bar === 7 && st >= 8) {
+        A.mHit(t, 0.1 + 0.03 * (st - 8), 'bandpass', 2300, 0.06);
+        A.mHit(t + q * 0.5, 0.1 + 0.03 * (st - 8), 'bandpass', 2300, 0.05);
+        if (st >= 12) A.mKick(t, 0.5);
+      }
+    }
   } }
 };
 const Aud = {
@@ -1213,6 +1315,68 @@ const Aud = {
     g.connect(this.shaper());
     lf.start(t);
     lf.stop(t + d + 0.03);
+  },
+  mYoi(f, t, d, vol, f0, f1) {
+    const c = this.ctx, g = c.createGain(), fl = c.createBiquadFilter();
+    fl.type = 'bandpass';
+    fl.Q.value = 7;
+    fl.frequency.setValueAtTime(f0, t);
+    fl.frequency.exponentialRampToValueAtTime(f1, t + d * 0.5);
+    fl.frequency.exponentialRampToValueAtTime(f0, t + d);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.01);
+    g.gain.setValueAtTime(vol, t + d - 0.04);
+    g.gain.linearRampToValueAtTime(0.0001, t + d);
+    for (const [ty, ff, gv] of [['sawtooth', f, 1], ['sawtooth', f * 1.008, 0.8], ['square', f * 0.5, 0.7]]) {
+      const o = c.createOscillator(), og = c.createGain();
+      o.type = ty;
+      o.frequency.value = ff;
+      og.gain.value = gv;
+      o.connect(og);
+      og.connect(fl);
+      o.start(t);
+      o.stop(t + d + 0.03);
+    }
+    fl.connect(g);
+    g.connect(this.shaper());
+  },
+  mSlide(f0, f1, t, d, vol) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + d * 0.35);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.01);
+    g.gain.setValueAtTime(vol, t + d * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g);
+    g.connect(this.musBus);
+    o.start(t);
+    o.stop(t + d + 0.03);
+  },
+  mSiren(f0, f1, t, d, vol) {
+    const c = this.ctx, g = c.createGain(), fl = c.createBiquadFilter();
+    fl.type = 'lowpass';
+    fl.frequency.value = 3200;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.2, d * 0.2));
+    g.gain.setValueAtTime(vol, t + d * 0.85);
+    g.gain.linearRampToValueAtTime(0.0001, t + d);
+    for (const det of [-8, 8]) {
+      const o = c.createOscillator();
+      o.type = 'sawtooth';
+      o.detune.value = det;
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(f1, t + d * 0.9);
+      o.connect(fl);
+      o.start(t);
+      o.stop(t + d + 0.03);
+    }
+    fl.connect(g);
+    g.connect(this.musBus);
+  },
+  mSuper(notes, t, d, vol) {
+    for (const n of notes) for (const det of [-18, -9, 0, 9, 18]) this.mOsc('sawtooth', mtof(n), t, d, vol, 4200, 700, null, det);
   },
   mKick(t, v) {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain();
@@ -4228,6 +4392,7 @@ function makePlayer(id, name, color) {
   return { id, name, color, flares: 3, gren: 6, busters: 0, x: 0, z: 0, yaw: 0, pitch: 0, alive: false, life: 100, kills: 0, deaths: 0, score: 0, bank: 0, combo: 0, cb: 0, wk: 0, lastKill: -99, rem: 0, spec: false, rs: 0, nextFire: 0, respawnAt: 0, reqAt: 0, rapidShots: 0, tripleShots: 0, shieldUntil: 0, shieldHp: 0, nitroUntil: 0, rapidRem: 0, tripleRem: 0, shieldRem: 0, nitroRem: 0, homeShots: 0, homeRem: 0, foot: false, px: 0, pz: 0, pyaw: 0, exitT: 0, ds: 0, dx: 0, dz: 0, nitroFuel: 0, boost: false, bike: false, bikeFuel: 0, wallOn: false, wallGap: true, bikeUntil: 0, bikeRem: 0, bcd: 0, bcdRem: 0, bw: [], wf: null, hitImm: 0, btT: 0, dvx: 0, dvz: 0, dtm: 0, dhit: null, ftT: 0, ride: -1, gun: -1, dy: 1.1, dvy: 0, y: 0, vy: 0, gvy: 0, air: false, ping: 0 };
 }
 
+let musWave = 0;
 const tanks = new Map(), shellMeshes = new Map(), labels = new Map(), grRings = new Map();
 function clearScene() {
   for (const m of tanks.values()) scene.remove(m);
@@ -4254,7 +4419,7 @@ function clearScene() {
 function resetState() {
   hideStats();
   V.players.clear(); V.enemies.clear(); snFled.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear(); V.air.clear();
-  V.wave = 1; V.cleared = 0; V.inter = false; interShown = false; waveMax = 0; lastWaveSeen = -1; gridReset = false; gridP = 0; farP = 0; gridDone = false;
+  V.wave = 1; musWave = 0; V.cleared = 0; V.inter = false; interShown = false; waveMax = 0; lastWaveSeen = -1; gridReset = false; gridP = 0; farP = 0; gridDone = false;
   conns.clear();
   started = false;
   G = null;
@@ -8829,10 +8994,11 @@ function menuPad() {
 }
 addEventListener('mousedown', () => { if (mode !== 'game') { padMode = false; clearPadSel(); } });
 
+const WAVE_TRACKS = ['dub', 'wave2', 'wave3', 'wave4', 'boss'];
 function updateMusic() {
-  let tr = 'dub';
-  for (const e of V.enemies.values()) if (e.type === 'boss') { tr = 'boss'; break; }
-  if (tr === 'dub') { const p = me(); if (p && p.bike) tr = 'chase'; }
+  if (V.enemies.size > 0 || !musWave) musWave = Math.max(1, V.wave | 0);
+  let tr = WAVE_TRACKS[(musWave - 1) % 5];
+  if (tr !== 'boss') { const p = me(); if (p && p.bike) tr = 'chase'; }
   Aud.setTrack(tr);
 }
 
