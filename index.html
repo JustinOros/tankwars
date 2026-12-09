@@ -8821,22 +8821,30 @@ function djFigure(c, kind) {
   g.add(neck);
   const head = new THREE.Group();
   head.position.y = 4.1;
+  const hr = kind === 0 ? 1.72 : 1.46, hy = kind === 0 ? 0.05 : 0.2;
+  const band = djBody(new THREE.TorusGeometry(hr, 0.1, 8, 30, Math.PI), c, 1.28);
+  band.position.y = hy;
+  head.add(band);
+  for (const sx of [-1, 1]) {
+    const cup = djBody(new THREE.CylinderGeometry(0.72, 0.72, 0.42, 20), c, 1.12);
+    cup.rotation.z = Math.PI / 2;
+    cup.position.set(sx * (hr + 0.02), hy, 0);
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 16), djFlat(c));
+    pad.position.y = sx * 0.23;
+    cup.add(pad);
+    head.add(cup);
+  }
   if (kind === 0) {
     const sk = djBody(new THREE.SphereGeometry(1.6, 24, 18), c, 1.06);
     sk.scale.set(1, 1.12, 1.05);
-    const vz = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.62, 24, 1, true, -1.15, 2.3), new THREE.MeshBasicMaterial({ color: 0xeaffff, side: THREE.DoubleSide, toneMapped: false }));
+    const vz = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.62, 24, 1, true, -1.15, 2.3), new THREE.MeshBasicMaterial({ color: 0x3fd2ff, side: THREE.DoubleSide, toneMapped: false }));
     vz.position.y = 0.15;
     vz.scale.set(1, 1, 1.05);
-    const ear = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.12, 8, 20), djFlat(c));
-    ear.position.set(1.68, 0, 0);
-    ear.rotation.y = Math.PI / 2;
-    const ear2 = ear.clone();
-    ear2.position.x = -1.68;
-    head.add(sk, vz, ear, ear2);
+    head.add(sk, vz);
   } else {
     const sk = djBody(new THREE.CapsuleGeometry(1.35, 1.1, 6, 18), c, 1.06);
     sk.scale.set(1, 1, 1.1);
-    const vz = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.36, 24, 1, true, -1.1, 2.2), new THREE.MeshBasicMaterial({ color: 0xeaffff, side: THREE.DoubleSide, toneMapped: false }));
+    const vz = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.36, 24, 1, true, -1.1, 2.2), new THREE.MeshBasicMaterial({ color: 0x3fd2ff, side: THREE.DoubleSide, toneMapped: false }));
     vz.position.y = 0.3;
     vz.scale.set(1, 1, 1.1);
     const crest = djStrip(0.18, 1.2, 2.6, c);
@@ -8846,7 +8854,7 @@ function djFigure(c, kind) {
   g.add(head);
   const aL = djArm(c, -1), aR = djArm(c, 1);
   g.add(aL.piv, aR.piv);
-  g.userData = { head, arms: [aL, aR], kind };
+  g.userData = { head, arms: [aL, aR], kind, visor: head.children.find(o => o.material && o.material.side === THREE.DoubleSide) };
   return g;
 }
 function djConsole(c, c2) {
@@ -8941,6 +8949,24 @@ function djInit() {
   }
   djGroup.userData.beams = beams;
   djGroup.userData.fan = fan;
+  const gcv = document.createElement('canvas');
+  gcv.width = gcv.height = 64;
+  const gcx = gcv.getContext('2d');
+  const ggr = gcx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  ggr.addColorStop(0, 'rgba(255,255,255,1)');
+  ggr.addColorStop(0.4, 'rgba(255,255,255,0.4)');
+  ggr.addColorStop(1, 'rgba(255,255,255,0)');
+  gcx.fillStyle = ggr;
+  gcx.fillRect(0, 0, 64, 64);
+  const gtex = new THREE.CanvasTexture(gcv);
+  for (const f of [f1, f2]) {
+    const v = f.userData.visor;
+    v.material.opacity = 0.17;
+    const gs = new THREE.Sprite(new THREE.SpriteMaterial({ map: gtex, color: 0x2aa8ff, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    gs.scale.set(5.6, 3.2, 1);
+    gs.position.set(0, v.position.y, 2.4);
+    f.userData.head.add(gs);
+  }
   scene.add(djGroup);
 }
 let auroraMesh = null, starMesh = null;
