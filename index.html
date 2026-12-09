@@ -99,7 +99,7 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #banner{position:absolute;top:20%;left:0;right:0;text-align:center;font-size:clamp(26px,6vw,52px);font-weight:bold;color:#ffb000;text-shadow:0 0 18px #ffb000,0 0 4px #000;opacity:0;transition:opacity .4s;white-space:pre-line;line-height:1.3}
 #toast{position:absolute;bottom:106px;left:0;right:0;text-align:center;font-size:22px;font-weight:bold;opacity:0;transition:opacity .25s;text-shadow:0 0 12px currentColor}
 #pus{position:absolute;bottom:26px;left:0;right:0;text-align:center;font-size:16px;display:flex;gap:18px;justify-content:center}
-#pus img{width:30px;height:30px}#pus span{display:flex;align-items:center;gap:8px;font-size:20px;padding:4px 12px 4px 8px;border:1px solid currentColor;background:#00101acc;text-shadow:0 0 8px currentColor;box-shadow:0 0 10px currentColor}
+#jamHud img{width:30px;height:30px}#pus img{width:30px;height:30px}#pus span{display:flex;align-items:center;gap:8px;font-size:20px;padding:4px 12px 4px 8px;border:1px solid currentColor;background:#00101acc;text-shadow:0 0 8px currentColor;box-shadow:0 0 10px currentColor}
 #bikeTimer{position:absolute;bottom:62px;left:50%;transform:translateX(-50%);min-width:260px;padding:5px 14px 8px;text-align:center;font-size:15px;border:1px solid currentColor;background:#00101acc;text-shadow:0 0 8px currentColor;box-shadow:0 0 10px currentColor;display:none}
 #bikeBar{height:4px;margin-top:5px;background:currentColor;box-shadow:0 0 8px currentColor;width:100%}
 #flash{position:absolute;inset:0;background:radial-gradient(circle,transparent 40%,#ff3000bb);opacity:0;transition:opacity .35s}
@@ -129,7 +129,7 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #shieldBtn.on{background:#00e5ff99;box-shadow:0 0 16px #00e5ff}
 #flareBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #ff9a3daa;background:#ff9a3d44;color:#fff;font-size:12px;line-height:1.2;width:64px;height:64px;padding:0;right:198px;bottom:94px}
 #bustBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #ff5a2daa;background:#ff5a2d44;color:#fff;font-size:12px;line-height:1.2;width:64px;height:64px;padding:0;right:272px;bottom:94px}
-#jamHud{position:absolute;right:24px;bottom:26px;display:none;font-size:14px;color:#ff9a3d;padding:4px 10px;border:1px solid currentColor;background:#00101acc;text-shadow:0 0 8px currentColor;box-shadow:0 0 10px currentColor}
+#jamHud{position:absolute;right:24px;bottom:26px;display:none;align-items:center;gap:8px;font-size:20px;color:#ff9a3d;padding:4px 12px 4px 8px;border:1px solid currentColor;background:#00101acc;text-shadow:0 0 8px currentColor;box-shadow:0 0 10px currentColor}
 #modeHint{position:absolute;left:76px;bottom:24px;font-size:13px;color:#8fd7e6;opacity:.85;text-shadow:0 0 6px #000}
 #runBtn{right:122px;bottom:20px;width:64px;height:64px;background:#00a8ff55;font-size:13px}
 #shop{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;gap:12px;background:#01060cee;padding:20px;text-align:center}
@@ -3315,6 +3315,7 @@ const PU_ICONS = {
   shield: ['M32 8l20 7v16c0 12-8 20-20 25C20 51 12 43 12 31V15z', 'M32 18v34', 'M20 28h24'],
   nitro: ['M36 6L16 36h14l-4 22 22-32H34z'],
   heat: ['M14 32a18 18 0 1 0 36 0a18 18 0 1 0 -36 0', 'M25 32a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M32 6v14M32 44v14M6 32h14M44 32h14'],
+  flare: ['M37.0 22.0L45.0 22.0M50.0 22.0L50.1 22.0M35.5 25.5L41.2 31.2M44.7 34.7L44.8 34.7M32.0 27.0L32.0 35.0M32.0 40.0L32.1 40.0M28.5 25.5L22.8 31.2M19.3 34.7L19.4 34.7M27.0 22.0L19.0 22.0M14.0 22.0L14.1 22.0M28.5 18.5L22.8 12.8M19.3 9.3L19.4 9.3M32.0 17.0L32.0 9.0M32.0 4.0L32.1 4.0M35.5 18.5L41.2 12.8M44.7 9.3L44.8 9.3M32 38v6M32 49v4M32 58v2'],
   bust: ['M12 40a16 16 0 1 0 32 0a16 16 0 1 0 -32 0', 'M38 26l8-8', 'M46 18l4-8M46 18l9-1M46 18l1 9', 'M20 38a8 8 0 0 1 8-8'],
   drone: ['M28 25h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3z', 'M25 25L14 14M39 25l11-11M25 39L14 50M39 39l11 11', 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M46 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M4 53a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M46 53a7 7 0 1 0 14 0a7 7 0 1 0 -14 0']
 };
@@ -6828,9 +6829,18 @@ function updateJamHud(p) {
   if (!el) return;
   if (!p || !p.alive || p.spec || p.foot || p.bike || p.ride >= 0 || mode !== 'game') { el.style.display = 'none'; return; }
   const jl = jamLeft(p.x, p.z);
-  el.style.display = 'block';
-  el.textContent = isTouch ? 'FLARE ' + (p.flares | 0) + (jl > 0 ? ' - ' + Math.ceil(jl) + ' seconds' : '') : 'RADAR JAMMING FLARES: ' + (p.flares | 0) + (jl > 0 ? '   JAMMED ' + Math.ceil(jl) + ' seconds' : '');
-  el.style.color = jl > 0 ? '#7dff9a' : '#ff9a3d';
+  el.style.display = 'flex';
+  const fc = jl > 0 ? '#7dff9a' : '#ff9a3d', fk = fc + (p.flares | 0);
+  el.style.color = fc;
+  if (el.dataset.k !== fk) {
+    el.dataset.k = fk;
+    el.innerHTML = '';
+    const im = document.createElement('img');
+    im.src = puIconURL('flare', fc);
+    const nt = document.createElement('b');
+    nt.textContent = String(p.flares | 0);
+    el.append(im, nt);
+  }
 }
 const introFx = new Map();
 let introStamp = 0;
