@@ -9008,7 +9008,6 @@ const WAVE_TRACKS = ['dub', 'wave2', 'wave3', 'wave4', 'boss'];
 function updateMusic() {
   if (V.enemies.size > 0 || !musWave) musWave = Math.max(1, V.wave | 0);
   let tr = WAVE_TRACKS[(musWave - 1) % 5];
-  if (tr !== 'boss') { const p = me(); if (p && p.bike) tr = 'chase'; }
   Aud.setTrack(tr);
 }
 
