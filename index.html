@@ -4137,6 +4137,7 @@ function clearScene() {
 function resetState() {
   hideStats();
   V.players.clear(); V.enemies.clear(); snFled.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear(); V.air.clear();
+  musWave = 0;
   V.wave = 1; V.cleared = 0; V.inter = false; interShown = false; waveMax = 0; lastWaveSeen = -1; gridReset = false; gridP = 0; farP = 0; gridDone = false;
   conns.clear();
   started = false;
@@ -8626,8 +8627,10 @@ function menuPad() {
 }
 addEventListener('mousedown', () => { if (mode !== 'game') { padMode = false; clearPadSel(); } });
 
+let musWave = 0;
 function updateMusic() {
-  let tr = V.wave % 2 === 1 ? 'dub' : 'grid';
+  if (V.enemies.size > 0 || !musWave) musWave = V.wave;
+  let tr = musWave % 2 === 1 ? 'dub' : 'grid';
   for (const e of V.enemies.values()) if (e.type === 'boss') { tr = 'boss'; break; }
   if (tr === 'grid') { const p = me(); if (p && p.bike) tr = 'chase'; }
   Aud.setTrack(tr);
