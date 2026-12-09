@@ -710,9 +710,35 @@ const Aud = {
   },
   rapidShot(v = 1) {
     if (!this.ctx || v <= 0.01) return;
-    const r = 1 + (Math.random() - 0.5) * 0.1;
-    this.fxNoise(0.05, 0.7 * v, 'bandpass', 2600 * r, 500 * r, 1.2);
-    this.fx('sine', 130 * r, 45 * r, 0.05, 0.5 * v);
+    const r = 1 + (Math.random() - 0.5) * 0.08;
+    this.fxNoise(0.07, 0.9 * v, 'bandpass', 1500 * r, 300 * r, 0.7);
+    this.fxNoise(0.02, 0.6 * v, 'highpass', 3200 * r, 5000 * r, 0.7);
+    this.fx('sine', 80 * r, 30 * r, 0.07, 0.75 * v);
+    this.rapidBed(v);
+  },
+  rapidBed(v) {
+    const c = this.ctx, t = c.currentTime;
+    if (!this.rb) {
+      const g = c.createGain(), o1 = c.createOscillator(), o2 = c.createOscillator(), og = c.createGain();
+      g.gain.value = 0;
+      o1.type = 'sine'; o1.frequency.value = 48;
+      o2.type = 'sine'; o2.frequency.value = 96;
+      og.gain.value = 0.5;
+      o1.connect(g); o2.connect(og); og.connect(g);
+      const n = c.sampleRate * 2, buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const ns = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain();
+      ns.buffer = buf; ns.loop = true;
+      nf.type = 'lowpass'; nf.frequency.value = 500;
+      ng.gain.value = 0.35;
+      ns.connect(nf); nf.connect(ng); ng.connect(g);
+      g.connect(this.sfxGain);
+      o1.start(); o2.start(); ns.start();
+      this.rb = g;
+    }
+    this.rb.gain.cancelScheduledValues(t);
+    this.rb.gain.setTargetAtTime(Math.min(1, v) * 0.32, t, 0.08);
+    this.rb.gain.setTargetAtTime(0, t + 0.09, 0.05);
   },
   bossLegCrunch(v) {
     if (!this.ctx || v < 0.02) return;
@@ -5305,11 +5331,17 @@ function stepDisc(p, dt, t) {
   }
   if (p.ds === 1 && p.dtm >= C.DISC_OUT) p.ds = 2;
 }
+function rapidCd(p, t) {
+  if (!(t - (p.rfLast || -9) < 0.2)) p.rfStart = t;
+  p.rfLast = t;
+  const k = Math.min(1, (t - p.rfStart) / 0.35);
+  return 0.085 + (C.RAPID_CD - 0.085) * k;
+}
 function hostFire(p, t) {
   if (p.ride >= 0) return mgFire(p, t);
   if (p.foot) return throwDisc(p);
   if (!p.alive || t < p.nextFire - 0.3) return false;
-  p.nextFire = t + (p.rapidShots > 0 ? C.RAPID_CD : C.FIRE_CD);
+  p.nextFire = t + (p.rapidShots > 0 ? rapidCd(p, t) : C.FIRE_CD);
   const rap = p.rapidShots > 0;
   const offs = p.tripleShots > 0 ? [0, 0.12, -0.12] : [0];
   for (const o of offs) {
@@ -7052,7 +7084,7 @@ function localUpdate(dt, t) {
     const rapidNow = isHost ? p.rapidShots > 0 : p.rapidRem > 0.05;
     if (isHost) shot = hostFire(p, t);
     else {
-      p.nextFire = t + (p.rapidRem > 0.05 ? C.RAPID_CD : C.FIRE_CD);
+      p.nextFire = t + (p.rapidRem > 0.05 ? rapidCd(p, t) : C.FIRE_CD);
       if (conn && conn.open) conn.send({ t: 'fire', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch) });
       ghostShell(p, now());
       shot = true;
