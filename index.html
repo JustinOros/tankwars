@@ -8825,6 +8825,8 @@ function menuHide() {
 const djGroup = new THREE.Group();
 let djReady = false;
 const djBase = [];
+const djStatic = [];
+let djStaticT = 0;
 let djK = 1;
 const djRigs = [];
 const djFlat = (c, o) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false, transparent: o !== undefined, opacity: o === undefined ? 1 : o, depthWrite: o === undefined });
@@ -9018,7 +9020,14 @@ function djInit() {
   const gtex = new THREE.CanvasTexture(gcv);
   for (const f of [f1, f2]) {
     const v = f.userData.visor;
-    v.material.opacity = 0.17;
+    v.material.opacity = 0.3;
+    const scv = document.createElement('canvas');
+    scv.width = 48; scv.height = 12;
+    const stex = new THREE.CanvasTexture(scv);
+    stex.magFilter = THREE.NearestFilter;
+    stex.minFilter = THREE.NearestFilter;
+    v.material.map = stex;
+    djStatic.push({ cv: scv, cx: scv.getContext('2d'), tex: stex, id: djStatic.length });
     const gs = new THREE.Sprite(new THREE.SpriteMaterial({ map: gtex, color: 0x2aa8ff, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     gs.scale.set(5.6, 3.2, 1);
     gs.position.set(0, v.position.y, 2.4);
@@ -9135,6 +9144,22 @@ function djUpdate(t) {
   djGroup.scale.setScalar(dsc);
   const u = djGroup.userData;
   const bt = t * 3.9;
+  if (t - djStaticT > 0.06) {
+    djStaticT = t;
+    for (const sd of djStatic) {
+      const im = sd.cx.createImageData(48, 12), d = im.data;
+      const roll = (t * 3 + sd.id * 0.37) % 1;
+      for (let y = 0; y < 12; y++) {
+        const band = Math.max(0, 1 - Math.abs(y / 12 - roll) * 6) * 70;
+        for (let x = 0; x < 48; x++) {
+          const v = Math.min(255, 70 + Math.random() * 150 + band), o = (y * 48 + x) * 4;
+          d[o] = d[o + 1] = d[o + 2] = v; d[o + 3] = 255;
+        }
+      }
+      sd.cx.putImageData(im, 0, 0);
+      sd.tex.needsUpdate = true;
+    }
+  }
   for (const f of [u.f1, u.f2]) {
     const k = f.userData, ph = k.kind * 1.9;
     k.head.rotation.x = Math.sin(bt + ph) * 0.1 + 0.05;
