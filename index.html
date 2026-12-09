@@ -6967,16 +6967,23 @@ function syncVisuals(dt, t) {
     updateWall(q);
     updateShield(q, seen, t);
     if (!q.alive) {
-      if (m && q.down && !q.spec) {
-        const du = m.userData;
-        m.visible = !(q.id === myId && hideSelf);
-        m.userData.wasAlive = false;
-        du.shellM.emissiveIntensity = 0.12;
-        du.dimmed = true;
-        if (du.halo) du.halo.visible = false;
-        updateTankPerks(ZERO_PK, m, t, dt);
-        du.pl = undefined; du.hitT = -9;
-        updateWhips(m, 0, 0, 0, dt, Math.floor(now() * 3) % 2 === 0, true);
+      const dkey2 = 'r' + q.id;
+      if (q.down && !q.spec) {
+        if (m) { m.visible = false; m.userData.wasAlive = false; }
+        seen.add(dkey2);
+        let dr = tanks.get(dkey2);
+        if (!dr) { dr = buildRunner(q.color, C.FOOT_VIS); scene.add(dr); tanks.set(dkey2, dr); }
+        const dgy = groundY(q.x, q.z);
+        dr.visible = !(q.id === myId && hideSelf);
+        dr.position.set(q.x, dgy + 0.32, q.z);
+        animateRunner(dr, { id: q.id, x: q.x, z: q.z, yaw: q.yaw, y: dgy, ds: 0, bike: false, foot: true, alive: true, crouch: false, blk: false });
+        dr.userData.baton.visible = false;
+        dr.userData.back.visible = false;
+        dr.rotation.order = 'YXZ';
+        dr.rotation.y = q.yaw;
+        dr.rotation.x = PI / 2;
+        dr.rotation.z = 0;
+        if (dr.scale.x !== 1) dr.scale.setScalar(1);
       } else if (m) { m.visible = false; m.userData.wasAlive = false; }
       const lb = labels.get(q.id); if (lb) lb.style.display = 'none'; continue;
     }
