@@ -3256,6 +3256,30 @@ function updateFx(dt) {
 }
 
 const pickGeo = new THREE.OctahedronGeometry(1.1);
+const PU_ICONS = {
+  hp: ['M26 10h12v16h16v12H38v16H26V38H10V26h16z'],
+  rapid: ['M8 24h14l6 8-6 8H8l6-8z', 'M26 24h14l6 8-6 8H26l6-8z', 'M44 24h12l4 8-4 8H44l6-8z'],
+  triple: ['M32 54V30', 'M26 34l6-8 6 8', 'M32 54L14 24', 'M12 32l2-10 10 2', 'M32 54l18-30', 'M40 24l10-2 2 10'],
+  shield: ['M32 8l20 7v16c0 12-8 20-20 25C20 51 12 43 12 31V15z', 'M32 18v34', 'M20 28h24'],
+  nitro: ['M36 6L16 36h14l-4 22 22-32H34z'],
+  heat: ['M14 32a18 18 0 1 0 36 0a18 18 0 1 0 -36 0', 'M25 32a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M32 6v14M32 44v14M6 32h14M44 32h14'],
+  drone: ['M28 25h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3z', 'M25 25L14 14M39 25l11-11M25 39L14 50M39 39l11 11', 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M46 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M4 53a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M46 53a7 7 0 1 0 14 0a7 7 0 1 0 -14 0']
+};
+const puIconTex = {};
+function puIcon(key, color) {
+  if (puIconTex[key]) return puIconTex[key];
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const cx = cv.getContext('2d');
+  cx.scale(2, 2);
+  cx.strokeStyle = color; cx.lineWidth = 3.4; cx.lineJoin = 'round'; cx.lineCap = 'round';
+  cx.shadowColor = color; cx.shadowBlur = 6;
+  for (const d of PU_ICONS[key]) { const p = new Path2D(d); cx.stroke(p); cx.stroke(p); }
+  const tx = new THREE.CanvasTexture(cv);
+  tx.colorSpace = THREE.SRGBColorSpace;
+  puIconTex[key] = tx;
+  return tx;
+}
 const pickRingGeo = new THREE.RingGeometry(1.5, 1.8, 24).rotateX(-PI / 2);
 const pickMeshes = new Map();
 const droneMeshes = new Map();
@@ -7342,7 +7366,8 @@ function syncVisuals(dt, t) {
     if (!m) {
       m = new THREE.Group();
       const col = PU[k.type].color;
-      const core = new THREE.Mesh(pickGeo, new THREE.MeshBasicMaterial({ color: col }));
+      const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: puIcon(PU[k.type].key, col), transparent: true, depthWrite: false, toneMapped: false }));
+      core.scale.set(5.4, 5.4, 1);
       core.position.y = 2;
       const ring = new THREE.Mesh(pickRingGeo, new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide }));
       ring.position.y = 0.1;
