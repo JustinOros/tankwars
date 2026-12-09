@@ -564,7 +564,14 @@ const Aud = {
     this.musicGain.connect(this.master);
     this.musBus = this.ctx.createGain();
     this.musBus.gain.value = 0.8;
-    this.musBus.connect(this.musicGain);
+    this.musLim = this.ctx.createDynamicsCompressor();
+    this.musLim.threshold.value = -2;
+    this.musLim.knee.value = 0;
+    this.musLim.ratio.value = 20;
+    this.musLim.attack.value = 0.002;
+    this.musLim.release.value = 0.1;
+    this.musBus.connect(this.musLim);
+    this.musLim.connect(this.musicGain);
     this.sfxGain.connect(this.master);
     this.applyVolumes();
     if (this.mus.want) this.setTrack(this.mus.want);
@@ -1448,6 +1455,8 @@ const Aud = {
     if (m.timer) { clearInterval(m.timer); m.timer = null; }
     m.track = name;
     if (!name) return;
+    const TG = { wave3: 10, wave4: 1.2, boss: 2.5 };
+    this.musBus.gain.value = 0.8 * (TG[name] || 1);
     m.step = 0;
     m.nextT = this.ctx.currentTime + 0.08;
     m.timer = setInterval(() => this.musTick(), 25);
