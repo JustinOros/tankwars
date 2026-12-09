@@ -5794,7 +5794,7 @@ function stepDisc(p, dt, t) {
     const r = (ETYPES[e.type].hit || C.HIT_R * e.sc) + 0.8;
     if (segDist(e.x, e.z, ox, oz, p.dx, p.dz) < r) {
       p.dhit.add(e.id);
-      hurtEnemy(e, 1, undefined, p.id);
+      hurtEnemy(e, e.type === 'boss' ? 1 : e.hp, undefined, p.id);
       emit(['dmg', p.dx, p.dy, p.dz, 10, p.id, Math.max(0, e.hp / e.maxhp), 1, e.id]);
       if (e.hp <= 0) killEnemy(e, p, t); else emit(['spark', p.dx, p.dz, p.color]);
       if (p.ds === 1) p.ds = 2;
