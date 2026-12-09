@@ -30,6 +30,8 @@ body.ingame #c{cursor:none}
 #menu #showJoin{background:transparent;border:0;border-left:3px solid #00e5ff66;color:#9fe7f5;letter-spacing:8px;padding:min(10px,1.5vh) 40px min(10px,1.5vh) 22px;font-size:clamp(15px,3vh,20px);box-shadow:none}
 #menu #showJoin:hover{border-left-color:#ffb000;color:#fff;background:#00e5ff14}
 #menu #joinBox{align-items:flex-start}
+#sndHint{position:absolute;left:clamp(28px,8vw,150px);bottom:4%;font-size:12px;letter-spacing:5px;color:#ffb000;text-shadow:0 0 8px #ffb00088;animation:flick 2.4s infinite;display:none}
+#sndHint.on{display:block}
 @media (max-width:760px){#menu{align-items:center;padding-left:0;background:linear-gradient(#01060ccc,#01060c88 60%,#01060c99)}#menu::before,#menu::after{display:none}#menu h1{align-items:center}#menu .mpanel{align-items:center}#menu .swatches{justify-content:center}.msub{margin-left:0}}
 #paused{cursor:default}
 #paused,#paused *{cursor:default!important}
@@ -191,6 +193,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="joinBox" class="col hidden"><div class="row"><input id="codeIn" maxlength="4" placeholder="CODE" autocomplete="off"><button id="joinBtn">JOIN</button></div><button id="joinBack" class="ghost">BACK</button></div>
 <div id="status"></div>
 </div>
+<div id="sndHint">PRESS ANY KEY OR CLICK FOR SOUND</div>
 </div>
 
 <div id="lobby" class="screen hidden">
@@ -1241,6 +1244,7 @@ const Aud = {
 };
 
 for (const ev of ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown']) document.addEventListener(ev, () => { if (Aud.ctx && Aud.ctx.state !== 'running') Aud.init(); else if (!Aud.ctx && ev !== 'keydown') Aud.init(); }, { passive: true });
+setTimeout(() => Aud.init(), 0);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Aud.ctx && Aud.ctx.state !== 'running') Aud.ctx.resume().catch(() => {}); });
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -8660,6 +8664,7 @@ function syncInterUi() {
 
 let menuTank = null, menuTankCol = '', menuA = 0, menuRing = null, menuRip = 0;
 function menuShow(dt, t) {
+  $('sndHint').classList.toggle('on', !$('menu').classList.contains('hidden') && !(Aud.ctx && Aud.ctx.state === 'running'));
   const col = settings.color || '#00e5ff';
   if (!menuTank || menuTankCol !== col) {
     if (menuTank) scene.remove(menuTank);
