@@ -6070,7 +6070,7 @@ const SHOP = [
 ];
 function giveDrone(p) {
   const f = fwd(p.yaw), od = V.drones.get(p.id);
-  if (od) od.ammo += C.DRONE_AMMO;
+  if (od) od.ammo = Math.min(C.DRONE_AMMO, od.ammo + C.DRONE_AMMO);
   else V.drones.set(p.id, { id: p.id, x: p.x + f[0] * 3, y: 9, z: p.z + f[1] * 3, yaw: p.yaw, ammo: C.DRONE_AMMO, cd: 0.3, ax: p.x, az: p.z, ayaw: p.yaw });
 }
 function applyQueue(p) {
@@ -6117,7 +6117,7 @@ function updatePickups(dt, t) {
       else if (pk.type === 7) hostAir(p);
       else if (pk.type === 6) {
         const f = fwd(p.yaw), od = V.drones.get(p.id);
-        if (od) od.ammo += C.DRONE_AMMO;
+        if (od) od.ammo = Math.min(C.DRONE_AMMO, od.ammo + C.DRONE_AMMO);
         else V.drones.set(p.id, { id: p.id, x: p.x + f[0] * 3, y: 9, z: p.z + f[1] * 3, yaw: p.yaw, ammo: C.DRONE_AMMO, cd: 0.3, ax: p.x, az: p.z, ayaw: p.yaw });
       }
       else p.homeShots = (p.homeShots || 0) + C.HOME_SHOTS;
