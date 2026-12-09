@@ -451,7 +451,7 @@ const Aud = {
     this.ctx = new AC();
     if (this.ctx.state !== 'running') { const rp = this.ctx.resume(); if (rp && rp.catch) rp.catch(() => {}); }
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted || this.hold ? 0 : 1;
+    this.master.gain.value = this.muted ? 0 : 1;
     this.master.connect(this.ctx.destination);
     this.musicGain = this.ctx.createGain();
     this.sfxGain = this.ctx.createGain();
@@ -468,8 +468,8 @@ const Aud = {
     }
   },
   applyVolumes() {
-    if (this.musicGain) this.musicGain.gain.value = settings.music / 100;
-    if (this.sfxGain) this.sfxGain.gain.value = settings.sfx / 100;
+    if (this.musicGain) this.musicGain.gain.value = this.hold && !settingsOpen ? 0 : settings.music / 100;
+    if (this.sfxGain) this.sfxGain.gain.value = this.hold ? 0 : settings.sfx / 100;
   },
   play(k, vol = 1, rate = 1) {
     const b = this.bufs[k];
@@ -1285,8 +1285,8 @@ const Aud = {
     m.timer = setInterval(() => this.musTick(), 25);
   },
   stopAll() { for (const k in this.want) this.loop(k, false, 1); this.setTrack(null); },
-  applyMaster() { if (this.master) this.master.gain.value = this.muted || this.hold ? 0 : 1; },
-  setHold(v) { this.hold = v; this.applyMaster(); },
+  applyMaster() { if (this.master) this.master.gain.value = this.muted ? 0 : 1; },
+  setHold(v) { this.hold = v; this.applyVolumes(); },
   toggleMute() { this.muted = !this.muted; this.applyMaster(); }
 };
 
@@ -4215,6 +4215,7 @@ function flash() {
 let joinOpen = false;
 let settingsSel = 0, padHold = 0, pauseSel = 0, pauseHold = 0;
 let lastBank = -1, shopOpen = false;
+let lastSetOpen = false;
 let paused = false, padMode = false, settingsOpen = false, lastPause = false, lowPlayed = false, lastWarn = -99;
 let reconn = null, noRe = false;
 let interShown = false, interSig = '';
@@ -8499,6 +8500,7 @@ function updateHud(dt) {
   const showPause = !V.inter && !shopOpen && (paused || (!isTouch && !padMode && !locked() && p.alive));
   $('paused').classList.toggle('hidden', !showPause);
   if (showPause !== lastPause) { lastPause = showPause; Aud.setHold(showPause); }
+  if (lastSetOpen !== settingsOpen) { lastSetOpen = settingsOpen; Aud.applyVolumes(); }
   $('pausedMsg').textContent = paused ? 'PAUSED' : 'Click to play';
   $('pausedSub').textContent = paused && padMode ? 'D-pad: select     A: confirm     START or B: resume' : '';
   ['pauseResume', 'pauseSettings', 'leaveBtn2'].forEach((id, i) => $(id).classList.toggle('sel', paused && padMode && !settingsOpen && i === pauseSel));
@@ -8771,6 +8773,8 @@ function menuHide() {
 }
 const djGroup = new THREE.Group();
 let djReady = false;
+const djBase = [];
+let djK = 1;
 const djRigs = [];
 const djFlat = (c, o) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false, transparent: o !== undefined, opacity: o === undefined ? 1 : o, depthWrite: o === undefined });
 function djBody(geo, c, s) {
@@ -8967,6 +8971,10 @@ function djInit() {
     gs.position.set(0, v.position.y, 2.4);
     f.userData.head.add(gs);
   }
+  djGroup.traverse(o => {
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of ms) if (m.transparent) djBase.push([m, m.opacity]);
+  });
   scene.add(djGroup);
 }
 let auroraMesh = null, starMesh = null;
@@ -9055,9 +9063,12 @@ function djUpdate(t) {
   if (!showDj) return;
   camera.getWorldDirection(djV);
   const l = Math.hypot(djV.x, djV.z) || 1, D = 330;
-  djGroup.position.set(camera.position.x + djV.x / l * D, 30, camera.position.z + djV.z / l * D);
-  djGroup.lookAt(camera.position.x, 30, camera.position.z);
-  djGroup.scale.setScalar(15.5);
+  const kk = mode === 'game' ? 1 : 2.6;
+  if (kk !== djK) { djK = kk; for (const [m, o] of djBase) m.opacity = Math.min(1, o * kk); }
+  const dy = mode === 'game' ? -32 : -22;
+  djGroup.position.set(camera.position.x + djV.x / l * D, dy, camera.position.z + djV.z / l * D);
+  djGroup.lookAt(camera.position.x, dy, camera.position.z);
+  djGroup.scale.setScalar(mode === 'game' ? 14 : 11);
   const u = djGroup.userData;
   const bt = t * 3.9;
   for (const f of [u.f1, u.f2]) {
@@ -9089,9 +9100,9 @@ function djUpdate(t) {
   for (const b of u.beams) {
     b.piv.rotation.z = Math.sin(t * b.sp + b.ph) * 1.15;
     b.piv.rotation.x = -0.05 + Math.sin(t * b.sp * 0.7 + b.ph) * 0.12;
-    b.bm.material.opacity = Math.sin(t * 8 + b.ph * 3) > -0.6 ? 0.08 : 0.01;
+    b.bm.material.opacity = (Math.sin(t * 8 + b.ph * 3) > -0.6 ? 0.08 : 0.01) * djK;
   }
-  u.fan.forEach((fm, i) => { fm.rotation.z = Math.sin(t * 0.5 + i * 2) * 0.9; fm.material.opacity = 0.003 + 0.007 * Math.abs(Math.sin(t * 3.9 + i)); });
+  u.fan.forEach((fm, i) => { fm.rotation.z = Math.sin(t * 0.5 + i * 2) * 0.9; fm.material.opacity = (0.003 + 0.007 * Math.abs(Math.sin(t * 3.9 + i))) * djK; });
   u.lasers.forEach((ls, i) => { ls.position.x = Math.sin(t * 0.7 + i * 1.6) * 26; ls.rotation.z = Math.sin(t * 0.9 + i) * 0.5; });
 }
 function frame() {
