@@ -3174,6 +3174,17 @@ const shellGeo = new THREE.BoxGeometry(0.22, 0.22, 2.6);
 const grTrails = new Map(), GTR_N = 80, GTR_LIFE = 0.9;
 const grDir = new THREE.Vector3(), grZ = new THREE.Vector3(0, 0, 1);
 const grRingGeo = new THREE.RingGeometry(C.GR_BLAST - 0.6, C.GR_BLAST, 40).rotateX(-PI / 2);
+const trCoreG = new THREE.BoxGeometry(0.16, 0.16, 5.5);
+const trGlowG = new THREE.BoxGeometry(0.55, 0.55, 6.5);
+const trCoreM = new THREE.MeshBasicMaterial({ color: 0xfff6d0 });
+const trGlowM = new THREE.MeshBasicMaterial({ color: 0xff7a14, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+function makeTracer() {
+  const m = new THREE.Mesh(trCoreG, trCoreM);
+  m.add(new THREE.Mesh(trGlowG, trGlowM));
+  m.rotation.order = 'YXZ';
+  m.userData.tr = 1;
+  return m;
+}
 const shellMats = new Map();
 const shellMatFor = c => { let m = shellMats.get(c); if (!m) { m = new THREE.MeshBasicMaterial({ color: c }); shellMats.set(c, m); } return m; };
 
@@ -7834,11 +7845,12 @@ function syncVisuals(dt, t) {
     if (!m) {
       const ow = V.players.get(s.own);
       const col = s.vn ? '#7dff3a' : s.mis ? '#ff8a2a' : s.pg ? (ow ? ow.color : '#7df9ff') : s.gr ? '#ff4d2e' : s.hm ? '#ff7a1a' : s.own >= 0 ? (ow ? ow.color : '#7df9ff') : ETYPES[ETYPE_IDS[s.et] || 'grunt'].color;
-      m = new THREE.Mesh(shellGeo, shellMatFor(col));
+      const isTr = s.mg && s.own >= 0;
+      m = isTr ? makeTracer() : new THREE.Mesh(shellGeo, shellMatFor(col));
       if (s.own < 0 && s.et === 3) m.scale.set(2.2, 2.2, 1.2);
       if (s.et === 5) m.scale.set(3.2, 3.2, 1.8);
       if (s.own < 0 && s.et === 7) m.scale.set(0.5, 0.5, 0.6);
-      if (s.mg) m.scale.set(0.45, 0.45, 0.5);
+      if (s.mg && !isTr) m.scale.set(0.45, 0.45, 0.5);
       if (s.bs) m.scale.set(4, 4, 2);
       else if (s.pg) m.scale.set(2.6, 2.6, 1.3);
       else if (s.mis) m.scale.set(1.6, 1.6, 2.6);
@@ -7876,7 +7888,10 @@ function syncVisuals(dt, t) {
         }
         tr.pts.push({ x: s.x, y: s.y, z: s.z, t });
       }
-    } else m.rotation.y = Math.atan2(s.vx, s.vz);
+    } else {
+      m.rotation.y = Math.atan2(s.vx, s.vz);
+      if (m.userData.tr) m.rotation.x = -Math.atan2(s.vy, Math.hypot(s.vx, s.vz));
+    }
   }
   for (const [id, m] of [...shellMeshes.entries()]) if (!ss.has(id)) { scene.remove(m); shellMeshes.delete(id); }
   for (const [id, tr] of [...grTrails.entries()]) {
