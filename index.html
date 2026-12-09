@@ -6168,7 +6168,7 @@ function updateAir(dt, t) {
     a.gt = null;
     let tg = null, bd = AIR_RANGE;
     for (const e of V.enemies.values()) {
-      if (e.dying !== undefined || e.type === 'hound' || e.type === 'scout' || e.type === 'snitch') continue;
+      if (e.dying !== undefined || e.type === 'hound' || e.type === 'scout' || e.type === 'snitch' || e.type === 'drone') continue;
       const d = Math.hypot(e.x - a.x, e.z - a.z);
       if (d < bd) { bd = d; tg = e; }
     }
