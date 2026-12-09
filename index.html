@@ -7685,7 +7685,17 @@ function syncVisuals(dt, t) {
         if (dr.scale.x !== 1) dr.scale.setScalar(1);
         { const vph = t % 1.8, ud2 = dr.userData; ud2.glowM.color.copy(ud2.glowC).multiplyScalar(vph < 0.18 || (vph >= 0.36 && vph < 0.54) || (vph >= 0.72 && vph < 0.9) ? 1 : 0.05); }
       } else if (m) { m.visible = false; m.userData.wasAlive = false; }
-      const lb = labels.get(q.id); if (lb) lb.style.display = 'none'; continue;
+      const lb = labels.get(q.id);
+      if (lb) {
+        if (q.down && !q.spec) {
+          projV.set(q.x, groundY(q.x, q.z) + 1.6, q.z).project(camera);
+          lb.style.display = 'block';
+          lb.style.left = ((projV.x * 0.5 + 0.5) * innerWidth) + 'px';
+          lb.style.top = ((-projV.y * 0.5 + 0.5) * innerHeight) + 'px';
+          for (let si = 0; si < 10; si++) lb._segs[si].style.background = '#ffffff22', lb._segs[si].style.boxShadow = 'none';
+        } else lb.style.display = 'none';
+      }
+      continue;
     }
     if (!m) { m = buildTank(q.color, 1, true, q.id); scene.add(m); tanks.set(key, m); }
     if (m.userData.wasAlive !== true) {
