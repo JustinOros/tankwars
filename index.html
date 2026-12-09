@@ -1667,9 +1667,33 @@ function pkLines(geo, c, parent, pos) {
   l.position.copy(pos);
   parent.add(l);
 }
+const flOutG = new THREE.ConeGeometry(0.5, 3.4, 10, 1, true).rotateX(-PI / 2).translate(0, 0, -1.7);
+const flInG = new THREE.ConeGeometry(0.26, 2.1, 8, 1, true).rotateX(-PI / 2).translate(0, 0, -1.05);
+const flHalG = new THREE.SphereGeometry(0.62, 10, 8);
+function makeFlame(parent, x, y, z) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const o = new THREE.Mesh(flOutG, pkAdd(0xff6a14, 0.85));
+  const i = new THREE.Mesh(flInG, pkAdd(0xffe39a, 0.95));
+  const h = new THREE.Mesh(flHalG, pkAdd(0xffa040, 0.7));
+  g.add(o); g.add(i); g.add(h);
+  g.visible = false;
+  parent.add(g);
+  return { g, o, i, h };
+}
+const muzzleT = new Map();
+function flameTick(f, k, t, ph) {
+  const r = 0.8 + 0.4 * Math.random();
+  f.o.scale.set(r, r, k * (0.85 + 0.3 * Math.random()));
+  f.i.scale.set(r, r, k * (0.8 + 0.3 * Math.random()));
+  f.o.rotation.z = Math.sin(t * 90 + ph) * 0.2;
+  f.h.scale.setScalar(k * (0.8 + 0.4 * Math.random()));
+}
 function buildTankPerks(m) {
   const tur = m.userData.turret;
   const PK = {};
+  PK.fm = makeFlame(tur, 0, 0.45, -3.95);
+  PK.fs = [];
   const rapid = new THREE.Group();
   for (const z of [-1.7, -2.45, -3.2]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.06, 6, 14), pkSolid(0xffe14a)); r.position.set(0, 0.45, z); rapid.add(r); }
   const rtip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), pkSolid(0xffe14a)); rtip.position.set(0, 0.45, -3.9); rapid.add(rtip);
@@ -1691,6 +1715,7 @@ function buildTankPerks(m) {
     bgp.add(tp);
     tips.push(tp);
     triple.add(bgp);
+    PK.fs.push(makeFlame(bgp, 0, 0, -3.3));
     const rsg = new THREE.Group();
     for (const z of [-1.0, -1.75, -2.5]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.06, 6, 14), pkSolid(0xffe14a)); r.position.set(0, 0, z); rsg.add(r); }
     const rtp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), pkSolid(0xffe14a)); rtp.position.set(0, 0, -3.2); rsg.add(rtp);
@@ -1732,6 +1757,17 @@ function updateTankPerks(q, m, t, dt) {
   if (!m.userData.pk) buildTankPerks(m);
   const PK = m.userData.pk;
   const ru = q.rapidRem > 0, tr = q.tripleRem > 0, ni = q.nitroRem > 0, he = q.homeRem > 0;
+  {
+    const mz = muzzleT.get(q.id), age = mz ? now() - mz.t : 9;
+    const on = m.visible && age < (mz && mz.k > 1 ? 0.13 : 0.07);
+    const k = mz ? mz.k : 1;
+    PK.fm.g.visible = on;
+    if (on) flameTick(PK.fm, k, t, q.id);
+    for (const f of PK.fs) {
+      f.g.visible = on && tr;
+      if (on && tr) flameTick(f, k, t, q.id + 2);
+    }
+  }
   PK.rapid.visible = ru; PK.triple.visible = tr; PK.heat.visible = he; PK.nitro.visible = ni;
   if (ru) PK.rhal.scale.setScalar(0.85 + 0.3 * Math.sin(t * 18 + q.id));
   for (const r of PK.rs) { r.g.visible = ru && tr; if (ru && tr) r.hal.scale.setScalar(0.85 + 0.3 * Math.sin(t * 18 + q.id)); }
@@ -4487,7 +4523,7 @@ function handleEvent(e) {
   else if (k === 'gl') { const gv = vol(e[1], e[2]); Aud.fx('square', 160, 55, 0.22, 0.2 * gv); Aud.fxNoise(0.18, 0.12 * gv, 'lowpass', 900, 300, 1); }
   else if (k === 'tg') { Aud.tone(330, 0.04, 'square', 0.05 * vol(e[1], e[2]), 150); }
   else if (k === 'dg') { Aud.tone(620, 0.03, 'square', 0.03 * vol(e[1], e[2]), 380); }
-  else if (k === 'rf') { if (e[3] !== myId) Aud.rapidShot(vol(e[1], e[2])); }
+  else if (k === 'rf') { muzzleT.set(e[3], { t: now(), k: 0.9 }); if (e[3] !== myId) Aud.rapidShot(vol(e[1], e[2])); }
   else if (k === 'mg') { if (e[4] !== undefined) houndFlash.set(e[4], now()); if (e[3] !== myId) Aud.tone(240, 0.045, 'square', 0.05 * vol(e[1], e[2]), 110); }
   else if (k === 'dthrow') { const dv = vol(e[1], e[2]); Aud.tone(350, 0.24, 'triangle', 0.16 * dv, 1500); setTimeout(() => Aud.tone(500, 0.2, 'sine', 0.07 * dv, 900), 60); }
   else if (k === 'zap') { const zv = vol(e[1], e[2]); Aud.tone(1500, 0.32, 'sawtooth', 0.09 * zv, 200); setTimeout(() => Aud.tone(300, 0.3, 'square', 0.06 * zv, 90), 40); }
@@ -4512,7 +4548,7 @@ function handleEvent(e) {
     if (!isTouch) feedAdd((dp ? dp.name : 'Someone') + ' was destroyed' + (e[2] >= 0 ? ' by a ' + ETYPE_IDS[e[2]] : ''), dp ? dp.color : '#ff9a3d');
   }
   else if (k === 'dmg') { const op = V.players.get(e[5]); addDmg(e[1], e[2], e[3], e[4], op ? op.color : '#ffffff'); hitReact(e, op); }
-  else if (k === 'cannon') { if (e[3] !== myId) { const cv = vol(e[1], e[2]); if (e[3] >= 0) Aud.cannon(cv); else Aud.enemyShot(e[4] === undefined ? 0 : e[4], cv); } }
+  else if (k === 'cannon') { if (e[3] >= 0) muzzleT.set(e[3], { t: now(), k: 1.6 }); if (e[3] !== myId) { const cv = vol(e[1], e[2]); if (e[3] >= 0) Aud.cannon(cv); else Aud.enemyShot(e[4] === undefined ? 0 : e[4], cv); } }
   else if (k === 'boom') { if (!e[8]) spawnBoom(e[1], e[2], e[3], e[4], e[5], e[7]); if (!e[7]) floorRipple(e[1], e[2], -clamp(e[4] || 1, 0.4, 1.2)); e[6] ? Aud.bulletTick(vol(e[1], e[2])) : Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
   else if (k === 'esh') { const ee = V.enemies.get(e[1]); if (ee) ee.shT = now(); const sv = vol(e[2], e[3]); spawnBoom(e[2], e[3], 1, e[4] ? 1.3 : 0.4, '#6f9bff'); if (e[4]) { Aud.fx('sawtooth', 700, 90, 0.6, 0.3 * sv); Aud.fxNoise(0.5, 0.25 * sv, 'bandpass', 1800, 4000, 1); } else Aud.fx('sine', 1200, 700, 0.12, 0.12 * sv); }
   else if (k === 'bdie') {
@@ -7020,6 +7056,7 @@ function localUpdate(dt, t) {
       shot = true;
     }
     if (shot) {
+      muzzleT.set(myId, { t: now(), k: rapidNow ? 0.9 : 1.6 });
       if (rapidNow) Aud.rapidShot(1);
       else {
         shake = Math.max(shake, 0.35);
