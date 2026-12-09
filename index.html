@@ -6504,16 +6504,22 @@ function hostBuy(p, k) {
   p.queue.push(it.k);
   emit(['bought', p.id, it.k]);
 }
+function pickBlocked(p, pk) {
+  if (!p || !p.alive) return false;
+  if (p.foot) return true;
+  if (pk.type === 6 && (p.ride >= 0 || p.bike)) return true;
+  if (pk.type === 6 && (V.drones.get(p.id) || { ammo: 0 }).ammo >= C.DRONE_AMMO) return true;
+  if (pk.type === 7 && V.air.has(p.id)) return true;
+  if (pk.type === 0) { const tp = lifeOf(p); if (tp.life >= tankMax(tp)) return true; }
+  return false;
+}
 function updatePickups(dt, t) {
   for (const [id, pk] of [...V.pickups.entries()]) {
     pk.life -= dt;
     if (pk.life <= 0) { V.pickups.delete(id); continue; }
     for (const p of V.players.values()) {
-      if (!p.alive || p.foot || Math.hypot(p.x - pk.x, p.z - pk.z) > C.PICK_R) continue;
-      if (pk.type === 6 && (p.ride >= 0 || p.bike)) continue;
-      if (pk.type === 6 && (V.drones.get(p.id) || { ammo: 0 }).ammo >= C.DRONE_AMMO) continue;
-      if (pk.type === 7 && V.air.has(p.id)) continue;
-      if (pk.type === 0) { const tp = lifeOf(p); if (tp.life >= tankMax(tp)) continue; tp.life = Math.min(tankMax(tp), tp.life + 50); }
+      if (!p.alive || Math.hypot(p.x - pk.x, p.z - pk.z) > C.PICK_R || pickBlocked(p, pk)) continue;
+      if (pk.type === 0) { const tp = lifeOf(p); tp.life = Math.min(tankMax(tp), tp.life + 50); }
       else if (pk.type === 1) p.rapidShots = (p.rapidShots || 0) + C.RAPID_SHOTS;
       else if (pk.type === 2) p.tripleShots = (p.tripleShots || 0) + C.TRIPLE_SHOTS;
       else if (pk.type === 3) p.shieldHp = C.SHIELD_HP;
@@ -8108,6 +8114,7 @@ function syncVisuals(dt, t) {
     }
     const sinkF = clamp(1 - (k.life === undefined ? 99 : k.life) / C.PICK_LIFE, 0, 1);
     m.position.set(k.x, 4 - 11 * sinkF, k.z);
+    m.visible = !pickBlocked(me(), k);
     m.userData.ring.position.y = groundY(k.x, k.z) + 0.1 - m.position.y;
     m.userData.core.rotation.y = t * 2.2;
     m.userData.core.position.y = 3 + Math.sin(t * 1.6 + k.id) * 1.4;
