@@ -1086,6 +1086,26 @@ const Aud = {
     this.fx('sawtooth', 120, 2000, 0.45, 0.14 * v);
     this.fxNoise(0.45, 0.2 * v, 'bandpass', 600, 6000, 2);
   },
+  beam(v = 1) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, d = 0.55;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.3 * v, t + d * 0.7);
+    g.gain.linearRampToValueAtTime(0.0001, t + d);
+    g.connect(this.sfxGain);
+    for (const [f0, m, a] of [[220, 1, 1], [220, 2, 0.35], [220, 3, 0.15], [220.88, 1, 0.5], [330, 1, 0.5], [330, 2, 0.1]]) {
+      const o = c.createOscillator(), og = c.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f0 * m, t);
+      o.frequency.exponentialRampToValueAtTime(f0 * m * 4, t + d);
+      og.gain.value = a;
+      o.connect(og);
+      og.connect(g);
+      o.start(t);
+      o.stop(t + d + 0.03);
+    }
+  },
   hitSnd(v = 1, pitch = 1, kind = 0) {
     if (!this.ctx) return;
     const f = 900 * pitch;
@@ -8701,7 +8721,7 @@ function menuShow(dt, t) {
     menuTank = buildTank(col, 1.7, true, 7);
     scene.add(menuTank);
     menuTankCol = col;
-    if (old) { startMaterialize(menuTank, col, 1.7); floorRipple(0, 0, 1.1); }
+    if (old) { startMaterialize(menuTank, col, 1.7); floorRipple(0, 0, 1.1); Aud.beam(1); }
     if (!menuRing) {
       menuRing = new THREE.Group();
       const m1 = new THREE.Mesh(new THREE.RingGeometry(10.2, 10.7, 64).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.75, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
