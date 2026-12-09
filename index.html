@@ -5480,7 +5480,7 @@ function stepDisc(p, dt, t) {
   const ox = p.dx, oz = p.dz;
   p.dx += p.dvx * sp * dt; p.dz += p.dvz * sp * dt;
   p.dtm += dt;
-  if (p.ds === 1) p.dy = Math.min(16, p.dy + p.dvy * dt);
+  if (p.ds === 1) p.dy = Math.min(46, p.dy + p.dvy * dt);
   else {
     const hd = Math.max(0.5, Math.hypot(p.x - p.dx, p.z - p.dz));
     p.dy += (1.1 + (p.y || 0) - p.dy) * Math.min(1, sp * dt / hd);
@@ -5490,7 +5490,7 @@ function stepDisc(p, dt, t) {
   if (dob && p.dy < (dob.k ? slopeH(dob, p.dx, p.dz) : dob.h)) { p.ds = 2; emit(['spark', p.dx, p.dz, dob.c]); return; }
   for (const e of V.enemies.values()) {
     if (p.dhit.has(e.id)) continue;
-    if (ETYPES[e.type].fly ? Math.abs(p.dy - flyH(e)) > 5 : p.dy > (e.type === 'boss' ? 12 + (e.y || 0) : 4) + (p.y || 0)) continue;
+    if (ETYPES[e.type].fly ? Math.abs(p.dy - flyH(e)) > 8 : p.dy > (e.type === 'boss' ? 12 + (e.y || 0) : 4) + (p.y || 0)) continue;
     const r = (ETYPES[e.type].hit || C.HIT_R * e.sc) + 0.8;
     if (segDist(e.x, e.z, ox, oz, p.dx, p.dz) < r) {
       p.dhit.add(e.id);
