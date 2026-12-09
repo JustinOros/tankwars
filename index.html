@@ -9068,7 +9068,7 @@ function djUpdate(t) {
   const kk = mode === 'game' ? 1 : 2.6;
   if (kk !== djK) { djK = kk; for (const [m, o] of djBase) m.opacity = Math.min(1, o * kk); }
   const dsc = mode === 'game' ? 12 : 10;
-  const dy = mode === 'game' ? camera.position.y + 6 : 6;
+  const dy = mode === 'game' ? camera.position.y + 16 : 6;
   djGroup.position.set(camera.position.x + djV.x / l * D, dy, camera.position.z + djV.z / l * D);
   djGroup.lookAt(camera.position.x, dy, camera.position.z);
   djGroup.scale.setScalar(dsc);
