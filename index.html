@@ -9042,7 +9042,8 @@ void main() {
 const djV = new THREE.Vector3();
 function djUpdate(t) {
   if (!settings.bgfx) { djGroup.visible = false; if (auroraMesh) auroraMesh.visible = false; if (starMesh) starMesh.visible = false; return; }
-  djGroup.visible = true;
+  const showDj = !Aud.muted && settings.music > 0;
+  djGroup.visible = showDj;
   djInit();
   if (!auroraMesh) auroraInit();
   auroraMesh.visible = true;
@@ -9051,6 +9052,7 @@ function djUpdate(t) {
   auroraMesh.material.uniforms.uT.value = t;
   starMesh.position.copy(camera.position);
   starMesh.material.uniforms.uT.value = t;
+  if (!showDj) return;
   camera.getWorldDirection(djV);
   const l = Math.hypot(djV.x, djV.z) || 1, D = 330;
   djGroup.position.set(camera.position.x + djV.x / l * D, 30, camera.position.z + djV.z / l * D);
