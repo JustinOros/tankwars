@@ -3084,14 +3084,17 @@ function buildWhips(g, accent) {
     const glowM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
     const wg = new THREE.Group();
     wg.position.set(side * 0.85, 1.35, 1.9);
+    const bp = new THREE.Group();
+    bp.position.y = 0.5;
+    bp.rotation.z = -Math.atan(side * 0.17);
     const base = new THREE.Mesh(baseGeo, baseM);
-    base.position.y = 0.25;
+    base.position.y = -0.25;
     const ring = new THREE.Mesh(ringGeo2, ringM);
     ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.5;
-    wg.add(base, ring);
+    bp.add(base, ring);
+    wg.add(bp);
     g.add(wg);
-    return { side, g: wg, k1, k2, z1: 0, vz1: 0, z2: 0, vz2: 0, x1: 0, vx1: 0, x2: 0, vx2: 0, meshes: [], on: null, rest: false, darkM, coreM, glowM, ringM, shown: true };
+    return { bp, side, g: wg, k1, k2, z1: 0, vz1: 0, z2: 0, vz2: 0, x1: 0, vx1: 0, x2: 0, vx2: 0, meshes: [], on: null, rest: false, darkM, coreM, glowM, ringM, shown: true };
   };
   g.userData.whips = { list: [mk(-1, 56, 640), mk(-0.33, 60, 680), mk(0.33, 62, 700), mk(1, 64, 720)], v: 0, af: 0, om: 0, lx: null, lz: 0, ly: 0, pv: 0, cfg: '' };
   configWhips(g, [accent]);
@@ -3114,6 +3117,7 @@ function configWhips(m, cols) {
   for (const [idx, side, col] of slots) {
     const w = W.list[idx], acc = new THREE.Color(col);
     w.shown = true; w.g.visible = true; w.side = side;
+    w.bp.rotation.z = -Math.atan(side * 0.17);
     w.g.position.x = side * 0.85;
     w.ringM.color.copy(acc).multiplyScalar(nf);
     w.coreM.color.copy(acc).lerp(new THREE.Color(1, 1, 1), 0.55).multiplyScalar(2.2 * nf);
