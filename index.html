@@ -6096,6 +6096,7 @@ function hostBuy(p, k) {
   if ((p.bank || 0) < it.cost) { emit(['nobuy', p.id, 0]); return; }
   if (!p.queue) p.queue = [];
   if (it.k === 'shield' && p.queue.includes('shield')) { emit(['nobuy', p.id, 2]); return; }
+  if (it.k === 'drone' && (V.drones.get(p.id) || { ammo: 0 }).ammo >= C.DRONE_AMMO) { emit(['nobuy', p.id, 2]); return; }
   if (it.k === 'air' && (V.air.has(p.id) || p.queue.includes('air'))) { emit(['nobuy', p.id, 2]); return; }
   p.bank -= it.cost;
   p.queue.push(it.k);
@@ -6108,6 +6109,7 @@ function updatePickups(dt, t) {
     for (const p of V.players.values()) {
       if (!p.alive || p.foot || Math.hypot(p.x - pk.x, p.z - pk.z) > C.PICK_R) continue;
       if (pk.type === 6 && (p.ride >= 0 || p.bike)) continue;
+      if (pk.type === 6 && (V.drones.get(p.id) || { ammo: 0 }).ammo >= C.DRONE_AMMO) continue;
       if (pk.type === 7 && V.air.has(p.id)) continue;
       if (pk.type === 0) { const tp = lifeOf(p); if (tp.life >= tankMax(tp)) continue; tp.life = Math.min(tankMax(tp), tp.life + 50); }
       else if (pk.type === 1) p.rapidShots = (p.rapidShots || 0) + C.RAPID_SHOTS;
