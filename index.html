@@ -265,7 +265,6 @@ const COLORS = ['#00e5ff', '#3dff7a', '#c6ff3d', '#ff4fd8', '#b24dff', '#4a7bff'
 const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, FOOT_VIS: 0.79, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 9, FOOT_CAM_H: 3.2, ENTER_R: 3.4, REV_R: 7, REV_T: 3, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.25, RADIUS: 4, SHELL_V: 100, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 30, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 3.6, WALL_DRAIN: 1, RAPID_SHOTS: 40, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 150, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, DRONE_AMMO: 1000, DRONE_CD: 0.1, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
 
 const BUST_R = 12, BUST_N = 10;
-const BUSTPU = { key: 'bust', label: 'TANK BUSTERS', color: '#ff5a2d' };
 const ETYPES = {
   grunt: { id: 0, hp: 1, speed: 2, cd: 2, dmg: 25, sc: 1.6, color: '#ff7a00', sv: 60, range: 50, pts: 100, turn: 90, detect: 100 },
   scout: { id: 1, hp: 1, speed: 11, cd: 2.6, dmg: 15, sc: 1.2, color: '#ffb000', sv: 70, range: 80, pts: 150, turn: 140, detect: 200 },
@@ -280,6 +279,7 @@ const ETYPES = {
 };
 const ETYPE_IDS = ['grunt', 'scout', 'heavy', 'arty', 'boss', 'flyer', 'drone', 'turret', 'snitch', 'hound'];
 const FLY_Y = 36, DRONE_Y = 18, SNITCH_Y = 27;
+const AIR_ID = 10000, AIR_HP = 500, AIR_SPD = 40, AIR_CD = 0.09, AIR_R = 55, AIR_RANGE = 170;
 const flyH = e => (e.type === 'drone' ? DRONE_Y : e.type === 'snitch' ? (e.alt || SNITCH_Y) : FLY_Y);
 const PU = [
   { key: 'hp', label: 'HEALTH', color: '#3dff7a' },
@@ -289,7 +289,7 @@ const PU = [
   { key: 'nitro', label: 'NITROUS', color: '#ff2bd6' },
   { key: 'heat', label: 'HEAT SYNC', color: '#ff7a1a', shots: true },
   { key: 'drone', label: 'WINGMAN DRONE', color: '#7dffb0', shots: true },
-  { key: 'bust', label: 'TANK BUSTERS', color: '#ff5a2d' }
+  { key: 'air', label: 'AIRSTRIKE', color: '#b36bff' }
 ];
 
 const store = {
@@ -3363,7 +3363,7 @@ const PU_ICONS = {
   nitro: ['M36 6L16 36h14l-4 22 22-32H34z'],
   heat: ['M14 32a18 18 0 1 0 36 0a18 18 0 1 0 -36 0', 'M25 32a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M32 6v14M32 44v14M6 32h14M44 32h14'],
   flare: ['M37.0 22.0L45.0 22.0M50.0 22.0L50.1 22.0M35.5 25.5L41.2 31.2M44.7 34.7L44.8 34.7M32.0 27.0L32.0 35.0M32.0 40.0L32.1 40.0M28.5 25.5L22.8 31.2M19.3 34.7L19.4 34.7M27.0 22.0L19.0 22.0M14.0 22.0L14.1 22.0M28.5 18.5L22.8 12.8M19.3 9.3L19.4 9.3M32.0 17.0L32.0 9.0M32.0 4.0L32.1 4.0M35.5 18.5L41.2 12.8M44.7 9.3L44.8 9.3M32 38v6M32 49v4M32 58v2'],
-  bust: ['M26 6H38V24L32 34L26 24Z', 'M26 14H38', 'M8 50A24 8 0 1 0 56 50A24 8 0 1 0 8 50Z', 'M18 50A14 4.5 0 1 0 46 50A14 4.5 0 1 0 18 50Z'],
+  air: ['M32 8L60 38V43L50 52L44 46L38 57L32 60L26 57L20 46L14 52L4 43V38Z'],
   drone: ['M28 25h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3z', 'M25 25L14 14M39 25l11-11M25 39L14 50M39 39l11 11', 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M46 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M4 53a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M46 53a7 7 0 1 0 14 0a7 7 0 1 0 -14 0']
 };
 const puIconUrl = {};
@@ -3396,6 +3396,7 @@ function puIcon(key, color) {
 const pickRingGeo = new THREE.RingGeometry(1.5, 1.8, 24).rotateX(-PI / 2);
 const pickMeshes = new Map();
 const droneMeshes = new Map();
+const airMeshes = new Map();
 
 let circ = null;
 let obs = [];
@@ -3725,7 +3726,7 @@ function obsHit(x, z, r, flat) {
   return null;
 }
 
-const V = { players: new Map(), enemies: new Map(), shells: new Map(), pickups: new Map(), drones: new Map(), wave: 1, cleared: 0 };
+const V = { players: new Map(), enemies: new Map(), shells: new Map(), pickups: new Map(), drones: new Map(), air: new Map(), wave: 1, cleared: 0 };
 let mode = 'menu';
 let lastSq = 0, myPing = 0, linkRelay = false, pingAcc = 0, pingN = 0, stSq = 0, ghostN = 0;
 let isHost = false, myId = 0, peer = null, conn = null, G = null, lobbyCode = '';
@@ -3751,6 +3752,8 @@ function clearScene() {
   for (const m of pickMeshes.values()) scene.remove(m);
   for (const m of droneMeshes.values()) scene.remove(m);
   droneMeshes.clear();
+  for (const m of airMeshes.values()) scene.remove(m);
+  airMeshes.clear();
   for (const f of fx) { for (const p of f.parts) scene.remove(p.m); scene.remove(f.ring); }
   for (const t of trails.values()) { scene.remove(t.mesh); t.geo.dispose(); t.mesh.material.dispose(); }
   for (const w of walls.values()) { scene.remove(w.mesh); w.geo.dispose(); w.mesh.material.dispose(); }
@@ -3762,7 +3765,7 @@ function clearScene() {
 
 function resetState() {
   hideStats();
-  V.players.clear(); V.enemies.clear(); snFled.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear();
+  V.players.clear(); V.enemies.clear(); snFled.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear(); V.air.clear();
   V.wave = 1; V.cleared = 0; V.inter = false; interShown = false; waveMax = 0; lastWaveSeen = -1; gridReset = false; gridP = 0; farP = 0; gridDone = false;
   conns.clear();
   started = false;
@@ -4310,6 +4313,15 @@ function applySnap(m) {
     d.gt = a[6] ? { x: a[7], y: a[8], z: a[9] } : null;
   }
   for (const id of [...V.drones.keys()]) if (!dset.has(id)) V.drones.delete(id);
+  const aset = new Set();
+  for (const a of m.ar || []) {
+    aset.add(a[0]);
+    let d = V.air.get(a[0]);
+    if (!d) { d = { id: AIR_ID + a[0], own: a[0], x: a[1], z: a[2], yaw: a[3] }; V.air.set(a[0], d); }
+    d.nx = a[1]; d.nz = a[2]; d.nyaw = a[3]; d.pct = a[4];
+    d.gt = a[5] ? { x: a[6], y: a[7], z: a[8] } : null;
+  }
+  for (const id of [...V.air.keys()]) if (!aset.has(id)) V.air.delete(id);
   for (const e of m.ev) handleEvent(e);
 }
 
@@ -4721,7 +4733,7 @@ function startGameHost() {
   G.seed = Math.floor(Math.random() * 1e9) + 1;
   G.deadObs = [];
   genObstacles(G.seed);
-  V.enemies.clear(); snFled.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear();
+  V.enemies.clear(); snFled.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear(); V.air.clear();
   const list = [...V.players.values()];
   list.forEach(p => { p.kills = 0; p.deaths = 0; p.score = 0; p.bank = 0; p.queue = []; p.combo = 0; p.wk = 0; });
   clusterSpawn(list, 0, 0);
@@ -4737,7 +4749,7 @@ function respawnPlayer(p, t) {
     revive(p);
     p.drq = 0;
   } else {
-    V.enemies.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear();
+    V.enemies.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear(); V.air.clear();
     G.betweenUntil = 0; G.interAt = 0; G.inter = false; G.waveActive = false;
     p.drq = 0;
     clusterSpawn([p], 0, 0);
@@ -5127,7 +5139,6 @@ function hostFire(p, t) {
   if (p.rapidShots > 0) p.rapidShots--;
   if (p.tripleShots > 0) p.tripleShots--;
   if (p.homeShots > 0) p.homeShots--;
-  if ((p.busters || 0) > 0) hostBuster(p, t);
   emit(['cannon', p.x, p.z, p.id]);
   return true;
 }
@@ -5662,6 +5673,7 @@ function updateEnemies(dt) {
     let best = null, bd = 1e9;
     for (const p of al) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (d > 8 && isJammed(p, tnow)) continue; if (d < bd) { bd = d; best = p; } }
     if (e.snT > tnow && !T.snitch) { const sp = V.players.get(e.snP); if (sp && sp.alive && !sp.spec) { best = sp; bd = Math.hypot(sp.x - e.x, sp.z - e.z); } }
+    if (V.air.size && !T.hound && !T.snitch && e.type !== 'boss') for (const a of V.air.values()) { const d = Math.hypot(a.x - e.x, a.z - e.z); if (d < bd) { bd = d; best = a; } }
     e.cd -= dt;
     if (e.dying !== undefined) { if (tnow - e.dying >= 4.8) finishBoss(e); continue; }
     if (T.snitch) { updateSnitch(e, T, dt, al, tnow); continue; }
@@ -6020,6 +6032,10 @@ function updateShells(dt, t) {
             break;
           }
         }
+        if (!gone) for (const a of V.air.values()) {
+          if (Math.abs(s.y - FLY_Y) > 6) continue;
+          if (segDist(a.x, a.z, ox, oz, s.x, s.z) < 4.5) { gone = true; airHit(a, s.dmg || 5); break; }
+        }
       }
     }
     s.life -= dt;
@@ -6033,7 +6049,7 @@ const SHOP = [
   { k: 'triple', t: 2, name: '3 Shot', info: 'extra triple shots', cost: 30000 },
   { k: 'nitro', t: 4, name: 'Nitro', info: 'extra boost time', cost: 35000 },
   { k: 'home', t: 5, name: 'Homing', info: 'extra homing shots', cost: 40000 },
-  { k: 'bust', t: 7, name: 'Tank Busters', info: '10 huge blast lobs, fired with your shots', cost: 45000 },
+  { k: 'air', t: 7, name: 'Airstrike', info: 'friendly flyer hunts enemies until destroyed', cost: 45000 },
   { k: 'drone', t: 6, name: 'Wingman Drone', info: 'helper drone with extra ammo', cost: 45000 },
   { k: 'shield', t: 3, name: 'Shield', info: 'full shield', cost: 50000 }
 ];
@@ -6050,7 +6066,7 @@ function applyQueue(p) {
     else if (k === 'home') p.homeShots = (p.homeShots || 0) + C.HOME_SHOTS;
     else if (k === 'shield') p.shieldHp = C.SHIELD_HP;
     else if (k === 'flare') p.flares = Math.min(12, (p.flares || 0) + 3);
-    else if (k === 'bust') p.busters = (p.busters || 0) + BUST_N;
+    else if (k === 'air') hostAir(p);
     else if (k === 'drone') { p.drq = 1; giveDrone(p); }
   }
   if ((p.queue || []).length) emit(['qapp', p.id]);
@@ -6065,6 +6081,7 @@ function hostBuy(p, k) {
   if ((p.bank || 0) < it.cost) { emit(['nobuy', p.id, 0]); return; }
   if (!p.queue) p.queue = [];
   if (it.k === 'shield' && p.queue.includes('shield')) { emit(['nobuy', p.id, 2]); return; }
+  if (it.k === 'air' && (V.air.has(p.id) || p.queue.includes('air'))) { emit(['nobuy', p.id, 2]); return; }
   p.bank -= it.cost;
   p.queue.push(it.k);
   emit(['bought', p.id, it.k]);
@@ -6076,12 +6093,13 @@ function updatePickups(dt, t) {
     for (const p of V.players.values()) {
       if (!p.alive || p.foot || Math.hypot(p.x - pk.x, p.z - pk.z) > C.PICK_R) continue;
       if (pk.type === 6 && (p.ride >= 0 || p.bike)) continue;
+      if (pk.type === 7 && V.air.has(p.id)) continue;
       if (pk.type === 0) { const tp = lifeOf(p); if (tp.life >= tankMax(tp)) continue; tp.life = Math.min(tankMax(tp), tp.life + 50); }
       else if (pk.type === 1) p.rapidShots = (p.rapidShots || 0) + C.RAPID_SHOTS;
       else if (pk.type === 2) p.tripleShots = (p.tripleShots || 0) + C.TRIPLE_SHOTS;
       else if (pk.type === 3) p.shieldHp = C.SHIELD_HP;
       else if (pk.type === 4) p.nitroFuel = (p.nitroFuel || 0) + C.NITRO_TIME;
-      else if (pk.type === 7) p.busters = (p.busters || 0) + BUST_N;
+      else if (pk.type === 7) hostAir(p);
       else if (pk.type === 6) {
         const f = fwd(p.yaw), od = V.drones.get(p.id);
         if (od) od.ammo += C.DRONE_AMMO;
@@ -6095,6 +6113,61 @@ function updatePickups(dt, t) {
   }
 }
 
+function hostAir(p) {
+  if (V.air.has(p.id)) return false;
+  const ang = rand(0, 2 * PI), rr = 230;
+  const x = p.x + Math.cos(ang) * rr, z = p.z + Math.sin(ang) * rr;
+  V.air.set(p.id, { id: AIR_ID + p.id, own: p.id, x, z, yaw: headingTo(p.x - x, p.z - z), y: FLY_Y - C.SHELL_Y, hp: AIR_HP, maxhp: AIR_HP, alive: true, foot: false, bike: false, ride: -1, spec: false, ds: 0, crouch: false, cd: 0.5, nb: 0, pass: 0, gt: null });
+  return true;
+}
+function airPct(a) {
+  return a.pct !== undefined ? a.pct : Math.max(1, Math.ceil(a.hp / a.maxhp * 100));
+}
+function airHit(a, dmg) {
+  a.hp -= dmg;
+  emit(['spark', a.x, a.z]);
+  if (a.hp <= 0) {
+    const o = V.players.get(a.own);
+    emit(['dz', a.x, a.z, o ? o.color : '#00e5ff', 1.4, FLY_Y]);
+    V.air.delete(a.own);
+  }
+}
+function updateAir(dt, t) {
+  for (const [id, a] of [...V.air.entries()]) {
+    const own = V.players.get(id);
+    if (own) { a.cx = own.x; a.cz = own.z; }
+    if (a.cx === undefined) { a.cx = a.x; a.cz = a.z; }
+    const th = Math.atan2(a.z - a.cz, a.x - a.cx) + 0.5;
+    const want = headingTo(a.cx + Math.cos(th) * AIR_R - a.x, a.cz + Math.sin(th) * AIR_R - a.z);
+    const step = 120 * DEG * dt;
+    a.yaw += clamp(normA(want - a.yaw), -step, step);
+    const f = fwd(a.yaw);
+    a.x += f[0] * AIR_SPD * dt; a.z += f[1] * AIR_SPD * dt;
+    a.cd -= dt;
+    a.gt = null;
+    let tg = null, bd = AIR_RANGE;
+    for (const e of V.enemies.values()) {
+      if (e.dying !== undefined) continue;
+      const d = Math.hypot(e.x - a.x, e.z - a.z);
+      if (d < bd) { bd = d; tg = e; }
+    }
+    if (tg) {
+      const gy = tg.fly ? flyH(tg) : (tg.y || 0) + 1.4;
+      const dx = tg.x - a.x, dy = gy - FLY_Y, dz = tg.z - a.z, dl = Math.hypot(dx, dy, dz) || 1;
+      a.gt = { x: tg.x, y: gy, z: tg.z };
+      if (a.cd <= 0) {
+        a.cd = AIR_CD;
+        a.nb++;
+        if (a.nb >= 14) { a.nb = 0; a.cd = 0.7; }
+        const r = [Math.cos(a.yaw), -Math.sin(a.yaw)], w = (a.nb % 2 ? 1 : -1) * 1.8;
+        const sp = C.MG_SPEED * 2, sx = rand(-0.015, 0.015), sz = rand(-0.015, 0.015);
+        const sid = G.nextSid++;
+        V.shells.set(sid, { id: sid, x: a.x + r[0] * w, y: FLY_Y, z: a.z + r[1] * w, vx: (dx / dl + sx) * sp, vy: dy / dl * sp, vz: (dz / dl + sz) * sp, life: 1.5, own: id, et: -1, dmg: 0, pw: 0.4, mg: 1 });
+        emit(['dg', a.x, a.z, id]);
+      }
+    }
+  }
+}
 function updateDrones(dt, t) {
   for (const [id, d] of [...V.drones.entries()]) {
     const p = V.players.get(id);
@@ -6226,6 +6299,7 @@ function hostStep(dt, t) {
   updateShells(dt, t);
   updatePickups(dt, t);
   updateDrones(dt, t);
+  updateAir(dt, t);
   if (G.waveActive && V.enemies.size === 0) {
     G.waveActive = false;
     let top = null;
@@ -6249,11 +6323,13 @@ function sendSnap() {
   const bw = [];
   for (const p of V.players.values()) if (p.wf) bw.push([p.id, p.wf]);
   G.sq = (G.sq || 0) + 1;
+  const ar = [];
+  for (const a of V.air.values()) ar.push([a.own, r2(a.x), r2(a.z), r2(a.yaw), airPct(a), a.gt ? 1 : 0, a.gt ? r2(a.gt.x) : 0, a.gt ? r2(a.gt.y) : 0, a.gt ? r2(a.gt.z) : 0]);
   const dr = [];
   for (const d of V.drones.values()) dr.push([d.id, r2(d.x), r2(d.y), r2(d.z), r2(d.yaw), d.ammo, d.gt ? 1 : 0, d.gt ? r2(d.gt.x) : 0, d.gt ? r2(d.gt.y) : 0, d.gt ? r2(d.gt.z) : 0]);
   const rd = [];
   for (const p of V.players.values()) if (p.rdy) rd.push(p.id);
-  const m = { t: 's', sq: G.sq, w: G.wave, c: G.cleared, pl, en, sh, pk, bw, dr, it: G.inter ? 1 : 0, rd, ev: G.ev };
+  const m = { t: 's', sq: G.sq, w: G.wave, c: G.cleared, pl, en, sh, pk, bw, dr, ar, it: G.inter ? 1 : 0, rd, ev: G.ev };
   for (const c of conns.values()) if (c.open) c.send(m);
   G.ev = [];
 }
@@ -7593,6 +7669,26 @@ function syncVisuals(dt, t) {
     aimDroneGun(m, d.gt || null, dt);
   }
   for (const [id, m] of [...droneMeshes.entries()]) if (!V.drones.has(id)) { scene.remove(m); droneMeshes.delete(id); }
+  for (const d of V.air.values()) {
+    if (d.nx !== undefined) {
+      const k2 = Math.min(1, dt * 12);
+      d.x += (d.nx - d.x) * k2; d.z += (d.nz - d.z) * k2;
+      d.yaw += normA(d.nyaw - d.yaw) * k2;
+    }
+    let m = airMeshes.get(d.own);
+    if (!m) {
+      const ow = V.players.get(d.own);
+      m = buildFlyer(ow ? ow.color : '#00e5ff', ETYPES.flyer.sc);
+      for (const mt of m.userData.mats) { mt.transparent = true; mt.opacity = 1; }
+      scene.add(m);
+      airMeshes.set(d.own, m);
+    }
+    m.position.set(d.x, Math.sin(t * 1.4 + d.own) * 0.6 - FLY_Y * (m.scale.y - 1), d.z);
+    m.rotation.y = d.yaw;
+    updateFlyerLights(m, t, d.own, dt);
+    aimDroneGun(m, d.gt || null, dt);
+  }
+  for (const [id, m] of [...airMeshes.entries()]) if (!V.air.has(id)) { scene.remove(m); airMeshes.delete(id); }
   updateFx(dt);
   updateBossBeams();
   updateDerez(dt);
@@ -7818,7 +7914,7 @@ function updateHud(dt) {
   if (p.nitroRem > 0) pus.push([PU[4], p.nitroRem]);
   if (p.homeRem > 0) pus.push([PU[5], p.homeRem]);
   { const md = V.drones.get(myId); if (md && md.ammo > 0) pus.push([PU[6], md.ammo]); }
-  if ((p.busters | 0) > 0 && p.alive && !p.spec && !p.foot && !p.bike && p.ride < 0) pus.push([BUSTPU, p.busters]);
+  { const ma = V.air.get(myId); if (ma) pus.push([PU[7], airPct(ma)]); }
   const key = pus.map(a => a[0].key + Math.ceil(a[1])).join(',');
   if ($('pus').dataset.k !== key) {
     $('pus').dataset.k = key;
@@ -7832,7 +7928,7 @@ function updateHud(dt) {
       const im = document.createElement('img');
       im.src = puIconURL(a[0].key, a[0].color);
       const nt = document.createElement('b');
-      nt.textContent = a[0].shots || a[0].key === 'shield' || a[0].key === 'bust' ? String(cn) : cn + 's';
+      nt.textContent = a[0].key === 'air' ? cn + '%' : a[0].shots || a[0].key === 'shield' ? String(cn) : cn + 's';
       s.append(im, nt);
       $('pus').appendChild(s);
     }
