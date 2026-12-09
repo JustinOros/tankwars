@@ -2684,7 +2684,7 @@ function buildRunner(color, vis) {
   baton.position.set(-0.3, 0.65, 0.3);
   baton.rotation.z = -0.5;
   torso.add(baton);
-  g.userData = { torso, head, elbows, baton, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], kneeL: knees[0], kneeR: knees[1], back, hand, shield, shRing, pelvis, pelY: hipY, torY: hipY + 0.14, crK: 0, airK: 0, blkK: 0, flash: 0, thr: 9, cat: 9, lds: -1, lt: 0, lx: 0, lz: 0, ph: 0, amp: 0, init: false };
+  g.userData = { glowM, glowC: glowM.color.clone(), torso, head, elbows, baton, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], kneeL: knees[0], kneeR: knees[1], back, hand, shield, shRing, pelvis, pelY: hipY, torY: hipY + 0.14, crK: 0, airK: 0, blkK: 0, flash: 0, thr: 9, cat: 9, lds: -1, lt: 0, lx: 0, lz: 0, ph: 0, amp: 0, init: false };
   return g;
 }
 const MG_SLOTS = [[[0, 0.4]], [[-0.5, 0.4], [0.5, 0.4]], [[-0.55, 0.5], [0.55, 0.5], [0, -0.45]]];
@@ -7683,6 +7683,7 @@ function syncVisuals(dt, t) {
         dr.rotation.x = PI / 2;
         dr.rotation.z = 0;
         if (dr.scale.x !== 1) dr.scale.setScalar(1);
+        { const vph = t % 1.8, ud2 = dr.userData; ud2.glowM.color.copy(ud2.glowC).multiplyScalar(vph < 0.18 || (vph >= 0.36 && vph < 0.54) || (vph >= 0.72 && vph < 0.9) ? 1 : 0.05); }
       } else if (m) { m.visible = false; m.userData.wasAlive = false; }
       const lb = labels.get(q.id); if (lb) lb.style.display = 'none'; continue;
     }
