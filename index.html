@@ -3664,6 +3664,7 @@ function tronUpdate(dt, t) {
     for (const tw of towers.children) tw.material.color.copy(badC).lerp(goodC, gk(Math.hypot(towers.position.x + tw.position.x, towers.position.z + tw.position.z)));
   }
   else { beam.material.color.setHex(0x00e5ff); towerMats.forEach((tm, i) => tm.color.setHex(i % 4 === 0 ? 0xff7a00 : 0x00c8ff)); }
+  if (mode !== 'game') { beam.material.color.copy(goodC); for (const tw of towers.children) tw.material.color.copy(goodC); }
   if (circ) {
     circ.lines.material.color.setScalar(0.55 + 0.45 * Math.sin(t * 2.1));
     const pa = circ.pts.geometry.attributes.position.array;
