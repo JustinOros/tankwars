@@ -262,7 +262,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#c6ff3d', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
-const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, FOOT_VIS: 0.79, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 9, FOOT_CAM_H: 3.2, ENTER_R: 3.4, REV_R: 7, REV_T: 3, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.25, RADIUS: 4, SHELL_V: 200, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 30, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 3.6, WALL_DRAIN: 1, RAPID_SHOTS: 40, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 150, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, DRONE_AMMO: 1000, DRONE_CD: 0.1, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
+const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, FOOT_VIS: 0.79, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 9, FOOT_CAM_H: 3.2, ENTER_R: 3.4, REV_R: 7, REV_T: 3, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.05, RADIUS: 4, SHELL_V: 200, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 30, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 3.6, WALL_DRAIN: 1, RAPID_SHOTS: 200, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 150, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, DRONE_AMMO: 1000, DRONE_CD: 0.1, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
 
 const BUST_R = 12, BUST_N = 10;
 const ETYPES = {
@@ -4382,7 +4382,7 @@ function dropGhosts() {
 function ghostShell(p, t) {
   const f = fwd(p.yaw);
   const id = --ghostN;
-  V.shells.set(id, { id, x: p.x + f[0] * 3.2, y: C.SHELL_Y + (p.y || 0), z: p.z + f[1] * 3.2, vx: f[0] * C.SHELL_V, vy: Math.tan(p.fp !== undefined ? p.fp : p.pitch) * C.SHELL_V, vz: f[1] * C.SHELL_V, own: myId, et: -1, mg: 0, hm: 0, ghost: t });
+  V.shells.set(id, { id, x: p.x + f[0] * 3.2, y: C.SHELL_Y + (p.y || 0), z: p.z + f[1] * 3.2, vx: f[0] * C.SHELL_V, vy: Math.tan(p.fp !== undefined ? p.fp : p.pitch) * C.SHELL_V, vz: f[1] * C.SHELL_V, own: myId, et: -1, mg: p.rapidRem > 0.05 ? 1 : 0, hm: 0, ghost: t });
 }
 function applySnap(m) {
   if (m.sq !== undefined) {
@@ -5265,16 +5265,20 @@ function hostFire(p, t) {
   if (p.foot) return throwDisc(p);
   if (!p.alive || t < p.nextFire - 0.3) return false;
   p.nextFire = t + (p.rapidShots > 0 ? C.RAPID_CD : C.FIRE_CD);
+  const rap = p.rapidShots > 0;
   const offs = p.tripleShots > 0 ? [0, 0.12, -0.12] : [0];
   for (const o of offs) {
-    const f = fwd(p.yaw + o);
+    const f = fwd(p.yaw + o + (rap ? rand(-0.03, 0.03) : 0));
     const id = G.nextSid++;
-    V.shells.set(id, { id, x: p.x + f[0] * 3.2, y: C.SHELL_Y + (p.y || 0), z: p.z + f[1] * 3.2, vx: f[0] * C.SHELL_V, vy: Math.tan(p.fp !== undefined ? p.fp : p.pitch) * C.SHELL_V, vz: f[1] * C.SHELL_V, life: C.SHELL_LIFE, own: p.id, et: -1, dmg: 0, hm: p.homeShots > 0 ? 1 : 0 });
+    const sh = { id, x: p.x + f[0] * 3.2, y: C.SHELL_Y + (p.y || 0), z: p.z + f[1] * 3.2, vx: f[0] * C.SHELL_V, vy: (Math.tan(p.fp !== undefined ? p.fp : p.pitch) + (rap ? rand(-0.03, 0.03) : 0)) * C.SHELL_V, vz: f[1] * C.SHELL_V, life: C.SHELL_LIFE, own: p.id, et: -1, dmg: 0, hm: p.homeShots > 0 ? 1 : 0 };
+    if (rap) { sh.mg = 1; sh.pw = C.MG_PW; }
+    V.shells.set(id, sh);
   }
   if (p.rapidShots > 0) p.rapidShots--;
   if (p.tripleShots > 0) p.tripleShots--;
   if (p.homeShots > 0) p.homeShots--;
-  emit(['cannon', p.x, p.z, p.id]);
+  if (rap) emit(['mg', p.x, p.z, p.id]);
+  else emit(['cannon', p.x, p.z, p.id]);
   return true;
 }
 
@@ -7000,6 +7004,7 @@ function localUpdate(dt, t) {
     }
   } else if (wantFire && t >= p.nextFire) {
     let shot = false;
+    const rapidNow = isHost ? p.rapidShots > 0 : p.rapidRem > 0.05;
     if (isHost) shot = hostFire(p, t);
     else {
       p.nextFire = t + (p.rapidRem > 0.05 ? C.RAPID_CD : C.FIRE_CD);
@@ -7008,9 +7013,12 @@ function localUpdate(dt, t) {
       shot = true;
     }
     if (shot) {
-      shake = Math.max(shake, 0.35);
-      Aud.cannon(1);
-      setTimeout(() => Aud.play('reload', 0.8), 500);
+      if (rapidNow) Aud.tone(240, 0.045, 'square', 0.05, 110);
+      else {
+        shake = Math.max(shake, 0.35);
+        Aud.cannon(1);
+        setTimeout(() => Aud.play('reload', 0.8), 500);
+      }
     }
   }
 }
