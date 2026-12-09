@@ -8696,10 +8696,12 @@ function menuShow(dt, t) {
   mb.classList.toggle('off', !!Aud.muted);
   const col = settings.color || '#00e5ff';
   if (!menuTank || menuTankCol !== col) {
-    if (menuTank) scene.remove(menuTank);
+    const old = menuTank, oldCol = menuTankCol;
+    if (old) { scene.remove(old); spawnDerez(0, 0, oldCol || '#00e5ff', 1.7); }
     menuTank = buildTank(col, 1.7, true, 7);
     scene.add(menuTank);
     menuTankCol = col;
+    if (old) { startMaterialize(menuTank, col, 1.7); floorRipple(0, 0, 1.1); }
     if (!menuRing) {
       menuRing = new THREE.Group();
       const m1 = new THREE.Mesh(new THREE.RingGeometry(10.2, 10.7, 64).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.75, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -8724,9 +8726,8 @@ function menuShow(dt, t) {
   camera.setViewOffset(innerWidth, innerHeight, wide ? -innerWidth * 0.2 : 0, wide ? 0 : innerHeight * 0.18, innerWidth, innerHeight);
   menuRip -= dt;
   if (menuRip <= 0) { menuRip = 3.2; floorRipple(0, 0, 0.9); }
-  for (const v of floorR) if (v.w !== 0) { v.z += dt; if (v.z > 2.4) v.w = 0; }
+  tronUpdate(dt, t);
   const U = groundMat.uniforms;
-  for (let i = 0; i < 4; i++) U.uR.value[i].copy(floorR[i]);
   for (let i = 0; i < 6; i++) U.uE.value[i].set(0, 0, 0, 0);
   U.uM.value = 0; U.uP.value = 0; U.uC.value.copy(camera.position); U.uT.value = t;
   sky.material.uniforms.uM.value = 0; sky.material.uniforms.uP.value = 0;
