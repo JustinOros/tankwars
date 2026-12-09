@@ -279,7 +279,7 @@ const ETYPES = {
 };
 const ETYPE_IDS = ['grunt', 'scout', 'heavy', 'arty', 'boss', 'flyer', 'drone', 'turret', 'snitch', 'hound'];
 const FLY_Y = 36, DRONE_Y = 18, SNITCH_Y = 27;
-const AIR_ID = 10000, AIR_HP = 500, AIR_SPD = 40, AIR_CD = 0.09, AIR_R = 55, AIR_RANGE = 170;
+const AIR_ID = 10000, AIR_HP = 500, AIR_SPD = 40, AIR_R = 55, AIR_RANGE = 170;
 const flyH = e => (e.type === 'drone' ? DRONE_Y : e.type === 'snitch' ? (e.alt || SNITCH_Y) : FLY_Y);
 const PU = [
   { key: 'hp', label: 'HEALTH', color: '#3dff7a' },
@@ -5151,8 +5151,19 @@ function obUnderAny(p) {
   }
   return undefined;
 }
+function leadAir(e, tg, sv) {
+  if (!tg || tg.id < AIR_ID) return tg;
+  const f = fwd(tg.yaw);
+  let px = tg.x, pz = tg.z;
+  for (let i = 0; i < 3; i++) {
+    const tt = Math.hypot(px - e.x, pz - e.z) / sv;
+    px = tg.x + f[0] * AIR_SPD * tt; pz = tg.z + f[1] * AIR_SPD * tt;
+  }
+  return { id: tg.id, x: px, z: pz, y: tg.y, foot: false, bike: false, yaw: tg.yaw };
+}
 function enemyFire(e, T, tg) {
   const boss = e.type === 'boss';
+  tg = leadAir(e, tg, T.sv);
   if (boss) {
     const EYE = [[-0.32, 0.98], [0.32, 0.98], [-0.78, 0.88], [0.78, 0.88], [-0.5, 1.36], [0.5, 1.36], [-0.46, 0.5], [0.46, 0.5]];
     const fb = fwd(e.ty), rb = [Math.cos(e.ty), -Math.sin(e.ty)];
@@ -5174,12 +5185,12 @@ function enemyFire(e, T, tg) {
   }
   const offs = [0];
   for (const o of offs) {
-    const f = fwd(e.ty + o);
+    const f = fwd(tg && tg.id >= AIR_ID ? headingTo(tg.x - e.x, tg.z - e.z) + o : e.ty + o);
     const id = G.nextSid++;
     const mo = (boss ? 6 : 3.2) * e.sc;
     const y0 = boss ? 10 : C.SHELL_Y;
     let vy = 0, ob;
-    if ((boss || e.type === 'scout') && tg) {
+    if (tg && (boss || e.type === 'scout' || tg.id >= AIR_ID)) {
       const hd = Math.max(8, Math.hypot(tg.x - e.x, tg.z - e.z) - mo);
       vy = (C.SHELL_Y + (tg.y || 0) - y0) / hd * T.sv;
       if (!boss && (tg.y || 0) > 1) ob = obUnderAny(tg);
@@ -5206,6 +5217,7 @@ function boxUnder(p) {
   return null;
 }
 function flyerFire(e, T, tg) {
+  tg = leadAir(e, tg, T.sv);
   const dx = tg.x - e.x, dz = tg.z - e.z;
   const d = Math.max(1, Math.hypot(dx, dz));
   const px = -dz / d * 1.8, pz = dx / d * 1.8;
@@ -5220,6 +5232,7 @@ function flyerFire(e, T, tg) {
   emit(['cannon', e.x, e.z, -1, T.id]);
 }
 function droneFire(e, T, tg) {
+  tg = leadAir(e, tg, T.sv);
   const tx = tg.x + rand(-3.5, 3.5), tz = tg.z + rand(-3.5, 3.5);
   const dx = tx - e.x, dz = tz - e.z;
   const d = Math.max(1, Math.hypot(dx, dz));
@@ -5584,6 +5597,7 @@ function rocketBlast(x, z, t) {
 }
 
 function turretFire(e, T, tg) {
+  tg = leadAir(e, tg, T.sv);
   const y0 = (e.y || 0) + 1.9;
   const ty = (tg.y || 0) + (tg.foot && !tg.bike ? 1.1 : 1.7);
   const dx = tg.x - e.x, dy = ty - y0, dz = tg.z - e.z;
@@ -6035,7 +6049,7 @@ function updateShells(dt, t) {
         }
         if (!gone) for (const a of V.air.values()) {
           if (Math.abs(s.y - FLY_Y) > 6) continue;
-          if (segDist(a.x, a.z, ox, oz, s.x, s.z) < 4.5) { gone = true; airHit(a, s.dmg || 5); break; }
+          if (segDist(a.x, a.z, ox, oz, s.x, s.z) < 6) { gone = true; airHit(a, s.dmg || 5); break; }
         }
       }
     }
@@ -6154,17 +6168,19 @@ function updateAir(dt, t) {
     }
     if (tg) {
       const gy = tg.fly ? flyH(tg) : (tg.y || 0) + 1.4;
-      const dx = tg.x - a.x, dy = gy - FLY_Y, dz = tg.z - a.z, dl = Math.hypot(dx, dy, dz) || 1;
       a.gt = { x: tg.x, y: gy, z: tg.z };
       if (a.cd <= 0) {
-        a.cd = AIR_CD;
-        a.nb++;
-        if (a.nb >= 14) { a.nb = 0; a.cd = 0.7; }
-        const r = [Math.cos(a.yaw), -Math.sin(a.yaw)], w = (a.nb % 2 ? 1 : -1) * 1.8;
-        const sp = C.MG_SPEED * 2, sx = rand(-0.015, 0.015), sz = rand(-0.015, 0.015);
-        const sid = G.nextSid++;
-        V.shells.set(sid, { id: sid, x: a.x + r[0] * w, y: FLY_Y, z: a.z + r[1] * w, vx: (dx / dl + sx) * sp, vy: dy / dl * sp, vz: (dz / dl + sz) * sp, life: 1.5, own: id, et: -1, dmg: 0, pw: 0.4, mg: 1 });
-        emit(['dg', a.x, a.z, id]);
+        const FT = ETYPES.flyer;
+        a.cd = FT.cd;
+        const hd = Math.max(1, Math.hypot(tg.x - a.x, tg.z - a.z));
+        const px = -(tg.z - a.z) / hd * 1.8, pz = (tg.x - a.x) / hd * 1.8;
+        for (const sd of [-1, 1]) {
+          const sx = a.x + px * sd, sz = a.z + pz * sd;
+          const ex = tg.x - sx, ez = tg.z - sz, ed = Math.max(1, Math.hypot(ex, ez));
+          const sid = G.nextSid++;
+          V.shells.set(sid, { id: sid, x: sx, y: FLY_Y, z: sz, vx: ex / ed * FT.sv, vy: (gy - FLY_Y) * FT.sv / ed, vz: ez / ed * FT.sv, life: C.SHELL_LIFE, own: id, et: 0, dmg: 0 });
+        }
+        emit(['cannon', a.x, a.z, id]);
       }
     }
   }
