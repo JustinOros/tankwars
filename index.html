@@ -5007,7 +5007,7 @@ function vol(x, z) {
 function handleEvent(e) {
   const k = e[0];
   if (k === 'swap') { const sq = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.35, sq ? sq.color : undefined); Aud.tone(260, 0.18, 'sawtooth', 0.1 * vol(e[2], e[3]), 760); }
-  else if (k === 'bike') { const ibq = V.players.get(e[1]); if (ibq) { if (e[4]) { ibq.bkT0 = now(); ibq.bkS = [e[2], e[3]]; ibq.bkD = e[5] || 0; ibq.bkYaw = e[6] || 0; ibq.dsT0 = 0; } else { ibq.bkT0 = 0; if (e[7]) { ibq.dsT0 = now(); ibq.dsS = [e[2], e[3]]; ibq.dsYaw = e[6] || 0; } else ibq.dsT0 = 0; } } if (e[1] === myId && e[4]) rumble(220, 0.4, 0.3); const bv = vol(e[2], e[3]); const bs = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.5, bs ? bs.color : undefined); if (e[4]) Aud.transform(true, bv); else if (e[7]) Aud.transform(false, bv); else Aud.tone(700, 0.3, 'sawtooth', 0.1 * bv, 120); }
+  else if (k === 'bike') { const ibq = V.players.get(e[1]); if (ibq) { if (e[4]) { ibq.bkT0 = now(); ibq.bkS = [e[2], e[3]]; ibq.bkD = e[5] || 0; ibq.bkYaw = e[6] || 0; ibq.dsT0 = 0; } else { ibq.bkT0 = 0; if (e[7]) { ibq.dsT0 = now(); ibq.dsS = [e[2], e[3]]; ibq.dsY = e[8] || 0; ibq.dsYaw = e[6] || 0; } else ibq.dsT0 = 0; } } if (e[1] === myId && e[4]) rumble(220, 0.4, 0.3); const bv = vol(e[2], e[3]); const bs = V.players.get(e[1]); spawnBoom(e[2], e[3], 1, 0.5, bs ? bs.color : undefined); if (e[4]) Aud.transform(true, bv); else if (e[7]) Aud.transform(false, bv); else Aud.tone(700, 0.3, 'sawtooth', 0.1 * bv, 120); }
   else if (k === 'gl') { const gv = vol(e[1], e[2]); Aud.fx('square', 160, 55, 0.22, 0.2 * gv); Aud.fxNoise(0.18, 0.12 * gv, 'lowpass', 900, 300, 1); }
   else if (k === 'tg') { Aud.tone(330, 0.04, 'square', 0.05 * vol(e[1], e[2]), 150); }
   else if (k === 'dg') { Aud.tone(620, 0.03, 'square', 0.03 * vol(e[1], e[2]), 380); }
@@ -5689,7 +5689,8 @@ function startBike(p, t) {
 function endBike(p, t, hit, stow) {
   if (!p.bike) return;
   p.bike = false; p.wallOn = false;
-  emit(['bike', p.id, p.x, p.z, 0, 0, r2(p.yaw), (!hit && p.alive) ? 1 : 0]);
+  if (p.air) { p.air = false; p.fair = true; p.hop = false; }
+  emit(['bike', p.id, p.x, p.z, 0, 0, r2(p.yaw), (!hit && p.alive) ? 1 : 0, r2(p.y || 0)]);
   if (hit) { p.bikeLost = true; p.hitImm = t + 1.5; emit(['boom', p.x, p.z, 1, 1.1, p.color]); }
 }
 function crashBike(p, e, t) {
@@ -7790,7 +7791,7 @@ function introFxFor(q) {
 function outroActive(q) { return !q.bike && q.alive && q.dsT0 && q.dsS && (now() - q.dsT0) / 0.8 < 1.3; }
 function outroRender(q, rm, bm, t) {
   const fx = introFxFor(q), bat = fx.bat, ring = fx.ring, u = rm.userData;
-  const S = q.dsS, M = C.FOOT_VIS / C.FOOT_SCALE, gy = groundY(S[0], S[1]);
+  const S = q.dsS, M = C.FOOT_VIS / C.FOOT_SCALE, gy = Math.max(groundY(S[0], S[1]), q.dsY || 0);
   const L = introL, sm = introSm;
   const hop = sm(t / 0.5);
   rm.scale.setScalar(Math.max(0.001, sm(t / 0.25)));
@@ -7816,7 +7817,7 @@ function outroRender(q, rm, bm, t) {
     const k = clamp((t - 0.65) / 0.47, 0, 1);
     bat.visible = true;
     const tx = q.x, tz = q.z;
-    bat.position.set(L(S[0], tx, sm(k)), gy + L(0.04, 0.5 * M, sm(k)) + Math.sin(PI * k) * 0.35 * M, L(S[1], tz, sm(k)));
+    bat.position.set(L(S[0], tx, sm(k)), L(gy + 0.04, (q.y || 0) + 0.5 * M, sm(k)) + Math.sin(PI * k) * 0.35 * M, L(S[1], tz, sm(k)));
     bat.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(introY, q.dsYaw)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-k * 14, 0, 0)));
     bat.scale.set(M, M, M);
   }
