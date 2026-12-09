@@ -4754,7 +4754,12 @@ function updateDmg(dt) {
     n.el.style.transform = 'translate(' + ((projV.x * 0.5 + 0.5) * w - 8).toFixed(0) + 'px,' + ((-projV.y * 0.5 + 0.5) * h - 8).toFixed(0) + 'px)';
   }
 }
-function emit(e) { G.ev.push(e); handleEvent(e); }
+let sndLast = null;
+function emit(e) {
+  const k = e[0];
+  if (k === 'boom' || ((k === 'cannon' || k === 'rf') && e[3] >= 0)) sndLast = { x: e[1], z: e[2], t: now() };
+  G.ev.push(e); handleEvent(e);
+}
 
 const bsz = o => o.foot ? C.FOOT_SCALE : (o.sc || 1);
 const enemyTop = e => (e.y || 0) + 3.4 * (e.sc || 1);
@@ -5380,6 +5385,7 @@ function rapidCd(p, t) {
   return 0.085 + (C.RAPID_CD - 0.085) * k;
 }
 function hostFire(p, t) {
+  p.noiseT = t;
   if (p.ride >= 0) return mgFire(p, t);
   if (p.foot) return throwDisc(p);
   if (!p.alive || t < p.nextFire - 0.3) return false;
@@ -5501,7 +5507,7 @@ function droneFire(e, T, tg) {
 function snAlert(e, tg, tnow) {
   for (const o of V.enemies.values()) {
     if (o === e || o.dying !== undefined || o.type === 'snitch') continue;
-    if (Math.hypot(o.x - tg.x, o.z - tg.z) <= 340) { o.snT = tnow + 25; o.snP = tg.id; }
+    if (Math.hypot(o.x - tg.x, o.z - tg.z) <= 520) { o.snT = tnow + 40; o.snP = tg.id; }
   }
 }
 function updateSnitch(e, T, dt, al, tnow) {
@@ -5519,14 +5525,20 @@ function updateSnitch(e, T, dt, al, tnow) {
     setAlt(SNITCH_Y, 12);
     if (!e.hasW || Math.hypot(e.wx - e.x, e.wz - e.z) < 25 || tnow > (e.wUntil || 0)) {
       const ref = al.length ? al[Math.floor(Math.random() * al.length)] : { x: e.x, z: e.z };
-      const a = rand(0, 2 * PI), r = rand(60, 420);
+      const a = rand(0, 2 * PI), r = rand(60, 200);
       e.wx = ref.x + Math.cos(a) * r; e.wz = ref.z + Math.sin(a) * r;
       e.hasW = true; e.wUntil = tnow + 14;
+    }
+    if (sndLast && sndLast.t !== e.hearT && tnow - sndLast.t < 8 && Math.hypot(sndLast.x - e.x, sndLast.z - e.z) < 600) {
+      e.hearT = sndLast.t;
+      e.wx = sndLast.x + rand(-25, 25); e.wz = sndLast.z + rand(-25, 25);
+      e.hasW = true; e.wUntil = tnow + 10;
     }
     steer(e.wx, e.wz, T.speed);
     for (const p of al) {
       if (p.ride >= 0 || p.spec) continue;
-      if (Math.hypot(p.x - e.x, p.z - e.z) < T.detect) {
+      const nz = (tnow - (p.noiseT || -99) < 2 ? 2 : 1) * (p.nitroUntil > tnow ? 1.6 : 1);
+      if (Math.hypot(p.x - e.x, p.z - e.z) < T.detect * nz) {
         e.sn = 'confirm'; e.tgt = p.id; e.ct = 0;
         emit(['snping', e.id, e.x, e.z, p.id]);
         break;
@@ -5552,7 +5564,7 @@ function updateSnitch(e, T, dt, al, tnow) {
     e.yaw += clamp(normA(face - e.yaw), -T.turn * DEG * dt, T.turn * DEG * dt);
     e.ty = e.yaw;
     if (dist < 8 && e.alt < 12) e.ct += dt;
-    if (e.ct >= 3) {
+    if (e.ct >= 1) {
       e.sn = 'flee'; e.ft = 0; e.at = 0;
       const dx = e.x - tg.x, dz = e.z - tg.z, d = Math.max(1, Math.hypot(dx, dz));
       e.fx = dx / d; e.fz = dz / d;
