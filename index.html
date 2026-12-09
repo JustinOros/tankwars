@@ -6182,7 +6182,7 @@ function updateAir(dt, t) {
           const sid = G.nextSid++;
           V.shells.set(sid, { id: sid, x: sx, y: FLY_Y, z: sz, vx: ex / ed * FT.sv, vy: (gy - FLY_Y) * FT.sv / ed, vz: ez / ed * FT.sv, life: C.SHELL_LIFE, own: id, et: 5, dmg: 0, pw: 3 });
         }
-        emit(['cannon', a.x, a.z, id]);
+        emit(['cannon', a.x, a.z, -1, FT.id]);
       }
     }
   }
