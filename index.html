@@ -1987,7 +1987,9 @@ function updateTankPerks(q, m, t, dt) {
       if (on && tr) flameTick(f, k, t, q.id + 2);
     }
   }
-  PK.rapid.visible = ru; PK.triple.visible = tr; PK.heat.visible = he; PK.nitro.visible = ni;
+  let nrd = 0;
+  if (he) for (const gq of V.players.values()) if (gq.ride === q.id && gq.alive) nrd++;
+  PK.rapid.visible = ru; PK.triple.visible = tr; PK.heat.visible = he && nrd < 2; PK.nitro.visible = ni;
   if (ru) PK.rhal.scale.setScalar(0.85 + 0.3 * Math.sin(t * 18 + q.id));
   for (const r of PK.rs) { r.g.visible = ru && tr; if (ru && tr) r.hal.scale.setScalar(0.85 + 0.3 * Math.sin(t * 18 + q.id)); }
   if (tr) PK.ttips.forEach((tp, i) => tp.scale.setScalar(0.85 + 0.25 * Math.sin(t * 9 + i * 1.7)));
