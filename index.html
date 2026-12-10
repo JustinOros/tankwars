@@ -323,7 +323,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const PREFIX = 'tankwars-game-';
 const COLORS = ['#00e5ff', '#3dff7a', '#c6ff3d', '#ff4fd8', '#b24dff', '#4a7bff', '#ffffff', '#7dffe6'];
-const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, FOOT_VIS: 0.79, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 9, FOOT_CAM_H: 3.2, ENTER_R: 3.4, REV_R: 7, REV_T: 3, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.038, RADIUS: 4, SHELL_V: 200, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 30, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 3.6, WALL_DRAIN: 1, RAPID_SHOTS: 260, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 150, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, DRONE_AMMO: 1000, DRONE_CD: 0.1, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
+const C = { SPEED: 10, SPRINT: 2, FOOT_SCALE: 0.22, FOOT_VIS: 0.79, DISC_SPEED: 60, DISC_RET: 75, DISC_OUT: 1.7, RUN_HIT: 1.3, FOOT_CAM_DIST: 9, FOOT_CAM_H: 3.2, ENTER_R: 3.4, REV_R: 7, REV_T: 3, MG_CD: 0.09, MG_SPEED: 95, MG_LIFE: 2.2, MG_PW: 0.3, BOARD_R: 7, PITCH_UP: 0.7, PITCH_DN: 0.2, FIRE_CD: 1.5, RAPID_CD: 0.038, RADIUS: 4, SHELL_V: 200, SHELL_LIFE: 10, DETECT: 100, RADAR: 150, RESPAWN: 10, HIT_R: 2.2, SNAP_HZ: 30, ST_HZ: 30, MAX_PLAYERS: 8, WAVE_DELAY: 5, CAM_DIST: 18, CAM_H: 7, SHELL_Y: 1.7, SPAWN_MIN: 65, SPAWN_MAX: 135, PU_TIME: 12, SHIELD_TIME: 10, NITRO_TIME: 15, PICK_R: 3.5, PICK_LIFE: 30, DROP: 0.25, TANK_R: 2.6, COMBO_WINDOW: 4, SHIELD_HP: 100, BIKE_MULT: 1.25, BIKE_TIME: 20, BIKE_CD: 30, WALL_LIFE: 6, WALL_GAP: 3, BIKE_SCALE: 0.17, BIKE_SIZE: 5.6, WALL_DRAIN: 1, RAPID_SHOTS: 260, TRIPLE_SHOTS: 20, HOME_SHOTS: 20, GRAV: 20, HOME_R: 20, BOSS_JAM: 150, GR_G: 30, GR_RANGE: 150, GR_SCATTER: 14, GR_BLAST: 7, BIKE_SLOPE: 0.85, DRONE_AMMO: 1000, DRONE_CD: 0.1, FOOT_SLOPE: 0.38, TANK_SLOPE: 0.8 };
 
 const BUST_R = 12, BUST_N = 10;
 const ETYPES = {
@@ -2968,40 +2968,107 @@ function buildBike(color) {
   const lineM = new THREE.LineBasicMaterial({ color });
   const glowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.8) });
   const prof = new THREE.Shape();
-  [[-1.9, 0.9], [-1.7, 1.25], [-0.6, 1.42], [0.8, 1.22], [1.8, 0.95], [1.95, 0.78], [0.6, 0.55], [-1.2, 0.6]].forEach((p, i) => i ? prof.lineTo(p[0], p[1]) : prof.moveTo(p[0], p[1]));
-  const geo = new THREE.ExtrudeGeometry(prof, { depth: 0.36, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 2 });
+  const clipPoly = (pts, xmin, xmax) => {
+    const cut = (poly, keep, hit) => {
+      const out = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length], ka = keep(a), kb = keep(b);
+        if (ka) out.push(a);
+        if (ka !== kb) out.push(hit(a, b));
+      }
+      return out;
+    };
+    const atX = x => (a, b) => [x, a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])];
+    let r = cut(pts, p => p[0] >= xmin, atX(xmin));
+    r = cut(r, p => p[0] <= xmax, atX(xmax));
+    return r;
+  };
+  {
+    const ca = Math.cos(15 * PI / 180), sa = Math.sin(15 * PI / 180);
+    const rot = p => { const dx = p[0] + 0.3, dy = p[1] - 1.04; return [-0.3 + dx * ca - dy * sa, 1.04 + dx * sa + dy * ca]; };
+    const bp = [[0.6, 0.55], [-1.2, 0.6]].map(rot);
+    const slope = (bp[1][1] - bp[0][1]) / (bp[1][0] - bp[0][0]);
+    const yBot = x => bp[0][1] + slope * (x - bp[0][0]);
+    const Rp = 0.98, TOP = 1.68, cy = 0.9, fcx = -1.8, rcx = 1.75;
+    const topDx = Math.sqrt(Rp * Rp - (TOP - cy) * (TOP - cy));
+    let fb = fcx + 1.0, rb = rcx - 1.0;
+    for (let i = 0; i < 20; i++) { fb = fcx + Math.sqrt(Math.max(0, Rp * Rp - (yBot(fb) - cy) ** 2)); rb = rcx - Math.sqrt(Math.max(0, Rp * Rp - (yBot(rb) - cy) ** 2)); }
+    const pts = [[fcx + topDx, TOP], [rcx - topDx, TOP]];
+    const a2 = Math.atan2(TOP - cy, -topDx), a3 = Math.atan2(yBot(rb) - cy, rb - rcx);
+    const a3u = a3 < 0 ? a3 + 2 * PI : a3;
+    for (let i = 1; i < 14; i++) { const t = a2 + (a3u - a2) * i / 14; pts.push([rcx + Math.cos(t) * Rp, cy + Math.sin(t) * Rp]); }
+    pts.push([rb, yBot(rb)], [fb, yBot(fb)]);
+    const a4 = Math.atan2(yBot(fb) - cy, fb - fcx), a1 = Math.atan2(TOP - cy, topDx);
+    for (let i = 1; i < 14; i++) { const t = a4 + (a1 - a4) * i / 14; pts.push([fcx + Math.cos(t) * Rp, cy + Math.sin(t) * Rp]); }
+    pts.forEach((p, i) => i ? prof.lineTo(p[0], p[1]) : prof.moveTo(p[0], p[1]));
+  }
+  const canHole = new THREE.Path();
+  {
+    const x0 = -0.76, x1 = 0.16, y0 = 0.74, y1 = 1.34, cr = 0.22;
+    canHole.moveTo(x0 + cr, y0);
+    canHole.lineTo(x0 + cr, y0);
+    canHole.quadraticCurveTo(x0, y0, x0, y0 + cr);
+    canHole.lineTo(x0, y1 - cr);
+    canHole.quadraticCurveTo(x0, y1, x0 + cr, y1);
+    canHole.lineTo(x1 - cr, y1);
+    canHole.quadraticCurveTo(x1, y1, x1, y1 - cr);
+    canHole.lineTo(x1, y0 + cr);
+    canHole.quadraticCurveTo(x1, y0, x1 - cr, y0);
+    canHole.lineTo(x0 + cr, y0);
+  }
+  prof.holes.push(canHole);
+  const geo = new THREE.ExtrudeGeometry(prof, { depth: 0.36, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 2, curveSegments: 24 });
   geo.translate(0, 0, -0.18);
   const hull = new THREE.Mesh(geo, bodyM);
-  hull.rotation.y = PI / 2;
+  hull.rotation.y = -PI / 2;
   g.add(hull);
   const hl = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), lineM);
-  hl.rotation.y = PI / 2;
+  hl.rotation.y = -PI / 2;
   g.add(hl);
+  const bandShape = new THREE.Shape();
+  {
+    const bro = 0.87, bri = 0.72, bcy = 0.9, bfx = -1.8, brx = 1.75, bsp = 62 * PI / 180, bn = 12;
+    const pts = [];
+    for (let i = 0; i <= bn; i++) { const t = PI / 2 + bsp * (1 - i / bn); pts.push([bfx + Math.cos(t) * bro, bcy + Math.sin(t) * bro]); }
+    for (let i = 0; i <= bn; i++) { const t = PI / 2 - bsp * i / bn; pts.push([brx + Math.cos(t) * bro, bcy + Math.sin(t) * bro]); }
+    for (let i = 0; i <= bn; i++) { const t = PI / 2 - bsp * (1 - i / bn); pts.push([brx + Math.cos(t) * bri, bcy + Math.sin(t) * bri]); }
+    for (let i = 0; i <= bn; i++) { const t = PI / 2 + bsp * i / bn; pts.push([bfx + Math.cos(t) * bri, bcy + Math.sin(t) * bri]); }
+    pts.forEach((p, i) => i ? bandShape.lineTo(p[0], p[1]) : bandShape.moveTo(p[0], p[1]));
+  }
+  const bandGeo = new THREE.ExtrudeGeometry(bandShape, { depth: 0.54, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1 });
+  bandGeo.translate(0, 0, -0.27);
+  const bandMesh = new THREE.Mesh(bandGeo, bodyM);
+  bandMesh.rotation.y = -PI / 2;
+  g.add(bandMesh);
+  const bandLines = new THREE.LineSegments(new THREE.EdgesGeometry(bandGeo, 30), lineM);
+  bandLines.rotation.y = -PI / 2;
+  g.add(bandLines);
   const tireM = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(0.9) });
-  const tireGeo = new THREE.CylinderGeometry(0.7, 0.7, 0.3, 24);
+  const tireShape = new THREE.Shape();
+  tireShape.absarc(0, 0, 0.9, 0, PI * 2, false);
+  const tireHole = new THREE.Path();
+  tireHole.absarc(0, 0, 0.62, 0, PI * 2, true);
+  tireShape.holes.push(tireHole);
+  const tireGeo = new THREE.ExtrudeGeometry(tireShape, { depth: 0.3, bevelEnabled: false, curveSegments: 32 });
+  tireGeo.translate(0, 0, -0.15);
+  tireGeo.rotateY(PI / 2);
+  const innerGeo = new THREE.TorusGeometry(0.62, 0.06, 6, 40);
+  const tireEdge = new THREE.EdgesGeometry(tireGeo, 40);
   const hubGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.04, 12);
-  const rimGeo = new THREE.EdgesGeometry(new THREE.CylinderGeometry(0.7, 0.7, 0.02, 24));
+  const rimGeo = new THREE.EdgesGeometry(new THREE.CylinderGeometry(0.9, 0.9, 0.02, 24));
   const wheels = [];
   const wheel = z => {
     const w = new THREE.Group();
-    w.position.set(0, 0.7, z);
-    for (const sx of [-1, 1]) {
-      const sa = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.3, 0.07), glowM);
-      sa.position.x = sx * 0.16;
-      w.add(sa);
-      const sb = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.07, 1.3), glowM);
-      sb.position.x = sx * 0.16;
-      w.add(sb);
-    }
+    w.position.set(0, 0.9, z);
     wheels.push(w);
-    const tire = new THREE.Mesh(tireGeo, tireM);
-    tire.rotation.z = PI / 2;
+    const tire = new THREE.Mesh(tireGeo, bodyM);
     w.add(tire);
+    w.add(new THREE.LineSegments(tireEdge, lineM));
     for (const sx of [-1, 1]) {
-      const hub = new THREE.Mesh(hubGeo, glowM);
-      hub.rotation.z = PI / 2;
-      hub.position.x = sx * 0.16;
-      w.add(hub);
+      const inr = new THREE.Mesh(innerGeo, glowM);
+      inr.rotation.y = PI / 2;
+      inr.position.x = sx * 0.15;
+      w.add(inr);
       const rim = new THREE.LineSegments(rimGeo, lineM);
       rim.rotation.z = PI / 2;
       rim.position.x = sx * 0.15;
@@ -3012,24 +3079,67 @@ function buildBike(color) {
   wheel(-1.8);
   wheel(1.75);
   const strip = (w, h, l, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), glowM); m.position.set(x, y, z); g.add(m); };
-  for (const sx of [-1, 1]) strip(0.03, 0.05, 2.4, sx * 0.4, 1.0, -0.1);
-  strip(0.3, 0.05, 0.05, 0, 0.98, -2.0);
-  strip(0.4, 0.05, 0.05, 0, 1.05, 2.0);
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 1.0), bodyM);
-  arm.position.set(0.3, 0.9, -1.35);
-  arm.rotation.x = 0.35;
-  g.add(arm);
+  const engine = new THREE.Group();
+  engine.position.set(0, 1.04, -0.3);
+  const engM = new THREE.MeshBasicMaterial({ color: 0x2c3e52 });
+  const finM = new THREE.MeshBasicMaterial({ color: 0x566f8a });
+  const engCore = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.4, 28).rotateX(PI / 2), engM);
+  engine.add(engCore);
+  for (const sg of [-1, 1]) {
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.18, 24, 10, 0, PI * 2, 0, PI / 2).rotateX(sg * PI / 2).scale(1, 1, 0.5), engM);
+    dome.position.z = sg * 0.2;
+    engine.add(dome);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), glowM);
+    tip.position.z = sg * 0.285;
+    engine.add(tip);
+  }
+  for (let i = 0; i < 7; i++) {
+    const fin = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.022, 28).rotateX(PI / 2), finM);
+    fin.position.z = -0.18 + i * 0.06;
+    engine.add(fin);
+  }
+  for (const rz of [-0.2, 0, 0.2]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.02, 8, 36), glowM);
+    ring.position.z = rz;
+    engine.add(ring);
+  }
+  for (let k = 0; k < 3; k++) {
+    const hp = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24, ang = k * 2 * PI / 3 + t * PI;
+      hp.push(new THREE.Vector3(Math.cos(ang) * 0.218, Math.sin(ang) * 0.218, -0.2 + t * 0.4));
+    }
+    engine.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hp), 48, 0.013, 5, false), glowM));
+  }
+  g.add(engine);
+  {
+    const sR = 0.92, scy = 0.9, sfx = -1.8, srx = 1.75, ssp = 62 * PI / 180, sn = 14;
+    const sp = [];
+    for (let i = 0; i <= sn; i++) { const t = PI / 2 + ssp * (1 - i / sn); sp.push([sfx + Math.cos(t) * sR, scy + Math.sin(t) * sR]); }
+    for (let i = 1; i <= sn; i++) { const t = PI / 2 - ssp * i / sn; sp.push([srx + Math.cos(t) * sR, scy + Math.sin(t) * sR]); }
+    for (let i = 1; i < sp.length; i++) {
+      const a = sp[i - 1], b = sp[i], dz = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dz, dy);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, len + 0.02), glowM);
+      m.position.set(0, (a[1] + b[1]) / 2, (a[0] + b[0]) / 2);
+      m.rotation.x = -Math.atan2(dy, dz);
+      g.add(m);
+    }
+  }
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.12, 10).rotateX(PI / 2), glowM);
+  pole.position.set(0, 1.04, -0.3);
+  g.add(pole);
   const rider = buildRunner(color);
   const u = rider.userData;
-  u.legL.rotation.x = -1.2; u.legR.rotation.x = -1.2;
-  u.kneeL.rotation.x = 1.0; u.kneeR.rotation.x = 1.0;
-  u.torso.rotation.x = -1.3;
+  u.legL.rotation.x = 1.25; u.legR.rotation.x = 1.25;
+  u.kneeL.rotation.x = -1.8; u.kneeR.rotation.x = -1.8;
+  u.torso.rotation.x = -1.0;
   u.head.rotation.x = 1.05;
-  u.armL.rotation.x = 1.4; u.armR.rotation.x = 1.4;
-  u.elbows[0].rotation.x = 0.75; u.elbows[1].rotation.x = 0.75;
+  u.armL.rotation.x = 1.9; u.armR.rotation.x = 1.9;
+  u.elbows[0].rotation.x = 0.4; u.elbows[1].rotation.x = 0.4;
   u.back.visible = false;
   u.baton.visible = false;
-  rider.position.set(0, C.BIKE_SCALE * 0.98 - 1.72 * C.FOOT_SCALE, C.BIKE_SCALE * 0.5);
+  rider.position.set(0, C.BIKE_SCALE * 0.98 - 1.72 * C.FOOT_SCALE + 0.18, C.BIKE_SCALE * 0.5 + 0.2);
+  rider.rotation.x = -17 * PI / 180;
   const rl = new THREE.LineBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.5) });
   const rmeshes = [];
   rider.traverse(o => { if (o.isMesh && o.material && o.material.isMeshLambertMaterial) rmeshes.push(o); });
@@ -3040,7 +3150,7 @@ function buildBike(color) {
     o.add(new THREE.LineSegments(eg, rl));
   }
   root.add(rider);
-  root.userData = { wheels, lx: null, lz: null, rider };
+  root.userData = { wheels, engine, lx: null, lz: null, rider };
   root.scale.setScalar(C.BIKE_SIZE);
   return root;
 }
@@ -7996,14 +8106,28 @@ function syncVisuals(dt, t) {
         let bm = tanks.get('k' + q.id);
         if (!bm) { bm = buildBike(q.color); scene.add(bm); tanks.set('k' + q.id, bm); }
         bm.position.set(q.x, q.y || 0, q.z);
+        bm.rotation.order = 'YXZ';
         bm.rotation.y = q.yaw;
         const bu = bm.userData;
+        {
+          const fw0 = fwd(q.yaw), rr0 = [Math.cos(q.yaw), -Math.sin(q.yaw)], D0 = 2.2;
+          const gyc = groundY(q.x, q.z);
+          const onG = (q.y || 0) - gyc < 0.35;
+          const tp = onG ? Math.atan2(groundY(q.x + fw0[0] * D0, q.z + fw0[1] * D0) - groundY(q.x - fw0[0] * D0, q.z - fw0[1] * D0), 2 * D0) : 0;
+          const tr = onG ? Math.atan2(groundY(q.x + rr0[0] * D0, q.z + rr0[1] * D0) - groundY(q.x - rr0[0] * D0, q.z - rr0[1] * D0), 2 * D0) : 0;
+          const kk0 = Math.min(1, dt * 10);
+          bu.pt = (bu.pt || 0) + (tp - (bu.pt || 0)) * kk0;
+          bu.rt = (bu.rt || 0) + (tr - (bu.rt || 0)) * kk0;
+          bm.rotation.x = bu.pt;
+          bm.rotation.z = bu.rt;
+        }
         if (bu.lx === null) { bu.lx = q.x; bu.lz = q.z; }
         const bdx = q.x - bu.lx, bdz = q.z - bu.lz;
         bu.lx = q.x; bu.lz = q.z;
         const bf = fwd(q.yaw);
-        const roll = (bdx * bf[0] + bdz * bf[1]) / (C.BIKE_SCALE * C.BIKE_SIZE * 0.7);
+        const roll = (bdx * bf[0] + bdz * bf[1]) / (C.BIKE_SCALE * C.BIKE_SIZE * 0.9);
         for (const wh of bu.wheels) wh.rotation.x -= roll;
+        bu.engine.rotation.z += dt * 6 + Math.abs(roll) * 1.5;
         if (q.id !== myId) {
           humSeen.add('p' + q.id);
           Aud.bikeHum(q.alive && bikeMounted(q), clamp(Math.hypot(bdx, bdz) / Math.max(dt, 0.001) / 25, 0, 1), 'p' + q.id, vol(q.x, q.z));
