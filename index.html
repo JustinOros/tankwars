@@ -9755,6 +9755,22 @@ function frame() {
   updateDmg(dt);
   updateHud(dt);
 }
+function bgStep() {
+  if (!document.hidden || !isHost || mode !== 'game') return;
+  const frz = soloFreeze();
+  if (frz && !pauseAt) pauseAt = performance.now() / 1000;
+  else if (!frz && pauseAt) { pauseOff += performance.now() / 1000 - pauseAt; pauseAt = 0; }
+  const t = now();
+  const dt = Math.min(0.1, t - last);
+  last = t;
+  if (!frz) hostStep(dt, t);
+  G.snapAcc += frz ? 1 / 60 : dt;
+  if (G.snapAcc >= 1 / C.SNAP_HZ) { G.snapAcc = 0; sendSnap(); }
+}
+try {
+  const bgW = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},33)'], { type: 'text/javascript' })));
+  bgW.onmessage = bgStep;
+} catch (e) { setInterval(bgStep, 100); }
 requestAnimationFrame(frame);
 
 const sliders = [['musicIn', 'musicVal', 'music', 'tw_music'], ['sfxIn', 'sfxVal', 'sfx', 'tw_sfx'], ['sensIn', 'sensVal', 'sens', 'tw_sens']];
