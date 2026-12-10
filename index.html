@@ -8048,7 +8048,10 @@ function syncVisuals(dt, t) {
     const key = 'p' + q.id;
     seen.add(key);
     let m = tanks.get(key);
-    if (q.alive && !q.spec && q.ride < 0 && m) tilePaint(q.foot ? q.px : q.x, q.foot ? q.pz : q.z, q.color);
+    if (q.alive && !q.spec && q.ride < 0 && m) {
+      if (q.foot && !q.tankLost) tilePaint(q.px, q.pz, q.color);
+      if ((q.y || 0) < 0.3) tilePaint(q.x, q.z, q.color);
+    }
     updateWall(q);
     updateShield(q, seen, t);
     if (!q.alive) {
