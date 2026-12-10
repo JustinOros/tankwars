@@ -10094,6 +10094,7 @@ function ytLive() { return !!(settings.yt && ytReady && !isTouch && !ytHold); }
 function ytVol() { if (ytP && ytReady) { try { ytP.setVolume(settings.music); } catch (e) {} } }
 function ytShow() { const on = !!(settings.yt && !isTouch && mode === 'game'); $('ytBox').classList.toggle('on', on); document.body.classList.toggle('ytOn', on); }
 const YT_SKIP = 6;
+const YT_START = { 0: 8, 17: 113 };
 let ytS = null, ytSRdy = false, ytPrepIdx = -1, ytPrepOk = false, ytPrepBad = -1, ytPrepStart = 0;
 function ytMake(div, auto, onRdy) {
   return new YT.Player(div, {
@@ -10130,7 +10131,7 @@ function ytNextIdx() {
 function ytPrep() {
   const nx = ytNextIdx();
   if (nx < 0 || nx === ytPrepIdx || nx === ytPrepBad) return;
-  ytPrepIdx = nx; ytPrepOk = false; ytPrepStart = nx === 0 ? 8 : 0;
+  ytPrepIdx = nx; ytPrepOk = false; ytPrepStart = YT_START[nx] || 0;
   ytS.mute();
   ytS.loadPlaylist({ list: YT_LIST, listType: 'playlist', index: nx, startSeconds: ytPrepStart });
 }
@@ -10142,7 +10143,7 @@ function ytPrepStep() {
       if (ss === 1 && ytS.getCurrentTime() >= ytPrepStart + 5) { ytS.pauseVideo(); ytS.seekTo(ytPrepStart, true); ytPrepOk = true; }
     } else if (ytPrepOk && ss === 1) { ytS.pauseVideo(); }
     const idx = ytP.getPlaylistIndex();
-    if (ytP.getPlayerState() === 1 && ytP.getCurrentTime() > (idx === 0 ? 11 : 3) && ytNextIdx() !== ytPrepIdx) ytPrep();
+    if (ytP.getPlayerState() === 1 && ytP.getCurrentTime() > (YT_START[idx] || 0) + 3 && ytNextIdx() !== ytPrepIdx) ytPrep();
   } catch (x) {}
 }
 function ytAdvance() {
@@ -10153,7 +10154,7 @@ function ytAdvance() {
       ytP = ytS; ytS = old;
       old.pauseVideo(); old.mute();
       ytP.setLoop(true); ytP.setShuffle(false); ytP.setVolume(settings.music); ytP.unMute(); ytP.playVideo();
-      ytSeeked = at === 0; ytPrepOk = false; ytPrepIdx = -1;
+      ytSeeked = !!YT_START[at]; ytPrepOk = false; ytPrepIdx = -1;
       ytUi();
     } else ytP.playVideoAt(ytNextIdx());
   } catch (x) { try { ytP.nextVideo(); } catch (y) {} }
@@ -10163,8 +10164,9 @@ function ytSeek(e) {
   try {
     if (ytP.getPlaylistIndex() === YT_SKIP && (e.data === 1 || e.data === 3)) { ytP.nextVideo(); return; }
     if (e.data !== 1) return;
-    if (ytP.getPlaylistIndex() !== 0) { ytSeeked = false; return; }
-    if (!ytSeeked && ytP.getCurrentTime() < 3) { ytSeeked = true; ytP.seekTo(8, true); }
+    const st = YT_START[ytP.getPlaylistIndex()];
+    if (!st) { ytSeeked = false; return; }
+    if (!ytSeeked && ytP.getCurrentTime() < 3) { ytSeeked = true; ytP.seekTo(st, true); }
     else if (ytP.getCurrentTime() < 1) ytSeeked = false;
   } catch (x) {}
 }
