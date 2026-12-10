@@ -10027,6 +10027,8 @@ function syncInterUi() {
 }
 
 let menuTank = null, menuTankCol = '', menuA = 0, menuRing = null, menuRip = 0;
+let menuMan = null, menuManCol = '';
+const MAN_D = 9.5, MAN_L = -3.8;
 function menuShow(dt, t) {
   $('sndHint').classList.toggle('on', !$('menu').classList.contains('hidden') && !(Aud.ctx && Aud.ctx.state === 'running'));
   const mb = $('muteBtn');
@@ -10035,11 +10037,11 @@ function menuShow(dt, t) {
   const col = settings.color || '#00e5ff';
   if (!menuTank || menuTankCol !== col) {
     const old = menuTank, oldCol = menuTankCol;
-    if (old) { scene.remove(old); spawnDerez(0, 0, oldCol || '#00e5ff', 1.7); }
-    menuTank = buildTank(col, 1.7, true, 7);
+    if (old) { scene.remove(old); spawnDerez(0, 0, oldCol || '#00e5ff', 2.55); }
+    menuTank = buildTank(col, 2.55, true, 7);
     scene.add(menuTank);
     menuTankCol = col;
-    if (old) { startMaterialize(menuTank, col, 1.7); floorRipple(0, 0, 1.1); Aud.beam(1); }
+    if (old) { startMaterialize(menuTank, col, 2.55); floorRipple(0, 0, 1.1); Aud.beam(1); }
     if (!menuRing) {
       menuRing = new THREE.Group();
       const m1 = new THREE.Mesh(new THREE.RingGeometry(10.2, 10.7, 64).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.75, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -10051,6 +10053,18 @@ function menuShow(dt, t) {
     }
     menuRing.userData.m1.material.color.set(col);
   }
+  if (!menuMan || menuManCol !== col) {
+    if (menuMan) { scene.remove(menuMan); spawnDerez(-2.2, 12.5, menuManCol || '#00e5ff', 0.8); floorRipple(-2.2, 12.5, 0.6); }
+    menuMan = buildRunner(col, C.FOOT_VIS);
+    menuMan.scale.setScalar(3.0);
+    menuMan.position.set(-2.2, 0, 12.5);
+    menuMan.rotation.y = PI + 0.3;
+    scene.add(menuMan);
+    menuManCol = col;
+  }
+  menuMan.visible = true;
+  animateRunner(menuMan, { id: 7001, x: -7.2, z: 3.2, yaw: menuMan.rotation.y, y: 0, ds: 0, bike: false, foot: true, alive: true, crouch: false, blk: false });
+  menuMan.userData.baton.visible = false;
   menuA += dt * 0.32;
   menuTank.visible = true; menuRing.visible = true;
   menuTank.rotation.y = menuA * 0.0 + Math.sin(menuA * 0.9) * 0.35;
@@ -10063,6 +10077,11 @@ function menuShow(dt, t) {
   const cx = Math.cos(menuA * 0.5) * 12, cz = 19 + Math.sin(menuA * 0.5) * 3;
   camera.position.set(cx, 6 + Math.sin(menuA * 0.7) * 0.8, cz);
   camera.lookAt(0, 2.6, 0);
+  {
+    const fl = Math.hypot(cx, cz), fx = -cx / fl, fz = -cz / fl;
+    menuMan.position.set(cx + fx * MAN_D - fz * MAN_L, 0, cz + fz * MAN_D + fx * MAN_L);
+    menuMan.rotation.y = Math.atan2(fx, fz) + 0.3;
+  }
   camera.setViewOffset(innerWidth, innerHeight, wide ? -innerWidth * 0.2 : 0, wide ? 0 : innerHeight * 0.18, innerWidth, innerHeight);
   menuRip -= dt;
   if (menuRip <= 0) { menuRip = 3.2; floorRipple(0, 0, 0.9); }
@@ -10077,6 +10096,7 @@ function menuShow(dt, t) {
 function menuHide() {
   $('muteBtn').style.display = 'none';
   if (menuTank) menuTank.visible = false;
+  if (menuMan) menuMan.visible = false;
   if (menuRing) menuRing.visible = false;
   if (camera.view && camera.view.enabled) camera.clearViewOffset();
 }
