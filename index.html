@@ -4508,7 +4508,7 @@ let isHost = false, myId = 0, peer = null, conn = null, G = null, lobbyCode = ''
 let started = false;
 const conns = new Map();
 const me = () => V.players.get(myId);
-const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', ''), music: clamp(+store.get('tw_music', '20') || 0, 0, 100), sfx: clamp(+store.get('tw_sfx', '50') || 0, 0, 100), sens: clamp(+store.get('tw_sens', '100') || 100, 25, 300), rumble: store.get('tw_rumble', '1') === '1' ? 1 : 0, xhc: clamp(+store.get('tw_xhc', '0') || 0, 0, 7), xhs: clamp(+store.get('tw_xhs', '2'), 0, 4), night: store.get('tw_night', '1') === '1' ? 1 : 0, whip: store.get('tw_whip', '1') === '1' ? 1 : 0, bgfx: store.get('tw_bgfx', isTouch ? '0' : '1') === '1' ? 1 : 0, yt: store.get('tw_yt', '1') === '1' ? 1 : 0 };
+const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', ''), music: clamp(+store.get('tw_music', '50') || 0, 0, 100), sfx: clamp(+store.get('tw_sfx', '50') || 0, 0, 100), sens: clamp(+store.get('tw_sens', '100') || 100, 25, 300), rumble: store.get('tw_rumble', '1') === '1' ? 1 : 0, xhc: clamp(+store.get('tw_xhc', '0') || 0, 0, 7), xhs: clamp(+store.get('tw_xhs', '2'), 0, 4), night: store.get('tw_night', '1') === '1' ? 1 : 0, whip: store.get('tw_whip', '1') === '1' ? 1 : 0, bgfx: store.get('tw_bgfx', isTouch ? '0' : '1') === '1' ? 1 : 0, yt: store.get('tw_yt', '1') === '1' ? 1 : 0 };
 const XH_COLORS = [['White', '#e8ffff'], ['Cyan', '#00e5ff'], ['Green', '#3dff7a'], ['Yellow', '#ffe600'], ['Orange', '#ff9a1a'], ['Red', '#ff3b3b'], ['Pink', '#ff4fd8'], ['Purple', '#b24dff']];
 if (!COLORS.includes(settings.color)) settings.color = COLORS[Math.floor(Math.random() * COLORS.length)];
 
@@ -9910,7 +9910,6 @@ function ytTick() {
   if (settings.yt) ytInit();
   ytPrepStep();
   if (V.wave !== ytWave) {
-    if (ytWave >= 1 && V.wave > ytWave && ytP && ytReady) ytAdvance();
     ytWave = V.wave;
   }
 }
