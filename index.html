@@ -7907,6 +7907,8 @@ function jamLeft(x, z) {
 function updateJamHud(p) {
   const el = $('jamHud');
   if (!el) return;
+  el.style.display = 'none';
+  return;
   if (!p || !p.alive || p.spec || p.foot || p.bike || p.ride >= 0 || mode !== 'game') { el.style.display = 'none'; return; }
   const jl = jamLeft(p.x, p.z);
   el.style.display = 'flex';
@@ -8944,7 +8946,8 @@ function updateHud(dt) {
   if (p.homeRem > 0) pus.push([PU[5], p.homeRem]);
   { const md = V.drones.get(myId); if (md && md.ammo > 0) pus.push([PU[6], md.ammo]); }
   { const ma = V.air.get(myId); if (ma) pus.push([PU[7], airPct(ma)]); }
-  const key = pus.map(a => a[0].key + Math.ceil(a[1])).join(',');
+  if (p.alive && !p.spec && !p.foot && !p.bike && p.ride < 0) pus.push([{ key: 'flare', color: jamLeft(p.x, p.z) > 0 ? '#7dff9a' : '#ff9a3d', label: 'Flares', shots: 1 }, p.flares | 0]);
+  const key = pus.map(a => a[0].key + a[0].color + Math.ceil(a[1])).join(',');
   if ($('pus').dataset.k !== key) {
     $('pus').dataset.k = key;
     $('pus').innerHTML = '';
