@@ -9832,12 +9832,21 @@ function ytInit() {
       events: {
         onReady: e => { ytReady = true; try { e.target.setShuffle(false); e.target.setLoop(true); e.target.setVolume(settings.music); e.target.playVideoAt(0); } catch (x) {} Aud.applyVolumes(); },
         onError: () => { try { ytP.nextVideo(); } catch (x) {} },
-        onStateChange: ytUi
+        onStateChange: e => { ytSeek(e); ytUi(); }
       }
     });
   };
   if (window.YT && YT.Player) boot();
   else { window.onYouTubeIframeAPIReady = boot; const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(sc); }
+}
+let ytSeeked = false;
+function ytSeek(e) {
+  try {
+    if (e.data !== 1) return;
+    if (ytP.getPlaylistIndex() !== 0) { ytSeeked = false; return; }
+    if (!ytSeeked && ytP.getCurrentTime() < 3) { ytSeeked = true; ytP.seekTo(8, true); }
+    else if (ytP.getCurrentTime() < 1) ytSeeked = false;
+  } catch (x) {}
 }
 function ytUi() {
   if (!ytP || !ytReady) return;
