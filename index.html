@@ -92,7 +92,7 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #enemies{top:12px;right:16px;color:#ff9a3d;text-shadow:0 0 8px #ff7a00,0 0 2px #000}
 #wave{top:32px;left:50%;transform:translateX(-50%);color:#e8ffff}
 #combo{top:64px;left:50%;transform:translateX(-50%);color:#ffb000;font-size:18px;text-shadow:0 0 10px #ffb000}
-#ytBox{position:absolute;right:10px;bottom:10px;display:none;align-items:center;gap:6px;background:#00101add;border:1px solid #00e5ff77;box-shadow:0 0 14px #00e5ff44;padding:4px 8px;z-index:5;pointer-events:auto;font-size:11px;letter-spacing:2px;color:#00e5ff;max-width:300px}#ytBox.on{display:flex}#ytBox button{background:none;border:1px solid #00e5ff55;color:#00e5ff;font:inherit;font-size:12px;letter-spacing:0;padding:2px 8px;cursor:pointer}#ytBox button:hover{background:#00e5ff22}#ytFrameWrap{position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:.01;pointer-events:none;z-index:-1}#radar{position:absolute;top:48px;right:10px;width:170px;height:170px;border:0;border-radius:50%;box-shadow:0 0 14px #00e5ff44,inset 0 0 22px #00e5ff22;animation:rflick 6s infinite}
+#ytBox{position:absolute;right:10px;bottom:10px;display:none;flex-direction:column;align-items:stretch;gap:4px;background:#00101add;border:1px solid #00e5ff77;box-shadow:0 0 14px #00e5ff44;padding:4px 8px;z-index:5;pointer-events:auto;font-size:11px;letter-spacing:2px;color:#00e5ff;max-width:300px}#ytBox.on{display:flex}#ytRow{display:flex;gap:6px}#ytMarq{overflow:hidden;white-space:nowrap;width:0;min-width:100%;height:14px;line-height:14px}#ytTitle{display:inline-block;padding-left:100%;animation:ytScroll 12s linear infinite}@keyframes ytScroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}#ytBox button{background:none;border:1px solid #00e5ff55;color:#00e5ff;font:inherit;font-size:12px;letter-spacing:0;padding:2px 8px;cursor:pointer}#ytBox button:hover{background:#00e5ff22}#ytFrameWrap{position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:.01;pointer-events:none;z-index:-1}#radar{position:absolute;top:48px;right:10px;width:170px;height:170px;border:0;border-radius:50%;box-shadow:0 0 14px #00e5ff44,inset 0 0 22px #00e5ff22;animation:rflick 6s infinite}
 @keyframes rflick{0%,94%,100%{opacity:1}95%{opacity:.75}96%{opacity:1}97%{opacity:.88}98%{opacity:1}}
 #hud::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,#00e5ff0a 0 1px,transparent 1px 3px)}
 #hud::after{content:'';position:absolute;inset:6px;background:linear-gradient(#00e5ffaa,#00e5ffaa) top left/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) top left/2px 26px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) top right/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) top right/2px 26px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom left/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom left/2px 26px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom right/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom right/2px 26px no-repeat;filter:drop-shadow(0 0 4px #00e5ff)}
@@ -242,7 +242,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="combo" class="hud-t"></div>
 <div id="enemies" class="hud-t">Enemies: 0</div>
 <canvas id="radar" width="170" height="170"></canvas>
-<div id="ytBox"><button id="ytPrev">&#9664;&#9664;</button><button id="ytPlay">&#10073;&#10073;</button><button id="ytNext">&#9654;&#9654;</button></div><div id="ytFrameWrap"><div id="ytFrame"></div></div>
+<div id="ytBox"><div id="ytMarq"><span id="ytTitle"></span></div><div id="ytRow"><button id="ytPrev">&#9664;&#9664;</button><button id="ytPlay">&#10073;&#10073;</button><button id="ytNext">&#9654;&#9654;</button></div></div><div id="ytFrameWrap"><div id="ytFrame"></div></div>
 <div id="board"></div>
 <div id="feed"></div>
 <div id="dmgLayer"></div>
@@ -9841,6 +9841,8 @@ function ytUi() {
   if (!ytP || !ytReady) return;
   try {
     $('ytPlay').innerHTML = ytP.getPlayerState() === 1 ? '&#10073;&#10073;' : '&#9654;';
+    const vd = ytP.getVideoData(), tt = vd && vd.title ? vd.title : '', te = $('ytTitle');
+    if (te.textContent !== tt) { te.textContent = tt; te.style.animationDuration = Math.max(8, (tt.length * 7 + 130) / 45) + 's'; }
   } catch (e) {}
 }
 function ytTick() {
