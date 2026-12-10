@@ -7397,6 +7397,7 @@ addEventListener('keydown', e => {
   }
   padMode = false;
   keys.add(e.code);
+  if (e.code === 'F7' || e.code === 'F8' || e.code === 'F9') { e.preventDefault(); if (!e.repeat) { e.code === 'F7' ? ytBack() : e.code === 'F8' ? ytToggle() : ytSkip(); } return; }
   if (e.code === 'F5' && mode === 'game') { e.preventDefault(); if (!e.repeat) toggleBikeView(); }
   if (e.code === 'KeyV') hideSelf = !hideSelf;
   if (e.code === 'KeyF') requestFoot();
@@ -7464,13 +7465,14 @@ function pollPad() {
   res.move = [dz(gp.axes[0] || 0), dz(gp.axes[1] || 0)];
   res.aim = [dz(gp.axes[2] || 0), dz(gp.axes[3] || 0)];
   const b = i => gp.buttons[i] && gp.buttons[i].pressed && gp.buttons[i].value > 0.5;
-  res.fire = onFt ? b(7) : (b(0) || b(4) || b(5) || b(7));
+  res.fire = onFt ? b(7) : (b(0) || b(7));
   res.run = onFt ? b(10) : (b(6) || b(10));
   res.block = onFt && b(6);
   res.gren = !!(mp && mp.alive && mp.ride >= 0 && b(6));
   res.jump = !!(mp && mp.alive && mp.foot && mp.ride < 0 && b(0));
   res.crouch = onFt && b(1);
   res.roster = b(8);
+  ytPadKeys(gp);
   const pressed = [];
   gp.buttons.forEach((bt, i) => { if (bt.pressed && !padPrev[i]) pressed.push(i); padPrev[i] = bt.pressed; });
   if (pressed.length || Math.hypot(res.move[0], res.move[1]) > 0.5 || Math.hypot(res.aim[0], res.aim[1]) > 0.5) padMode = true;
@@ -9855,9 +9857,26 @@ function ytTick() {
   }
 }
 setInterval(ytTick, 500);
-$('ytPrev').onclick = () => { if (ytP && ytReady) { try { ytP.previousVideo(); } catch (e) {} } };
-$('ytNext').onclick = () => { if (ytP && ytReady) { try { ytP.nextVideo(); } catch (e) {} } };
-$('ytPlay').onclick = () => { if (ytP && ytReady) { try { ytP.getPlayerState() === 1 ? ytP.pauseVideo() : ytP.playVideo(); } catch (e) {} } };
+function ytBack() { if (ytP && ytReady) { try { ytP.previousVideo(); } catch (e) {} } }
+function ytSkip() { if (ytP && ytReady) { try { ytP.nextVideo(); } catch (e) {} } }
+function ytToggle() { if (ytP && ytReady) { try { ytP.getPlayerState() === 1 ? ytP.pauseVideo() : ytP.playVideo(); } catch (e) {} } }
+$('ytPrev').onclick = ytBack;
+$('ytNext').onclick = ytSkip;
+$('ytPlay').onclick = ytToggle;
+let rbT = 0, rbLong = false;
+function ytPadKeys(gp) {
+  const now = performance.now();
+  const lb = gp.buttons[4] && gp.buttons[4].pressed, rb = gp.buttons[5] && gp.buttons[5].pressed;
+  if (lb && !ytPadKeys.lb) ytBack();
+  ytPadKeys.lb = lb;
+  if (rb) {
+    if (!rbT) { rbT = now; rbLong = false; }
+    else if (!rbLong && now - rbT > 500) { rbLong = true; ytToggle(); }
+  } else if (rbT) {
+    if (!rbLong) ytSkip();
+    rbT = 0;
+  }
+}
 $('ytIn').value = settings.yt;
 $('ytVal').textContent = settings.yt ? 'On' : 'Off';
 $('ytIn').addEventListener('input', () => {
