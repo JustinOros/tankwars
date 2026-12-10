@@ -8,7 +8,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#01060c;color:#7df9ff;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px;user-select:none;-webkit-user-select:none}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
-body.ingame #c{cursor:none}
+body.ingame #c{cursor:none}body.deadScr #c{cursor:default}
 #menu{align-items:flex-start;justify-content:center;gap:10px;padding-left:clamp(28px,8vw,150px);background:linear-gradient(90deg,#01060cf2 0%,#01060cb8 38%,#01060c33 62%,transparent 80%),radial-gradient(ellipse at 70% 55%,transparent 30%,#01060c99 100%),repeating-linear-gradient(0deg,#00e5ff08 0 1px,transparent 1px 4px)}
 #menu::before{content:'';position:absolute;left:clamp(14px,4vw,70px);top:9%;bottom:9%;width:2px;background:linear-gradient(transparent,#00e5ff,transparent);box-shadow:0 0 14px #00e5ff}
 #menu h1{display:flex;flex-direction:column;align-items:flex-start;gap:0;line-height:.9;font-size:clamp(40px,min(10vw,17vh),124px);letter-spacing:6px;margin:0 0 2px;font-style:italic;transform:skewX(-6deg);animation:none}
@@ -7401,7 +7401,6 @@ addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.code === 'F7' || e.code === 'F8' || e.code === 'F9') { e.preventDefault(); if (!e.repeat) { e.code === 'F7' ? ytBack() : e.code === 'F8' ? ytToggle() : ytSkip(); } return; }
   if (e.code === 'F5' && mode === 'game') { e.preventDefault(); if (!e.repeat) toggleBikeView(); }
-  if (e.code === 'KeyV') hideSelf = !hideSelf;
   if (e.code === 'KeyF') requestFoot();
   if (e.code === 'KeyQ') requestBike();
   if (e.code === 'KeyH' && !e.repeat) requestHorn();
@@ -9033,7 +9032,8 @@ function updateHud(dt) {
   $('fireBtn').style.display = p.bike && p.alive ? 'none' : '';
   const dead = $('dead');
   dead.classList.toggle('hidden', p.alive);
-  if (p.alive) { deadSpecOn = false; deadUnlocked = false; }
+  document.body.classList.toggle('deadScr', !p.alive && !isTouch);
+  if (p.alive) { deadSpecOn = false; deadUnlocked = false; } else hideSelf = false;
   if (!p.alive) {
     const sub = $('deadSub');
     $('deadTitle').textContent = p.spec ? 'SPECTATING' : p.down ? 'DOWNED' : 'DEREZZED';
