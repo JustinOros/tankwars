@@ -7756,10 +7756,84 @@ function canDance() {
   if (mode !== 'game' || paused || settingsOpen || shopOpen || lastPause || !p || !p.alive || p.spec) return false;
   return !!p.dn || (p.foot && !p.bike && p.ride < 0 && !p.fair && !p.blk && !p.crouch && p.ds === 0);
 }
-function toggleDance() {
+const EMOTES = ['DANCE 1'];
+const emote = { open: false, src: '', cx: 0, cy: 0, sel: -1, el: null };
+let lastEmote = Math.min(EMOTES.length - 1, Math.max(0, parseInt(store.get('tw_emote', '0'), 10) || 0));
+function playEmote(i) {
   const p = me();
-  if (!canDance()) return;
-  p.dn = !p.dn;
+  if (!canDance() || i < 0 || i >= EMOTES.length) return;
+  lastEmote = i;
+  store.set('tw_emote', String(i));
+  p.dn = true;
+}
+function emoteBuild() {
+  const NS = 'http://www.w3.org/2000/svg', R = 150, r = 62, c = 180, n = 6;
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;left:50%;top:50%;width:360px;height:420px;margin:-210px 0 0 -180px;z-index:60;pointer-events:none;display:none;font-family:Menlo,Consolas,monospace';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 360 420');
+  svg.setAttribute('width', '360');
+  svg.setAttribute('height', '420');
+  const mk = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+  mk('circle', { cx: c, cy: c, r: R + 10, fill: 'rgba(0,8,20,0.55)', stroke: 'rgba(64,230,255,0.5)', 'stroke-width': 2 });
+  emote.slots = [];
+  for (let i = 0; i < n; i++) {
+    const a0 = -PI / 2 - PI / n + i * 2 * PI / n + 0.03, a1 = a0 + 2 * PI / n - 0.06;
+    const P = (a, rad) => (c + rad * Math.cos(a)).toFixed(1) + ',' + (c + rad * Math.sin(a)).toFixed(1);
+    const d = 'M' + P(a0, R) + ' A' + R + ',' + R + ' 0 0 1 ' + P(a1, R) + ' L' + P(a1, r) + ' A' + r + ',' + r + ' 0 0 0 ' + P(a0, r) + ' Z';
+    emote.slots.push({ path: mk('path', { d, 'stroke-width': 2 }), has: i < EMOTES.length });
+    if (i < EMOTES.length) {
+      const am = -PI / 2 + i * 2 * PI / n, tx = c + (R + r) / 2 * Math.cos(am), ty = c + (R + r) / 2 * Math.sin(am);
+      const t = mk('text', { x: tx, y: ty + 4, 'text-anchor': 'middle', fill: '#fff', 'font-size': 15, 'font-weight': 'bold' });
+      t.textContent = EMOTES[i];
+    }
+  }
+  mk('circle', { cx: c, cy: c, r: r - 8, fill: 'rgba(0,10,25,0.75)', stroke: 'rgba(64,230,255,0.5)', 'stroke-width': 2 });
+  emote.dot = mk('circle', { cx: c, cy: c, r: 4, fill: '#7fe9ff' });
+  emote.h1 = mk('text', { x: c, y: c + R + 42, 'text-anchor': 'middle', fill: '#7fe9ff', 'font-size': 13 });
+  emote.h2 = mk('text', { x: c, y: c + R + 62, 'text-anchor': 'middle', fill: 'rgba(127,233,255,0.7)', 'font-size': 12 });
+  el.appendChild(svg);
+  document.body.appendChild(el);
+  emote.el = el;
+}
+function emoteDraw() {
+  const p = me(), col = p && typeof p.color === 'string' ? p.color : '#ff4fd8';
+  emote.slots.forEach((sl, i) => {
+    if (!sl.has) { sl.path.setAttribute('fill', 'rgba(0,20,40,0.45)'); sl.path.setAttribute('stroke', 'rgba(64,230,255,0.35)'); sl.path.setAttribute('stroke-dasharray', '5 5'); return; }
+    sl.path.removeAttribute('stroke-dasharray');
+    if (i === emote.sel) { sl.path.setAttribute('fill', 'rgba(255,255,255,0.18)'); sl.path.setAttribute('stroke', col); sl.path.setAttribute('stroke-width', 3.5); }
+    else { sl.path.setAttribute('fill', 'rgba(0,30,50,0.6)'); sl.path.setAttribute('stroke', 'rgba(64,230,255,0.8)'); sl.path.setAttribute('stroke-width', 2); }
+  });
+  emote.dot.setAttribute('cx', 180 + emote.cx * 0.6);
+  emote.dot.setAttribute('cy', 180 + emote.cy * 0.6);
+}
+function emotePoint(x, y) {
+  const m = Math.hypot(x, y);
+  if (m > 90) { x = x / m * 90; y = y / m * 90; }
+  emote.cx = x; emote.cy = y;
+  if (m >= 30) {
+    const ang = Math.atan2(y, x), idx = ((Math.round((ang + PI / 2) / (2 * PI / 6)) % 6) + 6) % 6;
+    emote.sel = idx < EMOTES.length ? idx : -1;
+  }
+  emoteDraw();
+}
+function emoteOpen(src) {
+  if (emote.open || !canDance()) return;
+  if (!emote.el) emoteBuild();
+  emote.open = true;
+  emote.src = src;
+  emote.cx = 0; emote.cy = 0;
+  emote.sel = lastEmote;
+  emote.h1.textContent = src === 'pad' ? 'Release D-pad Down to play' : 'Release B to play';
+  emote.h2.textContent = src === 'pad' ? 'D-pad Up replays your last emote' : 'R replays your last emote';
+  emote.el.style.display = 'block';
+  emoteDraw();
+}
+function emoteClose(play) {
+  if (!emote.open) return;
+  emote.open = false;
+  emote.el.style.display = 'none';
+  if (play && emote.sel >= 0) playEmote(emote.sel);
 }
 function stopDance() {
   const p = me();
@@ -7837,8 +7911,10 @@ addEventListener('keydown', e => {
   }
   padMode = false;
   keys.add(e.code);
-  const danceKey = e.code === 'KeyR' || (e.code === 'KeyB' && canDance());
-  if (danceKey) { if (!e.repeat) toggleDance(); } else stopDance();
+  const danceKey = e.code === 'KeyB' && canDance();
+  if (e.code === 'KeyR') { if (!e.repeat) { const dp = me(); if (dp && dp.dn) stopDance(); else playEmote(lastEmote); } }
+  else if (danceKey) { if (!e.repeat) { stopDance(); emoteOpen('key'); } }
+  else if (!emote.open) stopDance();
   if (e.code === 'F7' || e.code === 'F8' || e.code === 'F9') { e.preventDefault(); if (!e.repeat) { e.code === 'F7' ? ytBack() : e.code === 'F8' ? ytToggle() : ytSkip(); } return; }
   if (e.code === 'F5' && mode === 'game') { e.preventDefault(); if (!e.repeat) toggleBikeView(); }
   if (e.code === 'KeyF') requestFoot();
@@ -7851,18 +7927,20 @@ addEventListener('keydown', e => {
   if (e.code === 'Enter') { requestJoinNow(); return; }
   if (e.code !== 'Tab' && !e.repeat) requestRespawn();
 });
-addEventListener('keyup', e => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); input.mouse = false; input.rmb = false; });
+addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyB' && emote.open && emote.src === 'key') emoteClose(true); });
+addEventListener('blur', () => { emoteClose(false); keys.clear(); input.mouse = false; input.rmb = false; });
 addEventListener('contextmenu', e => { if (mode === 'game') e.preventDefault(); });
 let lockAt = 0;
 document.addEventListener('mousemove', e => {
   if (!locked() || performance.now() - lockAt < 120) return;
   if (Math.abs(e.movementX) > 220 || Math.abs(e.movementY) > 220) return;
+  if (emote.open) { emotePoint(emote.cx + e.movementX, emote.cy + e.movementY); return; }
   input.dx += e.movementX; input.dy += e.movementY;
 });
 canvas.addEventListener('mousedown', e => {
   if (mode !== 'game' || isTouch) return;
   padMode = false;
+  if (emote.open) { emoteClose(true); return; }
   stopDance();
   if (!locked()) { tryLock(); requestRespawn(); return; }
   if (e.button === 0) input.mouse = true;
@@ -7917,6 +7995,7 @@ function pollPad() {
   ytPadKeys(gp);
   const pressed = [];
   gp.buttons.forEach((bt, i) => { if (bt.pressed && !padPrev[i]) pressed.push(i); padPrev[i] = bt.pressed; });
+  if (emote.open && emote.src === 'pad' && !b(13)) emoteClose(true);
   if (pressed.length || Math.hypot(res.move[0], res.move[1]) > 0.5 || Math.hypot(res.aim[0], res.aim[1]) > 0.5) padMode = true;
   if (settingsOpen) {
     settingsPadStep(gp, pressed, res);
@@ -7938,7 +8017,7 @@ function pollPad() {
   }
   if (pressed.some(i => i !== 12 && i !== 13)) stopDance();
   for (const i of pressed) {
-    if (i === 12) toggleDance();
+    if (i === 12) { const dp = me(); if (dp && dp.dn) stopDance(); else playEmote(lastEmote); }
     else if (i === 9) {
       paused = true;
       pauseSel = 0;
@@ -7946,7 +8025,7 @@ function pollPad() {
       if (document.pointerLockElement) document.exitPointerLock();
     } else if (i === 2) { requestFoot(); requestRespawn(); }
     else if (i === 3) requestBike();
-    else if (i === 13) { if (canDance()) toggleDance(); else toggleBikeView(); }
+    else if (i === 13) { if (canDance()) { stopDance(); emoteOpen('pad'); } else toggleBikeView(); }
     else if (i === 11) requestHorn();
     else if (i === 1) { requestFlare(); requestRespawn(); }
     else if (i !== 8) requestRespawn();
@@ -8066,6 +8145,11 @@ function localUpdate(dt, t) {
   const p = me();
   if (!p) return;
   const pad = pollPad();
+  if (emote.open) {
+    if (!canDance()) emoteClose(false);
+    else if (Math.hypot(pad.aim[0], pad.aim[1]) > 0.2) emotePoint(pad.aim[0] * 90, pad.aim[1] * 90);
+    pad.aim = [0, 0];
+  }
   rosterHeld = keys.has('Tab') || !!pad.roster;
   if (mode !== 'game') { Aud.bikeHumOff(); return; }
   if (paused || settingsOpen || shopOpen || lastPause || V.inter) { p.blk = false; p.crouch = false; input.dx = 0; input.dy = 0; Aud.loop('move', false, 0.6); Aud.bikeHumOff(); return; }
