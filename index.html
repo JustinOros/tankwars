@@ -6485,8 +6485,9 @@ function updateHound(e, T, dt, best, bd, tnow) {
   e.timer -= dt;
   if (e.stuck > 20 || e.timer <= 0) { e.targetYaw = rand(-PI, PI); e.timer = rand(4, 9); e.stuck = 0; }
 }
+const bikeAir = p => p.bike && (p.y || 0) - groundY(p.x, p.z) > 0.4;
 function updateEnemies(dt) {
-  const al = [...V.players.values()].filter(p => p.alive);
+  const al = [...V.players.values()].filter(p => p.alive && !bikeAir(p));
   const last = V.enemies.size === 1;
   G.peak = Math.max(G.peak || 0, V.enemies.size);
   if (last && !G.lastNit && G.peak > 1) {
@@ -6680,6 +6681,7 @@ function hitPlayer(p, dmg, t, et) {
     if (dmg <= 0.001) return;
   }
   if (p.hitImm > t) return;
+  if (bikeAir(p)) return;
   if (p.bike) { endBike(p, t, true); return; }
   p.life -= p.foot ? 1000 : dmg;
   emit(['hit', p.id]);
@@ -6726,7 +6728,7 @@ function updateMissile(id, s, dt, t) {
       else {
         let bd = 1e9;
         for (const p of V.players.values()) {
-          if (!p.alive || p.spec || p.ride >= 0) continue;
+          if (!p.alive || p.spec || p.ride >= 0 || bikeAir(p)) continue;
           const d = Math.hypot(p.x - s.x, p.z - s.z);
           if (d < bd) { bd = d; tp = p; }
         }
@@ -6862,7 +6864,7 @@ function updateShells(dt, t) {
       } else {
         if (s.y < 2.6 && wallBlocked(s.x, s.z)) { emit(['spark', s.x, s.z]); gone = true; break; }
         for (const p of V.players.values()) {
-          if (p.ride >= 0) continue;
+          if (p.ride >= 0 || bikeAir(p)) continue;
           const rel = s.y - (p.y || 0);
           if (rel > 4 || (!p.foot && !p.bike && rel < -0.5) || (p.foot && !p.bike && !boxUnder(p) && (p.y || 0) - groundY(p.x, p.z) > 0.4)) continue;
           if (p.alive && segDist(p.x, p.z, ox, oz, s.x, s.z) < (p.foot ? C.RUN_HIT * (p.crouch ? 0.7 : 1) : C.HIT_R)) {
