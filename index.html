@@ -6277,7 +6277,19 @@ function stepDisc(p, dt, t) {
   if (p.ds === 1 && p.dy < 0.3) { p.ds = 2; emit(['spark', p.dx, p.dz, 0x00e5ff]); return; }
   const dob = p.ds === 1 ? obsHit(p.dx, p.dz, 0.4) : null;
   const dvq = dob && dob.v ? vCellHit(dob, p.dx, p.dy, p.dz) : -1;
-  if (dvq >= 0) vKill(dob, [dvq]);
+  if (dvq >= 0) {
+    const L = dob.nx * dob.nz, j = Math.floor(dvq / L), rr = dvq % L, k = Math.floor(rr / dob.nx), i = rr % dob.nx;
+    const xs = Math.abs(p.dvx) >= Math.abs(p.dvz);
+    const nb = [[0, 1, 0], [0, -1, 0], xs ? [0, 0, 1] : [1, 0, 0], xs ? [0, 0, -1] : [-1, 0, 0]];
+    const list = [dvq];
+    for (const [di, dj, dk] of nb) {
+      const ni = i + di, nj = j + dj, nk = k + dk;
+      if (ni < 0 || nk < 0 || nj < 0 || ni >= dob.nx || nk >= dob.nz || nj >= dob.ny) continue;
+      const q = (nj * dob.nz + nk) * dob.nx + ni;
+      if (dob.occ[q]) list.push(q);
+    }
+    vKill(dob, list);
+  }
   if (dob && (dob.v ? dvq >= 0 : p.dy < (dob.k ? slopeH(dob, p.dx, p.dz) : dob.h))) { p.ds = 2; emit(['spark', p.dx, p.dz, dob.c]); return; }
   for (const e of V.enemies.values()) {
     if (p.dhit.has(e.id)) continue;
