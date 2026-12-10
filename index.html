@@ -9640,11 +9640,11 @@ function updateSmoke(dt) {
     const key = 'e' + e.id;
     const isF = e.type === 'flyer', isB = e.type === 'boss';
     if (!(isF || isB) || e.dying !== undefined || !(isF ? e.hp > 0 && e.hp <= 1.0001 : e.hp > 0 && e.hp <= e.maxhp * 0.25)) { smokeAcc.delete(key); continue; }
-    let a = (smokeAcc.get(key) || 0) + dt * (isB ? 46 : 34);
+    let a = (smokeAcc.get(key) || 0) + dt * (isB ? 46 : 68);
     const f = fwd(e.yaw), cs = Math.cos(e.yaw), sn = Math.sin(e.yaw);
     while (a >= 1 && smokeP.length < 260) {
       a -= 1;
-      const side = isF ? (e.id % 2 ? 1 : -1) : (Math.random() < 0.5 ? 1 : -1);
+      const side = Math.random() < 0.5 ? 1 : -1;
       const lx = isF ? side * 7.4 * 1.19 : side * 2.6, lz = isF ? 3.0 * 1.19 : 4.2;
       const wx = lx * cs + lz * sn, wz = -lx * sn + lz * cs;
       const g = 0.03 + Math.random() * 0.07;
