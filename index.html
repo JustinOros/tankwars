@@ -360,7 +360,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 };
 
-const SOUNDS = { reload: 'sound-tank-reload.mp3', move: 'sound-tank-movement.wav', boom: 'sound-tank-explosion.mp3', alarm: 'sound-tank-alarm.mp3', warn: 'sound-tank-warning.mp3' };
+const SOUNDS = { reload: 'sound-tank-reload.mp3', move: 'sound-tank-movement.wav', boom: 'sound-tank-explosion.mp3', alarm: 'sound-tank-alarm.mp3', warn: 'sound-tank-warning.mp3', cheer: 'sound-crowd-cheer.mp3' };
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 const MUSIC = {
   grid: { bpm: 90, fn(A, s, t, q) {
@@ -5613,6 +5613,7 @@ function handleEvent(e) {
     if (tp && e[3] > 0) s += '\nTOP GUNNER: ' + tp.name + ' (' + e[3] + ')';
     banner(s, C.WAVE_DELAY * 1000 - 400);
     showStats(e[4] || []);
+    Aud.play('cheer', 1);
     Aud.tone(600, 0.3, 'triangle', 0.15, 1200);
   }
 }
