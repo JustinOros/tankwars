@@ -9826,9 +9826,9 @@ function ytInit() {
   const boot = () => {
     ytP = new YT.Player('ytFrame', {
       width: 200, height: 200,
-      playerVars: { listType: 'playlist', list: YT_LIST, autoplay: 1, controls: 1, rel: 0, playsinline: 1, modestbranding: 1 },
+      playerVars: { listType: 'playlist', list: YT_LIST, index: 0, shuffle: 0, autoplay: 1, controls: 1, rel: 0, playsinline: 1, modestbranding: 1 },
       events: {
-        onReady: e => { ytReady = true; try { e.target.setLoop(true); e.target.setVolume(settings.music); e.target.playVideo(); } catch (x) {} Aud.applyVolumes(); },
+        onReady: e => { ytReady = true; try { e.target.setShuffle(false); e.target.setLoop(true); e.target.setVolume(settings.music); e.target.playVideoAt(0); } catch (x) {} Aud.applyVolumes(); },
         onError: () => { try { ytP.nextVideo(); } catch (x) {} },
         onStateChange: ytUi
       }
@@ -9844,11 +9844,11 @@ function ytUi() {
   } catch (e) {}
 }
 function ytTick() {
-  if (mode !== 'game') { ytShow(); return; }
+  if (mode !== 'game') { ytWave = -1; ytShow(); return; }
   ytShow();
   if (settings.yt) ytInit();
   if (V.wave !== ytWave) {
-    if (ytWave !== -1 && ytP && ytReady) { try { ytP.nextVideo(); } catch (e) {} }
+    if (ytWave >= 1 && V.wave > ytWave && ytP && ytReady) { try { ytP.nextVideo(); } catch (e) {} }
     ytWave = V.wave;
   }
 }
