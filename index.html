@@ -259,7 +259,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="pus"></div>
 <div id="bikeTimer"><div id="bikeTxt"></div><div id="bikeBar"></div></div>
 <div id="flash"></div>
-<div id="dead" class="hidden"><div id="deadTitle" class="big">DEREZZED</div><div id="deadSub" class="sub"></div><button id="joinNow" class="hidden">JOIN NOW</button><div id="deadMenu"><button id="dRespawn">RESPAWN</button><button id="dSpec">SPECTATE</button><button id="dShop">PERK SHOP</button><button id="dLeave">LEAVE GAME</button></div><div id="deadHint"></div></div>
+<div id="dead" class="hidden"><div id="deadTitle" class="big">DEREZZED</div><div id="deadSub" class="sub"></div><button id="joinNow" class="hidden">JOIN NOW</button><div id="deadMenu"><button id="dRespawn">RESPAWN</button><button id="dSelf">SELF-REVIVE (50K POINTS)</button><button id="dSpec">SPECTATE</button><button id="dShop">PERK SHOP</button><button id="dLeave">LEAVE GAME</button></div><div id="deadHint"></div></div>
 <div id="paused" class="hidden"><div id="pausedMsg">Click to play</div><div id="pausedSub" style="font-size:16px;color:#8fd7e6"></div><button id="pauseResume" class="ghost">RESUME</button><button id="pauseSettings" class="ghost">SETTINGS</button><button id="leaveBtn2" class="ghost">LEAVE GAME</button></div>
 <button id="leaveBtn" class="ghost hidden">LEAVE</button>
 </div>
@@ -4943,6 +4943,8 @@ function onHostMsg(c, m) {
     hostBuy(p, m.k);
   } else if (m.t === 'respawn') {
     tryRespawn(p, now());
+  } else if (m.t === 'selfrev') {
+    selfRevive(p, now());
   } else if (m.t === 'joinnow') {
     joinNow(p);
   } else if (m.t === 'foot') {
@@ -5559,6 +5561,14 @@ function respawnPlayer(p, t) {
     if (p.drq) giveDrone(p);
     p.drq = 0;
   }
+}
+const SELF_REV = 50000;
+function selfRevive(p, t) {
+  if (!p || p.alive || p.spec || (p.bank || 0) < SELF_REV) return;
+  p.bank -= SELF_REV;
+  p.down = false; p.rvp = 0; p.respawnAt = t; p.rem = 0;
+  revive(p);
+  p.hitImm = t + 3;
 }
 function joinNow(p) {
   if (!p || !p.spec || p.alive) return;
@@ -7371,6 +7381,12 @@ $('joinNow').addEventListener('mousedown', e => e.stopPropagation());
 $('joinNow').addEventListener('click', e => { e.stopPropagation(); requestJoinNow(); });
 $('joinNow').addEventListener('touchstart', e => { e.stopPropagation(); }, { passive: true });
 $('dRespawn').onclick = () => { const p = me(); if (!p || p.alive) return; if (p.spec) requestJoinNow(); else { requestRespawn(true); if (!isTouch) tryLock(); } };
+$('dSelf').onclick = () => {
+  const p = me();
+  if (!p || p.alive || p.spec || (p.bank || 0) < SELF_REV) return;
+  if (isHost) selfRevive(p, now()); else if (conn && conn.open) conn.send({ t: 'selfrev' });
+  if (!isTouch && !padMode) tryLock();
+};
 $('dSpec').onclick = () => { deadSpecOn = !deadSpecOn; if (deadSpecOn && !isTouch) tryLock(); };
 $('dShop').onclick = () => openShop();
 $('dLeave').onclick = () => leaveToMenu('');
@@ -9043,7 +9059,11 @@ function updateHud(dt) {
     const others = [...V.players.values()].some(q => q.alive && q.id !== myId);
     if (!others || p.spec) deadSpecOn = false;
     const rb = $('dRespawn');
-    rb.textContent = p.spec ? 'JOIN NOW' : p.down ? 'WAITING FOR REVIVE' : p.rem > 0.02 ? 'RESPAWN (' + Math.ceil(p.rem) + ')' : 'RESPAWN';
+    const rsLbl = others ? 'REJOIN TEAM' : 'RESTART WAVE';
+    rb.textContent = p.spec ? 'JOIN NOW' : p.down ? 'WAITING FOR REVIVE' : p.rem > 0.02 ? rsLbl + ' (' + Math.ceil(p.rem) + ')' : rsLbl + ' (0 POINTS)';
+    const sb = $('dSelf');
+    sb.style.display = p.spec ? 'none' : '';
+    sb.classList.toggle('dis', (p.bank || 0) < SELF_REV);
     rb.classList.toggle('dis', p.spec ? false : (p.down || p.rem > 0.02));
     $('dSpec').style.display = others && !p.spec ? '' : 'none';
     $('dSpec').textContent = deadSpecOn ? 'STOP SPECTATING' : 'SPECTATE';
