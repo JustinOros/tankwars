@@ -10075,8 +10075,8 @@ function menuShow(dt, t) {
   menuRing.userData.m1.rotation.y = menuA * 0.6;
   menuRing.userData.m2.rotation.y = -menuA * 1.1;
   const wide = innerWidth > 760;
-  const cx = Math.cos(menuA * 0.5) * 12, cz = 19 + Math.sin(menuA * 0.5) * 3;
-  camera.position.set(cx, 6 + Math.sin(menuA * 0.7) * 0.8, cz);
+  const cx = 12, cz = 19;
+  camera.position.set(cx, 6, cz);
   camera.lookAt(0, 2.6, 0);
   if (menuMan) {
     const fl = Math.hypot(cx, cz), fx = -cx / fl, fz = -cz / fl;
