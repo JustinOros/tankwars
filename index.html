@@ -7381,6 +7381,7 @@ function requestRespawn(force) {
   p.reqAt = t;
   if (p.spec || (deadSpecOn && force !== true)) { specIdx++; return; }
   if (p.rem > 0.02 || p.down) return;
+  if (!isTouch && !padMode && !locked()) tryLock();
   if (isHost) tryRespawn(p, t);
   else if (conn && conn.open) conn.send({ t: 'respawn' });
 }
@@ -7566,7 +7567,7 @@ if (isTouch) {
   $('bikeBtn').addEventListener('touchstart', e => { e.preventDefault(); requestBike(); }, { passive: false });
 }
 
-let deadSpecOn = false;
+let deadSpecOn = false, deadUnlocked = false;
 let joinShown = false, specIdx = 0, rosterHeld = false, lastRoster = '';
 function camTarget() {
   const p = me();
@@ -9028,7 +9029,7 @@ function updateHud(dt) {
   $('fireBtn').style.display = p.bike && p.alive ? 'none' : '';
   const dead = $('dead');
   dead.classList.toggle('hidden', p.alive);
-  if (p.alive) deadSpecOn = false;
+  if (p.alive) { deadSpecOn = false; deadUnlocked = false; }
   if (!p.alive) {
     const sub = $('deadSub');
     $('deadTitle').textContent = p.spec ? 'SPECTATING' : p.down ? 'DOWNED' : 'DEREZZED';
@@ -9049,6 +9050,7 @@ function updateHud(dt) {
     $('deadHint').textContent = isTouch ? '' : 'Esc: free the mouse to click these buttons';
     if (jv && !joinShown && document.pointerLockElement) document.exitPointerLock();
     joinShown = jv;
+    if (!deadUnlocked) { deadUnlocked = true; if (!isTouch && !padMode && document.pointerLockElement) document.exitPointerLock(); }
     if (deadSpecOn && !p.spec) { sub.textContent = 'Press any key or click to switch player'; sub.classList.remove('ready'); }
     else if (p.spec) { sub.textContent = 'Press any key to switch view. Join when you are ready'; sub.classList.remove('ready'); }
     else if (p.down) { sub.textContent = 'Waiting for a teammate to revive you' + (p.rvp > 0.02 ? '  ' + Math.min(100, Math.round(p.rvp / C.REV_T * 100)) + '%' : ''); sub.classList.remove('ready'); }
