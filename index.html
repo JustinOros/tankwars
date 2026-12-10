@@ -5393,6 +5393,18 @@ function spawnWave() {
   G.peak = 0; G.lastNit = false;
   for (const q of V.players.values()) { q.bikeLost = false; q.flares = Math.max(q.flares || 0, 3); q.gren = 6; }
   G.flares = []; G.flareQ = [];
+  for (const q of V.players.values()) {
+    if (!q.tankLost || !q.alive || q.spec) continue;
+    const onFoot = q.foot && q.ride < 0 && !q.bike;
+    if (onFoot && obsHit(q.x, q.z, C.TANK_R)) { q.x = q.px; q.z = q.pz; }
+    q.tankLost = false; q.rvp = 0;
+    if (onFoot) {
+      q.foot = false; q.life = 100; q.pitch = 0; q.rs++; q.hitImm = now() + 2;
+      resetDisc(q);
+      emit(['swap', q.id, q.x, q.z]);
+      emit(['rvv', q.id, q.x, q.z]);
+    }
+  }
   for (const [did, dd] of [...V.drones.entries()]) { const dp = V.players.get(did); emit(['dz', dd.x, dd.z, dp ? dp.color : '#7dffb0', 0.6, 1]); V.drones.delete(did); }
   for (const p of [...V.players.values()].filter(q => q.spec || q.down)) {
     p.down = false; p.rvp = 0;
