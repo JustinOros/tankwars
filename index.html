@@ -7167,11 +7167,18 @@ function hostStep(dt, t) {
       }
     }
     if (p.bike && p.alive) {
+      const by = p.y || 0, landing = p.lyS !== undefined && p.lyS > 0.4 && by < p.lyS - 0.02;
       for (const e of [...V.enemies.values()]) {
-        if (e.fly || (p.y || 0) > enemyTop(e)) continue;
-        if (Math.hypot(e.x - p.x, e.z - p.z) < C.RADIUS * Math.max(bsz(p), bsz(e)) * 1.2 + 0.4) { crashBike(p, e, t); break; }
+        if (e.fly) continue;
+        const top = enemyTop(e), stomp = landing && e.type !== 'boss' && by <= top + 1.5;
+        if (by > top && !stomp) continue;
+        if (Math.hypot(e.x - p.x, e.z - p.z) < C.RADIUS * Math.max(bsz(p), bsz(e)) * 1.2 + 0.4) {
+          if (stomp) { emit(['zap', e.x, e.z]); killEnemy(e, p, t); continue; }
+          crashBike(p, e, t); break;
+        }
       }
     }
+    p.lyS = p.bike ? (p.y || 0) : undefined;
     p.bikeRem = Math.max(0, p.bikeFuel);
     p.bcdRem = Math.max(0, p.bcd - t);
     if (p.ride >= 0) {
