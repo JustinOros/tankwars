@@ -242,7 +242,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="combo" class="hud-t"></div>
 <div id="enemies" class="hud-t">Enemies: 0</div>
 <canvas id="radar" width="170" height="170"></canvas>
-<div id="ytBox"><div id="ytMarq"><span id="ytTitle"></span></div><div id="ytRow"><button id="ytPrev">&#9664;&#9664;</button><button id="ytPlay">&#10073;&#10073;</button><button id="ytNext">&#9654;&#9654;</button></div></div><div id="ytFrameWrap"><div id="ytFrame"></div><div id="ytFrame2"></div></div>
+<div id="ytBox"><div id="ytMarq"><span id="ytTitle">Loading...</span></div><div id="ytRow"><button id="ytPrev">&#9664;&#9664;</button><button id="ytPlay">&#10073;&#10073;</button><button id="ytNext">&#9654;&#9654;</button></div></div><div id="ytFrameWrap"><div id="ytFrame"></div><div id="ytFrame2"></div></div>
 <div id="board"></div>
 <div id="feed"></div>
 <div id="dmgLayer"></div>
@@ -9912,7 +9912,7 @@ function ytUi() {
   if (!ytP || !ytReady) return;
   try {
     $('ytPlay').innerHTML = ytP.getPlayerState() === 1 ? '&#10073;&#10073;' : '&#9654;';
-    const vd = ytP.getVideoData(), tt = vd && vd.title ? vd.title : '', te = $('ytTitle');
+    const vd = ytP.getVideoData(), st = ytP.getPlayerState(), tt = (st === 1 || st === 2) && vd && vd.title ? vd.title : 'Loading...', te = $('ytTitle');
     if (te.textContent !== tt) { te.textContent = tt; te.style.animationDuration = Math.max(8, (tt.length * 7 + 130) / 45) + 's'; }
   } catch (e) {}
 }
@@ -9952,6 +9952,7 @@ function ytTick() {
   }
   ytShow();
   ytRelease();
+  ytUi();
   if (settings.yt) ytInit();
   ytPrepStep();
   if (V.wave !== ytWave) {
