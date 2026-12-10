@@ -175,7 +175,7 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #flareBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #ff9a3daa;background:#ff9a3d44;color:#fff;font-size:12px;line-height:1.2;width:64px;height:64px;padding:0;right:198px;bottom:94px}
 #bustBtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #ff5a2daa;background:#ff5a2d44;color:#fff;font-size:12px;line-height:1.2;width:64px;height:64px;padding:0;right:272px;bottom:94px}
 #jamHud{position:absolute;right:24px;bottom:26px;display:none;align-items:center;gap:8px;font-size:20px;color:#ff9a3d;padding:4px 12px 4px 8px;border:1px solid currentColor;background:#00101acc;text-shadow:0 0 8px currentColor;box-shadow:0 0 10px currentColor}
-#modeHint{position:absolute;left:76px;bottom:24px;font-size:13px;color:#8fd7e6;opacity:.85;text-shadow:0 0 6px #000}
+body.ytOn #jamHud{right:150px}#modeHint{position:absolute;left:76px;bottom:24px;font-size:13px;color:#8fd7e6;opacity:.85;text-shadow:0 0 6px #000}
 #runBtn{right:122px;bottom:20px;width:64px;height:64px;background:#00a8ff55;font-size:13px}
 #shop{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;gap:12px;background:#01060cee;padding:20px;text-align:center}
 #shopQ{font-size:14px;color:#8fd7e6;min-height:18px}
@@ -9820,7 +9820,7 @@ const YT_LIST = 'PLdXJrX9OsbOVq2TKvUc3xGUp2Rm8nTUVh';
 let ytP = null, ytReady = false, ytWave = -1;
 function ytLive() { return !!(settings.yt && ytReady && !isTouch); }
 function ytVol() { if (ytP && ytReady) { try { ytP.setVolume(settings.music); } catch (e) {} } }
-function ytShow() { $('ytBox').classList.toggle('on', !!(settings.yt && !isTouch && mode === 'game')); }
+function ytShow() { const on = !!(settings.yt && !isTouch && mode === 'game'); $('ytBox').classList.toggle('on', on); document.body.classList.toggle('ytOn', on); }
 function ytInit() {
   if (ytP || !settings.yt || isTouch) return;
   const boot = () => {
