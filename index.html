@@ -7167,7 +7167,7 @@ function hostStep(dt, t) {
       }
     }
     if (p.bike && p.alive) {
-      const by = p.y || 0, landing = p.lyS !== undefined && p.lyS > 0.4 && by < p.lyS - 0.02;
+      const by = p.y || 0, landing = (p.lyS !== undefined && p.lyS > 0.4 && by < p.lyS - 0.02) || by - groundY(p.x, p.z) > 0.4;
       for (const e of [...V.enemies.values()]) {
         if (e.fly) continue;
         const top = enemyTop(e), stomp = landing && e.type !== 'boss' && by <= top + 1.5;
