@@ -9829,7 +9829,8 @@ $('whipIn').addEventListener('input', () => {
 });
 const YT_LIST = 'PLdXJrX9OsbOVq2TKvUc3xGUp2Rm8nTUVh';
 let ytP = null, ytReady = false, ytWave = -1;
-function ytLive() { return !!(settings.yt && ytReady && !isTouch); }
+let ytHold = false, ytArmed = false, ytBuf = false;
+function ytLive() { return !!(settings.yt && ytReady && !isTouch && !ytHold); }
 function ytVol() { if (ytP && ytReady) { try { ytP.setVolume(settings.music); } catch (e) {} } }
 function ytShow() { const on = !!(settings.yt && !isTouch && mode === 'game'); $('ytBox').classList.toggle('on', on); document.body.classList.toggle('ytOn', on); }
 const YT_SKIP = 6;
@@ -9850,7 +9851,8 @@ function ytInit() {
   const boot = () => {
     ytP = ytMake('ytFrame', 1, e => {
       ytReady = true;
-      try { e.target.setShuffle(false); e.target.setLoop(true); e.target.setVolume(settings.music); e.target.playVideoAt(0); } catch (x) {}
+      ytHold = mode !== 'game'; ytArmed = ytHold; ytBuf = false;
+      try { e.target.setShuffle(false); e.target.setLoop(true); e.target.setVolume(settings.music); if (ytHold) e.target.mute(); e.target.playVideoAt(0); } catch (x) {}
       Aud.applyVolumes();
       ytS = ytMake('ytFrame2', 0, e2 => { ytSRdy = true; try { e2.target.setShuffle(false); e2.target.setLoop(true); e2.target.mute(); } catch (x) {} });
     });
@@ -9914,9 +9916,42 @@ function ytUi() {
     if (te.textContent !== tt) { te.textContent = tt; te.style.animationDuration = Math.max(8, (tt.length * 7 + 130) / 45) + 's'; }
   } catch (e) {}
 }
+function ytLobbyStep() {
+  if (!ytP || !ytReady || isTouch) return;
+  try {
+    if (!ytHold) {
+      ytHold = true; ytArmed = false; ytBuf = false;
+      ytP.mute(); ytP.pauseVideo();
+      Aud.applyVolumes();
+    }
+    if (mode !== 'lobby' || !settings.yt) return;
+    if (!ytArmed) {
+      ytArmed = true; ytBuf = false; ytSeeked = true;
+      ytP.mute();
+      ytP.loadPlaylist({ list: YT_LIST, listType: 'playlist', index: 0, startSeconds: 8 });
+    } else if (!ytBuf && ytP.getPlayerState() === 1 && ytP.getCurrentTime() >= 13) {
+      ytBuf = true; ytP.pauseVideo(); ytP.seekTo(8, true);
+    }
+  } catch (x) {}
+}
+function ytRelease() {
+  if (!ytHold || !ytP || !ytReady || !settings.yt) return;
+  ytHold = false; ytArmed = false;
+  try {
+    ytP.unMute(); ytP.setVolume(settings.music);
+    if (ytP.getPlayerState() !== 1) ytP.playVideo();
+  } catch (x) {}
+  Aud.applyVolumes(); ytUi();
+}
 function ytTick() {
-  if (mode !== 'game') { ytWave = -1; ytShow(); return; }
+  if (mode !== 'game') {
+    ytWave = -1; ytShow();
+    if (mode === 'lobby' && settings.yt) ytInit();
+    ytLobbyStep();
+    return;
+  }
   ytShow();
+  ytRelease();
   if (settings.yt) ytInit();
   ytPrepStep();
   if (V.wave !== ytWave) {
