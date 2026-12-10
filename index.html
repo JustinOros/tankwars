@@ -50,6 +50,7 @@ body.ingame #c{cursor:none}body.deadScr #c{cursor:default}
 #lobby #lobbyMsg{font-size:clamp(11px,2vh,14px);letter-spacing:3px;color:#7fcfe0!important;min-height:16px}
 #sndHint{position:absolute;left:130px;bottom:26px;font-size:12px;letter-spacing:5px;color:#ffb000;text-shadow:0 0 8px #ffb00088;animation:flick 2.4s infinite;display:none}
 #sndHint.on{display:block}
+@media (min-width:761px){#lobby #copyBtn+.mlab{display:none}#lobby #plist{position:absolute;right:clamp(20px,3.5vw,70px);left:auto;width:min(370px,29vw);min-width:0;top:50%;transform:translateY(-50%)}#lobby #plist::before{content:'> PLAYERS';font-size:12px;letter-spacing:6px;color:#4fd8ee;margin:0 0 4px 2px;text-shadow:0 0 8px #00e5ff77}}
 @media (max-width:760px){#lobby{align-items:center;padding-left:0;background:linear-gradient(#01060ccc,#01060c88 60%,#01060c99)}#lobby::before{display:none}#lobby .row,#lobby .swatches{justify-content:center}#lobby #plist{align-items:stretch}#sndHint{left:0;right:0;text-align:center;bottom:70px}#menu{align-items:center;padding-left:0;background:linear-gradient(#01060ccc,#01060c88 60%,#01060c99)}#menu::before,#menu::after{display:none}#menu h1{align-items:center}#menu .mpanel{align-items:center}#menu .swatches{justify-content:center}.msub{margin-left:0}}
 #paused{cursor:default}
 #paused,#paused *{cursor:default!important}
@@ -10082,7 +10083,7 @@ function menuShow(dt, t) {
     menuMan.position.set(cx + fx * MAN_D - fz * MAN_L, 0, cz + fz * MAN_D + fx * MAN_L);
     menuMan.rotation.y = Math.atan2(fx, fz) + 0.3;
   }
-  camera.setViewOffset(innerWidth, innerHeight, wide ? -innerWidth * 0.2 : 0, wide ? 0 : innerHeight * 0.18, innerWidth, innerHeight);
+  camera.setViewOffset(innerWidth, innerHeight, wide ? -innerWidth * ($('lobby').classList.contains('hidden') ? 0.2 : 0.09) : 0, wide ? 0 : innerHeight * 0.18, innerWidth, innerHeight);
   menuRip -= dt;
   if (menuRip <= 0) { menuRip = 3.2; floorRipple(0, 0, 0.9); }
   tronUpdate(dt, t);
