@@ -4902,6 +4902,7 @@ function onHostMsg(c, m) {
       p.spec = true;
       p.alive = false;
       p.rem = 0;
+      if (G.inter) joinNow(p);
     }
     return;
   }
@@ -5556,7 +5557,7 @@ function respawnPlayer(p, t) {
   }
 }
 function joinNow(p) {
-  if (!p || !p.spec || p.alive || V.inter) return;
+  if (!p || !p.spec || p.alive) return;
   const o = [...V.players.values()].filter(q => q.alive && !q.spec && q !== p);
   if (!o.length) return;
   placeNear(p, o[Math.floor(Math.random() * o.length)]);
@@ -7358,7 +7359,7 @@ function requestBike() {
 }
 function requestJoinNow() {
   const p = me();
-  if (mode !== 'game' || !p || !p.spec || p.alive || V.inter) return;
+  if (mode !== 'game' || !p || !p.spec || p.alive) return;
   if (isHost) joinNow(p);
   else if (conn && conn.open) conn.send({ t: 'joinnow' });
 }
@@ -9024,13 +9025,13 @@ function updateHud(dt) {
     const sub = $('deadSub');
     $('deadTitle').textContent = p.spec ? 'SPECTATING' : p.down ? 'DOWNED' : 'DEREZZED';
     sub.style.fontSize = p.spec ? '18px' : '';
-    const jv = p.spec && !V.inter;
+    const jv = p.spec;
     $('joinNow').classList.add('hidden');
     const others = [...V.players.values()].some(q => q.alive && q.id !== myId);
     if (!others || p.spec) deadSpecOn = false;
     const rb = $('dRespawn');
     rb.textContent = p.spec ? 'JOIN NOW' : p.down ? 'WAITING FOR REVIVE' : p.rem > 0.02 ? 'RESPAWN (' + Math.ceil(p.rem) + ')' : 'RESPAWN';
-    rb.classList.toggle('dis', p.spec ? !!V.inter : (p.down || p.rem > 0.02));
+    rb.classList.toggle('dis', p.spec ? false : (p.down || p.rem > 0.02));
     $('dSpec').style.display = others && !p.spec ? '' : 'none';
     $('dSpec').textContent = deadSpecOn ? 'STOP SPECTATING' : 'SPECTATE';
     $('dShop').style.display = p.spec ? 'none' : '';
