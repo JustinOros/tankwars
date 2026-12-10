@@ -7758,6 +7758,7 @@ function canDance() {
   return !!p.dn || (p.foot && !p.bike && p.ride < 0 && !p.fair && !p.blk && !p.crouch && p.ds === 0);
 }
 const EMOTES = ['DANCE 1'];
+const EMOTE_SECS = 10;
 const emote = { open: false, src: '', cx: 0, cy: 0, sel: -1, el: null };
 let lastEmote = Math.min(EMOTES.length - 1, Math.max(0, parseInt(store.get('tw_emote', '0'), 10) || 0));
 function playEmote(i) {
@@ -7766,6 +7767,7 @@ function playEmote(i) {
   lastEmote = i;
   store.set('tw_emote', String(i));
   p.dn = true;
+  p.dnLeft = EMOTE_SECS;
 }
 function emoteBuild() {
   const NS = 'http://www.w3.org/2000/svg', R = 150, r = 62, c = 180, n = 6;
@@ -7913,9 +7915,8 @@ addEventListener('keydown', e => {
   padMode = false;
   keys.add(e.code);
   const danceKey = e.code === 'KeyB' && canDance();
-  if (e.code === 'KeyR') { if (!e.repeat) { const dp = me(); if (dp && dp.dn) stopDance(); else playEmote(lastEmote); } }
-  else if (danceKey) { if (!e.repeat) { stopDance(); emoteOpen('key'); } }
-  else if (!emote.open) stopDance();
+  if (e.code === 'KeyR') { if (!e.repeat) playEmote(lastEmote); }
+  else if (danceKey) { if (!e.repeat) emoteOpen('key'); }
   if (e.code === 'F7' || e.code === 'F8' || e.code === 'F9') { e.preventDefault(); if (!e.repeat) { e.code === 'F7' ? ytBack() : e.code === 'F8' ? ytToggle() : ytSkip(); } return; }
   if (e.code === 'F5' && mode === 'game') { e.preventDefault(); if (!e.repeat) toggleBikeView(); }
   if (e.code === 'KeyF') requestFoot();
@@ -7942,7 +7943,6 @@ canvas.addEventListener('mousedown', e => {
   if (mode !== 'game' || isTouch) return;
   padMode = false;
   if (emote.open) { emoteClose(true); return; }
-  stopDance();
   if (!locked()) { tryLock(); requestRespawn(); return; }
   if (e.button === 0) input.mouse = true;
   if (e.button === 2) { input.rmb = true; requestFlare(); }
@@ -8016,9 +8016,8 @@ function pollPad() {
     } else pauseHold = 0;
     return res;
   }
-  if (pressed.some(i => i !== 12 && i !== 13)) stopDance();
   for (const i of pressed) {
-    if (i === 12) { const dp = me(); if (dp && dp.dn) stopDance(); else playEmote(lastEmote); }
+    if (i === 12) playEmote(lastEmote);
     else if (i === 9) {
       paused = true;
       pauseSel = 0;
@@ -8026,7 +8025,7 @@ function pollPad() {
       if (document.pointerLockElement) document.exitPointerLock();
     } else if (i === 2) { requestFoot(); requestRespawn(); }
     else if (i === 3) requestBike();
-    else if (i === 13) { if (canDance()) { stopDance(); emoteOpen('pad'); } else toggleBikeView(); }
+    else if (i === 13) { if (canDance()) emoteOpen('pad'); else toggleBikeView(); }
     else if (i === 11) requestHorn();
     else if (i === 1) { requestFlare(); requestRespawn(); }
     else if (i !== 8) requestRespawn();
@@ -8170,7 +8169,8 @@ function localUpdate(dt, t) {
     p.fair = true; p.vy = 6.3; p.jT = t; p.y = (p.y || 0) + 0.02;
     Aud.tone(320, 0.07, 'sine', 0.09, 560);
   }
-  if (p.dn && (!onFoot || p.fair || p.blk || p.crouch || p.ds !== 0 || keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') || keys.has('ArrowUp') || keys.has('ArrowDown') || keys.has('ArrowLeft') || keys.has('ArrowRight') || Math.hypot(pad.move[0], pad.move[1]) > 0.2)) p.dn = false;
+  if (p.dn) { p.dnLeft = (p.dnLeft === undefined ? EMOTE_SECS : p.dnLeft) - dt; if (p.dnLeft <= 0) p.dn = false; }
+  if (p.dn && (!onFoot || p.fair || p.blk || p.ds !== 0 || input.mouse || input.fire || pad.fire)) p.dn = false;
   const bikeOn = p.bike && p.alive && p.ride < 0 && bikeMounted(p) && !introActive(p);
   const jd = !!(keys.has('Space') || pad.jump);
   p.jmpHold = bikeOn && jd;
