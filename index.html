@@ -7557,6 +7557,7 @@ function hostStep(dt, t) {
       const dv = V.players.get(p.ride);
       if (dv && dv.alive && !dv.foot) { p.x = dv.x; p.z = dv.z; } else leaveSeat(p);
     }
+    if (p.foot && !p.bike && p.ride < 0 && p.alive && !p.spec && t - p.exitT > 1.2) { const sp = nearbySpare(p); if (sp) boardSpare(p, sp, t); }
     if (p.foot && !p.tankLost && !p.bike && p.ride < 0 && p.alive && t - p.exitT > 1.2 && Math.hypot(p.x - p.px, p.z - p.pz) < C.ENTER_R) enterTank(p);
     else if (p.foot && !p.bike && p.ride < 0 && p.alive && !p.spec && t - p.exitT > 1.2 && (p.tankLost || Math.hypot(p.x - p.px, p.z - p.pz) >= 8)) {
       for (const d of V.players.values()) {
