@@ -4454,7 +4454,70 @@ function vRay(o, ox, oy, oz, dx, dy, dz, maxT) {
   for (let t = t0; t <= t1; t += 0.4) if (vCellHit(o, ox + dx * t, oy + dy * t, oz + dz * t) >= 0) return t;
   return -1;
 }
+const spMeshes = new Map();
+let spCamo = null;
+function spareUpdate(dt, t) {
+  const live = new Set();
+  for (const sp of V.spares.values()) {
+    live.add(sp.id);
+    let m = spMeshes.get(sp.id);
+    if (!m) {
+      if (!spCamo) spCamo = COLORS.map((c, i) => makeCamoTex(c, 900 + i));
+      m = buildTank(COLORS[0], 1, true, 900);
+      m.userData.ci = -1;
+      scene.add(m);
+      spMeshes.set(sp.id, m);
+    }
+    m.position.set(sp.x, groundY(sp.x, sp.z), sp.z);
+    m.rotation.y = sp.yaw;
+    const ci = Math.floor(t / 0.8) % COLORS.length;
+    if (m.userData.ci !== ci) {
+      m.userData.ci = ci;
+      const ud = m.userData;
+      ud.lineM.color.set(COLORS[ci]); ud.glowM.color.set(COLORS[ci]);
+      if (ud.halo) ud.halo.material.color.set(COLORS[ci]);
+      if (ud.shellM) { ud.shellM.emissiveMap = spCamo[ci]; ud.shellM.needsUpdate = true; }
+    }
+  }
+  for (const [id, m] of [...spMeshes]) if (!live.has(id)) { scene.remove(m); spMeshes.delete(id); }
+}
+function nearbySpare(p) {
+  if (!p || (p.y || 0) > 2.5) return null;
+  let b = null, bd = 6.5;
+  for (const sp of V.spares.values()) { const d = Math.hypot(sp.x - p.x, sp.z - p.z); if (d < bd) { bd = d; b = sp; } }
+  return b;
+}
+function spareReset() {
+  V.spares.clear();
+  for (const o of obs) {
+    if (!o.fort) continue;
+    if ([...V.players.values()].some(q => q.onSpare === o.id)) continue;
+    const id = G.nextSid++;
+    V.spares.set(id, { id, fid: o.id, x: o.x, z: o.z, yaw: Math.floor(Math.random() * 4) * PI / 2 });
+  }
+}
+function boardSpare(p, sp, t) {
+  V.spares.delete(sp.id);
+  p.savedTank = p.tankLost ? null : { x: p.px, z: p.pz, yaw: p.pyaw };
+  if (p.tankLost) p.life = 100;
+  p.onSpare = sp.fid;
+  p.tankLost = false; p.down = false; p.rvp = 0;
+  p.px = sp.x; p.pz = sp.z; p.pyaw = sp.yaw;
+  p.x = sp.x; p.z = sp.z; p.y = 0;
+  enterTank(p);
+  p.hitImm = Math.max(p.hitImm || 0, t + 2);
+}
+function releaseSpare(p) {
+  const fid = p.onSpare;
+  p.onSpare = null;
+  const id = G.nextSid++;
+  V.spares.set(id, { id, fid, x: p.px, z: p.pz, yaw: p.pyaw });
+  if (p.savedTank) { p.px = p.savedTank.x; p.pz = p.savedTank.z; p.pyaw = p.savedTank.yaw; p.tankLost = false; }
+  else { p.tankLost = true; p.rvp = 0; }
+  p.savedTank = null;
+}
 function vUpdate(dt) {
+  spareUpdate(dt, now());
   vuTime.value = now() % 1000;
   for (const e of V.enemies.values()) {
     if (!ETYPES[e.type] || !ETYPES[e.type].turret) continue;
@@ -4478,6 +4541,7 @@ function vFort(x, z, n, side, col) {
   const o = { x, z, hw: 1, hd: 1, h: 1, c: col };
   obs.push(o);
   const g0 = Math.floor(n / 2) - 1, g1 = g0 + 2;
+  o.fort = true; o.n = n; o.gate = [[0, -1], [-1, 0], [0, 1], [1, 0]][side];
   return vInit(o, n, 7, n, 0, (i, j, k) => {
     let a = i, b = k;
     for (let s = 0; s < side; s++) { const t = a; a = n - 1 - b; b = t; }
@@ -4720,7 +4784,7 @@ function obsHit(x, z, r, flat) {
   return null;
 }
 
-const V = { players: new Map(), enemies: new Map(), shells: new Map(), pickups: new Map(), drones: new Map(), air: new Map(), wave: 1, cleared: 0 };
+const V = { spares: new Map(), players: new Map(), enemies: new Map(), shells: new Map(), pickups: new Map(), drones: new Map(), air: new Map(), wave: 1, cleared: 0 };
 let mode = 'menu';
 let lastSq = 0, myPing = 0, linkRelay = false, pingAcc = 0, pingN = 0, stSq = 0, ghostN = 0;
 let isHost = false, myId = 0, peer = null, conn = null, G = null, lobbyCode = '';
@@ -5260,6 +5324,7 @@ function applySnap(m) {
     lastSq = m.sq;
   }
   V.wave = m.w; V.cleared = m.c; V.inter = !!m.it;
+  if (m.sp) { const ids = new Set(); for (const a of m.sp) { ids.add(a[0]); V.spares.set(a[0], { id: a[0], x: a[1], z: a[2], yaw: a[3] }); } for (const k of [...V.spares.keys()]) if (!ids.has(k)) V.spares.delete(k); }
   for (const q of V.players.values()) q.rdy = !!(m.rd && m.rd.indexOf(q.id) >= 0);
   const seen = new Set();
   for (const a of m.pl) {
@@ -5566,7 +5631,7 @@ function clusterSpawn(list, cx, cz) {
 }
 function revive(p) {
   p.y = 0; p.air = false; p.vy = 0; p.gvy = 0;
-  p.alive = true; p.spec = false; p.foot = false; p.tankLost = false; p.bike = false; p.bcd = 0; p.bikeFuel = 0; p.ds = 0; p.ride = -1; p.gun = -1; V.drones.delete(p.id); p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
+  p.alive = true; p.spec = false; p.foot = false; p.tankLost = false; p.onSpare = null; p.savedTank = null; p.bike = false; p.bcd = 0; p.bikeFuel = 0; p.ds = 0; p.ride = -1; p.gun = -1; V.drones.delete(p.id); p.life = 100; p.rem = 0; p.rs++; p.nextFire = 0;
   p.homeShots = 0; p.rapidShots = 0; p.tripleShots = 0; p.shieldUntil = 0; p.shieldHp = 0; p.nitroUntil = 0; p.nitroFuel = 0; p.busters = 0;
   applyQueue(p);
 }
@@ -5624,6 +5689,7 @@ function pickType(w) {
 function spawnWave() {
   G.voxDead = [];
   emit(['vreset']);
+  spareReset();
   G.peak = 0; G.lastNit = false;
   for (const q of V.players.values()) { q.bikeLost = false; q.flares = Math.max(q.flares || 0, 3); q.gren = 6; }
   G.flares = []; G.flareQ = [];
@@ -5737,15 +5803,16 @@ function spawnWave() {
   if (G.wave >= 2) {
     let tall = obs.filter(o => !o.k && o.h >= 10);
     if (!tall.length) tall = obs.filter(o => !o.k).sort((a, b) => b.h - a.h).slice(0, 3);
-    const far = tall.filter(o => al.every(p => Math.hypot(p.x - o.x, p.z - o.z) >= C.SPAWN_MIN));
-    const pool = (far.length ? far : tall).sort(() => Math.random() - 0.5);
+    const spots = tall.flatMap(o => o.fort ? [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => ({ o, x: o.x + a * (o.hw - VC), z: o.z + b * (o.hd - VC) })) : [{ o, x: o.x, z: o.z }]);
+    const far = spots.filter(o => al.every(p => Math.hypot(p.x - o.x, p.z - o.z) >= C.SPAWN_MIN));
+    const pool = (far.length ? far : spots).sort(() => Math.random() - 0.5);
     const nt = Math.min(pool.length, 1 + Math.floor((G.wave - 2) / 2) + (P >= 3 ? 1 : 0));
     const T = ETYPES.turret;
     for (let i = 0; i < nt; i++) {
-      const o = pool[i];
+      const sp = pool[i], o = sp.o;
       const id = G.nextEid++;
       const yaw = rand(-PI, PI);
-      V.enemies.set(id, { id, type: 'turret', hp: T.hp, maxhp: T.hp, sc: 1, x: o.x, z: o.z, y: blockTopAt(o.x, o.z), ob: o, yaw, ty: yaw, state: 'idle', timer: 0, cd: rand(1.5, 3), warned: false, burst: 0, bt: 0, stuck: 0, detourT: 0, detourDir: 1 });
+      V.enemies.set(id, { id, type: 'turret', hp: T.hp, maxhp: T.hp, sc: 1, x: sp.x, z: sp.z, y: blockTopAt(sp.x, sp.z), ob: o, yaw, ty: yaw, state: 'idle', timer: 0, cd: rand(1.5, 3), warned: false, burst: 0, bt: 0, stuck: 0, detourT: 0, detourDir: 1 });
     }
   }
   G.waveActive = true;
@@ -5764,7 +5831,8 @@ function startGameHost() {
   genObstacles(G.seed);
   V.enemies.clear(); snFled.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear(); V.air.clear();
   const list = [...V.players.values()];
-  list.forEach(p => { p.kills = 0; p.deaths = 0; p.score = 0; p.bank = 0; p.queue = []; p.combo = 0; p.wk = 0; });
+  V.spares.clear();
+  list.forEach(p => { p.onSpare = null; p.savedTank = null; p.kills = 0; p.deaths = 0; p.score = 0; p.bank = 0; p.queue = []; p.combo = 0; p.wk = 0; });
   clusterSpawn(list, 0, 0);
   for (const c of conns.values()) if (c.open) c.send({ t: 'start', seed: G.seed });
   enterGame();
@@ -6032,10 +6100,12 @@ function toggleFoot(p, t) {
     p.pitch = 0; p.rs++;
     resetDisc(p);
     emit(['swap', p.id, p.px, p.pz]);
+    if (p.onSpare) releaseSpare(p);
   } else if (!p.tankLost && Math.hypot(p.x - p.px, p.z - p.pz) < 8) enterTank(p);
   else {
     const d = nearbyDriver(p);
     if (d) boardTank(p, d);
+    else { const sp = nearbySpare(p); if (sp && p.ride < 0 && !p.bike) boardSpare(p, sp, t); }
   }
 }
 function rearOf(p) { const f = fwd(p.yaw); return [p.x - f[0] * 1.0, p.z - f[1] * 1.0]; }
@@ -6153,7 +6223,9 @@ function stepDisc(p, dt, t) {
   }
   if (p.ds === 1 && p.dy < 0.3) { p.ds = 2; emit(['spark', p.dx, p.dz, 0x00e5ff]); return; }
   const dob = p.ds === 1 ? obsHit(p.dx, p.dz, 0.4) : null;
-  if (dob && (dob.v ? vCellHit(dob, p.dx, p.dy, p.dz) >= 0 : p.dy < (dob.k ? slopeH(dob, p.dx, p.dz) : dob.h))) { p.ds = 2; emit(['spark', p.dx, p.dz, dob.c]); return; }
+  const dvq = dob && dob.v ? vCellHit(dob, p.dx, p.dy, p.dz) : -1;
+  if (dvq >= 0) vKill(dob, [dvq]);
+  if (dob && (dob.v ? dvq >= 0 : p.dy < (dob.k ? slopeH(dob, p.dx, p.dz) : dob.h))) { p.ds = 2; emit(['spark', p.dx, p.dz, dob.c]); return; }
   for (const e of V.enemies.values()) {
     if (p.dhit.has(e.id)) continue;
     if (ETYPES[e.type].fly ? Math.abs(p.dy - flyH(e)) > 8 : p.dy > (e.type === 'boss' ? 12 + (e.y || 0) : 4) + (p.y || 0)) continue;
@@ -6913,7 +6985,7 @@ function loseTank(p, t, et) {
   ejectGunner(p);
   V.drones.delete(p.id);
   const r = [Math.cos(p.yaw), -Math.sin(p.yaw)];
-  p.tankLost = true; p.rvp = 0;
+  p.tankLost = true; p.rvp = 0; p.onSpare = null; p.savedTank = null;
   p.foot = true; p.px = p.x; p.pz = p.z; p.pyaw = p.yaw; p.exitT = t;
   p.x += r[0] * 4.2; p.z += r[1] * 4.2;
   p.life = 100; p.pitch = 0; p.rs++; p.hitImm = t + 1.5;
@@ -6939,7 +7011,7 @@ function hitPlayer(p, dmg, t, et) {
     emit(['dz', p.x, p.z, p.color, p.foot ? 0.3 : 1, 0]);
     ejectGunner(p);
     V.drones.delete(p.id);
-    p.life = 0; p.alive = false; p.foot = false; p.tankLost = false; p.bike = false; p.ds = 0; p.deaths++;
+    p.life = 0; p.alive = false; p.foot = false; p.tankLost = false; p.onSpare = null; p.savedTank = null; p.bike = false; p.ds = 0; p.deaths++;
     const solo = V.players.size <= 1;
     p.respawnAt = solo ? t : t + C.RESPAWN; p.rem = solo ? 0 : C.RESPAWN;
     p.down = false; p.rvp = 0;
@@ -7487,7 +7559,7 @@ function sendSnap() {
   for (const d of V.drones.values()) dr.push([d.id, r2(d.x), r2(d.y), r2(d.z), r2(d.yaw), d.ammo, d.gt ? 1 : 0, d.gt ? r2(d.gt.x) : 0, d.gt ? r2(d.gt.y) : 0, d.gt ? r2(d.gt.z) : 0]);
   const rd = [];
   for (const p of V.players.values()) if (p.rdy) rd.push(p.id);
-  const m = { t: 's', sq: G.sq, w: G.wave, c: G.cleared, pl, en, sh, pk, bw, dr, ar, it: G.inter ? 1 : 0, rd, ev: G.ev };
+  const m = { t: 's', sq: G.sq, w: G.wave, c: G.cleared, pl, en, sh, pk, bw, dr, ar, it: G.inter ? 1 : 0, rd, ev: G.ev, sp: [...V.spares.values()].map(q => [q.id, r2(q.x), r2(q.z), r2(q.yaw)]) };
   for (const c of conns.values()) if (c.open) c.send(m);
   G.ev = [];
 }
@@ -9243,6 +9315,7 @@ function updateHud(dt) {
       const nd = nearT ? null : nearbyDriver(p);
       const fd = !nd && !nearT ? nearbyDriver(p, true) : null;
       hint = p.tankLost && !nd && !fd ? 'TANK DESTROYED: Q / Y for light cycle, board a teammate tank with F / X, or stay near a teammate to rebuild your tank' : nd ? 'F / X: ride along with ' + nd.name + ' as gunner' : fd ? fd.name + "'s tank is full (4 players max)" : 'ON FOOT: ' + (p.bikeLost ? (lostLeft > 0 ? 'light cycle destroyed until the next wave' : 'walk into your tank / F / X') : 'Q / Y for light cycle') + ', or walk into your tank / F / X';
+      if (!nearT && nearbySpare(p)) hint = 'F / X: board the spare tank';
     } else hint = 'F / X: leave tank';
   }
   if (hint.startsWith('TANK DESTROYED') && tdAt && now() - tdAt > 5) hint = '';
