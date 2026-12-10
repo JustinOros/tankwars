@@ -8737,6 +8737,15 @@ function syncVisuals(dt, t) {
     for (const mt of m.userData.mats) mt.opacity = op;
     m.position.set(e.x, T.fly ? Math.sin(t * 1.4 + e.id) * 0.6 + (e.alt || 0) - (T.drone || T.snitch ? 0 : FLY_Y * (m.scale.y - 1)) : T.turret ? (e.y || 0) : 0, e.z);
     m.rotation.y = e.yaw;
+    if (e.type === 'flyer') {
+      m.rotation.order = 'YXZ';
+      const dmg = e.hp > 0 && e.hp <= 1.0001 && e.dying === undefined;
+      m.userData.wk = (m.userData.wk || 0) + ((dmg ? 1 : 0) - (m.userData.wk || 0)) * Math.min(1, dt * 2);
+      const roll = m.userData.wk * (0.27 * Math.sin(t * 2.1 + e.id) + 0.06 * Math.sin(t * 5.3 + e.id * 2));
+      m.rotation.z = roll;
+      const py = FLY_Y * m.scale.y, sr = Math.sin(roll), cr = Math.cos(roll), cy = Math.cos(e.yaw), sy = Math.sin(e.yaw);
+      m.position.x += sr * py * cy; m.position.y += py * (1 - cr); m.position.z -= sr * py * sy;
+    }
     if (m.userData.rot) for (const bl of m.userData.rot) bl.rotation.y += dt * 40;
     if (T.snitch) { m.userData.eid = e.id; animSnitch(m, t, dt); }
     else if (T.fly) updateFlyerLights(m, t, e.id, dt);
