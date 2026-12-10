@@ -4360,7 +4360,44 @@ function vKill(o, list) {
   G.voxDead.push([o.id, list]);
   emit(['vk', o.id, list]);
 }
+function vClear(x, z, R) {
+  for (const o of obs) {
+    if (!o.v || Math.abs(x - o.x) > o.hw + R || Math.abs(z - o.z) > o.hd + R) continue;
+    const L = o.nx * o.nz;
+    let ch = false;
+    for (let q = 0; q < o.occ.length; q++) {
+      if (!o.occ[q]) continue;
+      const r = q % L, k = Math.floor(r / o.nx), i = r % o.nx;
+      if (Math.hypot(o.ox + (i + 0.5) * VC - x, o.oz + (k + 0.5) * VC - z) <= R) { o.occ[q] = 0; ch = true; }
+    }
+    if (ch) { vCollapse(o); vRebuild(o); }
+  }
+}
+function vTempTower(sid, x, z) {
+  const o = vTower(x, z, 0xff7a00);
+  o.id = sid; o.temp = true;
+  vById.set(sid, o);
+  return o;
+}
+function bossArena(bx, bz) {
+  const R = 85, S = 58;
+  G.vclr = [r2(bx), r2(bz), R];
+  emit(['vclr', G.vclr[0], G.vclr[1], R]);
+  for (const [id, sp] of [...V.spares]) if (Math.hypot(sp.x - bx, sp.z - bz) < R) V.spares.delete(id);
+  const T = ETYPES.turret;
+  [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([a, b]) => {
+    const x = r2(clamp(bx + a * S, -285, 285)), z = r2(clamp(bz + b * S, -285, 285));
+    const sid = 5000 + G.vtows.length;
+    G.vtows.push([sid, x, z]);
+    emit(['vtow', sid, x, z]);
+    const o = vById.get(sid);
+    const id = G.nextEid++;
+    const yaw = rand(-PI, PI);
+    V.enemies.set(id, { id, type: 'turret', hp: T.hp, maxhp: T.hp, sc: 1, x: o.x, z: o.z, y: blockTopAt(o.x, o.z), ob: o, yaw, ty: yaw, state: 'idle', timer: 0, cd: rand(1.5, 3), warned: false, burst: 0, bt: 0, stuck: 0, detourT: 0, detourDir: 1 });
+  });
+}
 function vReset() {
+  for (const o of [...obs]) if (o.temp) { obsGroup.remove(o.mesh); o.mesh.dispose(); obs.splice(obs.indexOf(o), 1); vById.delete(o.id); }
   for (const o of obs) if (o.v) { o.occ.set(o.occ0); vRebuild(o); }
   const mp = me();
   if (mp && mp.alive && mp.ride < 0) vUnstick(mp, C.TANK_R);
@@ -5185,7 +5222,7 @@ function onHostMsg(c, m) {
     c.send({ t: 'welcome', id });
     sendLobby();
     if (started) {
-      c.send({ t: 'start', seed: G.seed, dead: G.deadObs || [], vd: G.voxDead || [] });
+      c.send({ t: 'start', seed: G.seed, dead: G.deadObs || [], vd: G.voxDead || [], vc: G.vclr || null, vt: G.vtows || [] });
       p.spec = true;
       p.alive = false;
       p.rem = 0;
@@ -5288,6 +5325,8 @@ function onClientMsg(m) {
     lastSq = 0;
     genObstacles(m.seed || 1);
     for (const did of (m.dead || [])) removeObs(did, false);
+    if (m.vc) vClear(m.vc[0], m.vc[1], m.vc[2]);
+    for (const t of (m.vt || [])) vTempTower(t[0], t[1], t[2]);
     for (const d of (m.vd || [])) vApply(d[0], d[1], false);
     enterGame();
   } else if (m.t === 's') {
@@ -5489,6 +5528,8 @@ function handleEvent(e) {
   }
   else if (k === 'vk') vApply(e[1], e[2], true);
   else if (k === 'vreset') vReset();
+  else if (k === 'vclr') vClear(e[1], e[2], e[3]);
+  else if (k === 'vtow') vTempTower(e[1], e[2], e[3]);
   else if (k === 'odie') {
     removeObs(e[1], true, e[2], e[3], e[4], e[5], e[6], e[7]);
     const dv = vol(e[2], e[3]);
@@ -5687,7 +5728,7 @@ function pickType(w) {
 }
 
 function spawnWave() {
-  G.voxDead = [];
+  G.voxDead = []; G.vtows = []; G.vclr = null;
   emit(['vreset']);
   spareReset();
   G.peak = 0; G.lastNit = false;
@@ -5742,6 +5783,7 @@ function spawnWave() {
     if (type === 'boss') hp = 2 * (10 + G.wave + 3 * (P - 1));
     V.enemies.set(id, { id, type, hp, maxhp: hp, sh: type === 'boss' ? hp : 0, msh: type === 'boss' ? hp : 0, sc: T.sc, x: pos[0], z: pos[1], yaw, ty: yaw, state: 'rot', timer: 0, targetYaw: rand(-PI, PI), cd: rand(1.5, 3.5), warned: false, stuck: 0, detourT: 0, detourDir: 1 });
     if (type === 'boss') {
+      bossArena(pos[0], pos[1]);
       const DT = ETYPES.drone;
       const did = G.nextEid++;
       V.enemies.set(did, { id: did, type: 'drone', fly: true, hp: DT.hp, maxhp: DT.hp, sc: DT.sc, x: pos[0] + 10, z: pos[1], yaw, ty: yaw, state: 'wander', timer: 0, wx: 0, wz: 0, hasW: false, orb: Math.random() < 0.5 ? -1 : 1, cd: rand(2, 4), burst: 0, bt: 0, warned: false, stuck: 0, detourT: 0, detourDir: 1, esc: id, hlp: 1 });
@@ -5801,8 +5843,8 @@ function spawnWave() {
     }
   }
   if (G.wave >= 2) {
-    let tall = obs.filter(o => !o.k && o.h >= 10);
-    if (!tall.length) tall = obs.filter(o => !o.k).sort((a, b) => b.h - a.h).slice(0, 3);
+    let tall = obs.filter(o => !o.k && !o.temp && o.h >= 10);
+    if (!tall.length) tall = obs.filter(o => !o.k && !o.temp).sort((a, b) => b.h - a.h).slice(0, 3);
     const spots = tall.flatMap(o => o.fort ? [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => ({ o, x: o.x + a * (o.hw - VC), z: o.z + b * (o.hd - VC) })) : [{ o, x: o.x, z: o.z }]);
     const far = spots.filter(o => al.every(p => Math.hypot(p.x - o.x, p.z - o.z) >= C.SPAWN_MIN));
     const pool = (far.length ? far : spots).sort(() => Math.random() - 0.5);
