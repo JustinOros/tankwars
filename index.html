@@ -4198,17 +4198,27 @@ function genObstacles(seed) {
   const lineC = new THREE.LineBasicMaterial({ color: 0x00e5ff });
   const lineO = new THREE.LineBasicMaterial({ color: 0xff7a00 });
   for (let i = 0; i < 46; i++) {
-    let x = 0, z = 0;
-    for (let k = 0; k < 20; k++) { x = (rng() * 2 - 1) * 280; z = (rng() * 2 - 1) * 280; if (Math.hypot(x, z) >= 32) break; }
     const r = rng();
     const orange = rng() < 0.2;
     const col = orange ? 0xff7a00 : 0x00e5ff;
     const md = Math.floor(rng() * 3);
-    if (r < 0.1) vTower(x, z, 0xff7a00);
-    else if (r < 0.23) vPyramid(x, z, 9 + 2 * Math.floor(rng() * 3), 0xb347ff);
-    else if (r < 0.35) vFort(x, z, 11 + 2 * Math.floor(rng() * 2), Math.floor(rng() * 4), 0x00e5ff);
-    else if (r < 0.57) { const hw = 1.8 + rng() * 1.4; vSolid(x, z, hw, hw, 7 + rng() * 6, col, md); }
-    else vSolid(x, z, 4 + rng() * 6, 3 + rng() * 7, 4 + rng() * 5, col, md);
+    let kind, hw, hd, h = 0, n = 0, side = 0;
+    if (r < 0.1) { kind = 'tower'; hw = hd = 2.25; }
+    else if (r < 0.23) { kind = 'pyr'; n = 9 + 2 * Math.floor(rng() * 3); hw = hd = n * VC / 2; }
+    else if (r < 0.35) { kind = 'fort'; n = 11 + 2 * Math.floor(rng() * 2); side = Math.floor(rng() * 4); hw = hd = n * VC / 2; }
+    else if (r < 0.57) { kind = 'solid'; hw = hd = 1.8 + rng() * 1.4; h = 7 + rng() * 6; }
+    else { kind = 'solid'; hw = 4 + rng() * 6; hd = 3 + rng() * 7; h = 4 + rng() * 5; }
+    let x = 0, z = 0, ok = false;
+    for (let k = 0; k < 60 && !ok; k++) {
+      x = (rng() * 2 - 1) * 280; z = (rng() * 2 - 1) * 280;
+      if (Math.hypot(x, z) < 32) continue;
+      ok = obs.every(o => Math.abs(o.x - x) > o.hw + hw + 10 || Math.abs(o.z - z) > o.hd + hd + 10);
+    }
+    if (!ok) continue;
+    if (kind === 'tower') vTower(x, z, 0xff7a00);
+    else if (kind === 'pyr') vPyramid(x, z, n, 0xb347ff);
+    else if (kind === 'fort') vFort(x, z, n, side, 0x00e5ff);
+    else vSolid(x, z, hw, hd, h, col, md);
   }
   buildCircuits(rng, []);
   for (let i = 0; i < obs.length; i++) { const o = obs[i]; o.id = i; if (o.v) vById.set(i, o); obsVis.set(i, { m: o.m, e: o.e, cs: o.cs, ce: o.ce, t0: o.t0, t1: o.t1 }); }
