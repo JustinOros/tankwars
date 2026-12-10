@@ -3469,6 +3469,21 @@ function animateRunner(rm, q) {
     const mix = (a, b, r) => a + (b - a) * r;
     const both = Math.min(rU, lU), lead = Math.sin(bt * Math.PI) > 0;
     const set = (o, a, b, c) => { o.rotation.x = lp(o.rotation.x, a, dk); o.rotation.y = lp(o.rotation.y, b, dk); o.rotation.z = lp(o.rotation.z, c, dk); };
+    if (q.dd === 1) {
+      const w2 = u.dnT * PI * 2, s1 = Math.sin(w2), c1 = Math.cos(w2), s2 = Math.sin(w2 * 2), a1 = Math.max(0, s1), b1 = Math.max(0, -s1);
+      u.pelvis.position.y = lp(u.pelvis.position.y, u.pelY - 0.06 * Math.abs(s2), dk);
+      set(u.pelvis, 0, -0.3 * c1, 0);
+      set(u.torso, 0, 0.35 * c1, 0.12 * s1);
+      set(u.head, 0, 0, 0);
+      set(u.armL, 1.5 + 1.2 * s1, 0, 0.35);
+      set(u.armR, 1.5 - 1.2 * s1, 0, -0.35);
+      u.elbows[0].rotation.x = lp(u.elbows[0].rotation.x, 0.7 - 0.4 * s1, dk);
+      u.elbows[1].rotation.x = lp(u.elbows[1].rotation.x, 0.7 + 0.4 * s1, dk);
+      set(u.legL, -0.1 - 0.9 * a1, 0, 0);
+      set(u.legR, -0.1 - 0.9 * b1, 0, 0);
+      u.kneeL.rotation.x = lp(u.kneeL.rotation.x, -1.3 * a1, dk);
+      u.kneeR.rotation.x = lp(u.kneeR.rotation.x, -1.3 * b1, dk);
+    } else {
     u.pelvis.position.y = lp(u.pelvis.position.y, u.pelY, dk);
     set(u.pelvis, 0.08 * k, 0, sw * 0.2);
     set(u.torso, 0.12 * k, -Math.sin(bt * Math.PI * 0.5) * 0.3, -Math.sin(bt * Math.PI * 0.25) * 0.12);
@@ -3481,6 +3496,7 @@ function animateRunner(rm, q) {
     set(u.legL, 0.05, 0, -0.1 - sw * 0.2);
     u.kneeR.rotation.x = lp(u.kneeR.rotation.x, -0.08, dk);
     u.kneeL.rotation.x = lp(u.kneeL.rotation.x, -0.08, dk);
+    }
   }
   if (TRON.ready && !u.tron) tronAttach(rm, u);
   if (u.tron) tronSync(u);
@@ -5473,6 +5489,7 @@ function onHostMsg(c, m) {
       p.blk = !!(kb & 1) && p.foot && !p.bike && p.ds === 0;
       p.crouch = !!(kb & 2) && p.foot && !p.bike;
       p.dn = !!(kb & 4) && p.foot && !p.bike && !p.blk && !p.crouch;
+      p.dd = (kb & 8) ? 1 : 0;
     }
   } else if (m.t === 'fire') {
     if (isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) { p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP); }
@@ -5601,7 +5618,7 @@ function applySnap(m) {
     let p = V.players.get(id);
     if (!p) { p = makePlayer(id, '?', COLORS[id % COLORS.length]); V.players.set(id, p); }
     p.alive = !!a[5]; if (!p.alive) p.flUntil = 0; p.life = a[6]; p.kills = a[7]; p.rem = a[8];
-    p.score = a[10]; p.cb = a[11]; p.rapidRem = a[12]; p.tripleRem = a[13]; p.shieldRem = a[14]; p.spec = !!a[15]; p.nitroRem = a[16] || 0; p.homeRem = a[31] || 0; if (id !== myId) { p.ping = a[32] || 0; p.blk = !!(a[33] & 1); p.crouch = !!(a[33] & 2); p.dn = !!(a[33] & 4); }
+    p.score = a[10]; p.cb = a[11]; p.rapidRem = a[12]; p.tripleRem = a[13]; p.shieldRem = a[14]; p.spec = !!a[15]; p.nitroRem = a[16] || 0; p.homeRem = a[31] || 0; if (id !== myId) { p.ping = a[32] || 0; p.blk = !!(a[33] & 1); p.crouch = !!(a[33] & 2); p.dn = !!(a[33] & 4); p.dd = (a[33] & 8) ? 1 : 0; }
     p.bikeLost = !!a[34]; p.bank = a[39] || 0; p.queue = a[40] ? String(a[40]).split(',') : [];
     if (a[35] !== undefined) p.flares = a[35];
     if (a[36] !== undefined) p.gren = a[36];
@@ -7842,7 +7859,7 @@ function hostStep(dt, t) {
 function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
   for (const p of V.players.values()) { if (!p.alive) p.flUntil = 0; }
-  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0) | (p.dn ? 4 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0, p.down ? 1 : 0, r2(Math.min(1, (p.rvp || 0) / C.REV_T)), Math.round(p.bank || 0), (p.queue || []).join(','), p.busters | 0, p.tankLost ? 1 : 0, p.bike ? r2(p.bp || 0) : 0]);
+  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0) | (p.dn ? 4 : 0) | (p.dn && p.dd === 1 ? 8 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0, p.down ? 1 : 0, r2(Math.min(1, (p.rvp || 0) / C.REV_T)), Math.round(p.bank || 0), (p.queue || []).join(','), p.busters | 0, p.tankLost ? 1 : 0, p.bike ? r2(p.bp || 0) : 0]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp, r2(e.sh || 0), e.msh || 0, r2(e.alt || 0), e.enr ? 1 : 0, e.dying !== undefined ? r2(now() - e.dying) + 0.01 : 0, e.mfired || 0]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg || 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0), s.pg ? 1 : 0, s.bs ? 1 : 0, s.mis ? 1 : 0, s.vn ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type, r2(k.life)]);
@@ -7955,7 +7972,7 @@ function canDance() {
   if (mode !== 'game' || paused || settingsOpen || shopOpen || lastPause || !p || !p.alive || p.spec) return false;
   return !!p.dn || (p.foot && !p.bike && p.ride < 0 && !p.fair && !p.blk && !p.crouch && p.ds === 0);
 }
-const EMOTES = [{ name: 'DANCE 1', mode: 'forever' }];
+const EMOTES = [{ name: 'DANCE 1', mode: 'forever' }, { name: 'DANCE 2', mode: 'forever' }];
 const emoteSecs = e => e.mode === 'timed' ? e.secs : e.mode === 'once' ? e.len : 0;
 const emote = { open: false, src: '', cx: 0, cy: 0, sel: -1, el: null };
 let lastEmote = Math.min(EMOTES.length - 1, Math.max(0, parseInt(store.get('tw_emote', '0'), 10) || 0));
@@ -7965,6 +7982,7 @@ function playEmote(i) {
   lastEmote = i;
   store.set('tw_emote', String(i));
   p.dn = true;
+  p.dd = i === 1 ? 1 : 0;
   p.dnLeft = emoteSecs(EMOTES[i]);
 }
 function emoteBuild() {
@@ -10520,7 +10538,7 @@ function frame() {
     const p = me();
     if (sendAcc >= 1 / C.ST_HZ && conn && conn.open && p && p.alive) {
       sendAcc = 0;
-      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), fp: p.fp === undefined ? undefined : r2(p.fp), b: p.boost ? 1 : 0, w: p.wallOn ? 1 : 0, y: r2(p.y || 0), bp: r2(p.bp || 0), k: (p.blk ? 1 : 0) | (p.crouch ? 2 : 0) | (p.dn ? 4 : 0), q: ++stSq });
+      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), fp: p.fp === undefined ? undefined : r2(p.fp), b: p.boost ? 1 : 0, w: p.wallOn ? 1 : 0, y: r2(p.y || 0), bp: r2(p.bp || 0), k: (p.blk ? 1 : 0) | (p.crouch ? 2 : 0) | (p.dn ? 4 : 0) | (p.dn && p.dd === 1 ? 8 : 0), q: ++stSq });
     }
   }
   syncVisuals(dt, t);
