@@ -4913,6 +4913,7 @@ function onHostMsg(c, m) {
       p.boost = !!m.b;
       p.wallOn = p.bike && !!m.w;
       if (isFinite(m.y)) p.y = clamp(m.y, 0, 60);
+      p.bp = p.bike && isFinite(m.bp) ? clamp(m.bp, -0.8, 0.8) : 0;
       const kb = m.k | 0;
       p.blk = !!(kb & 1) && p.foot && !p.bike && p.ds === 0;
       p.crouch = !!(kb & 2) && p.foot && !p.bike;
@@ -5042,7 +5043,7 @@ function applySnap(m) {
     p.bikeLost = !!a[34]; p.bank = a[39] || 0; p.queue = a[40] ? String(a[40]).split(',') : [];
     if (a[35] !== undefined) p.flares = a[35];
     if (a[36] !== undefined) p.gren = a[36];
-    p.busters = a[41] || 0; p.tankLost = !!a[42];
+    p.busters = a[41] || 0; p.tankLost = !!a[42]; if (id !== myId) p.bpT = a[43] || 0;
     p.down = !!a[37]; p.rvp = (a[38] || 0) * C.REV_T;
     p.foot = !!a[17]; p.px = a[18] || 0; p.pz = a[19] || 0; p.pyaw = a[20] || 0; p.ds = a[21] || 0; p.dx = a[22] || 0; p.dz = a[23] || 0;
     p.ride = a[24] === undefined ? -1 : a[24]; p.gun = a[25] === undefined ? -1 : a[25]; p.dy = a[26] === undefined ? 1.1 : a[26];
@@ -7208,7 +7209,7 @@ function hostStep(dt, t) {
 function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
   for (const p of V.players.values()) { if (!p.alive) p.flUntil = 0; }
-  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0, p.down ? 1 : 0, r2(Math.min(1, (p.rvp || 0) / C.REV_T)), Math.round(p.bank || 0), (p.queue || []).join(','), p.busters | 0, p.tankLost ? 1 : 0]);
+  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0, p.down ? 1 : 0, r2(Math.min(1, (p.rvp || 0) / C.REV_T)), Math.round(p.bank || 0), (p.queue || []).join(','), p.busters | 0, p.tankLost ? 1 : 0, p.bike ? r2(p.bp || 0) : 0]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp, r2(e.sh || 0), e.msh || 0, r2(e.alt || 0), e.enr ? 1 : 0, e.dying !== undefined ? r2(now() - e.dying) + 0.01 : 0, e.mfired || 0]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg || 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0), s.pg ? 1 : 0, s.bs ? 1 : 0, s.mis ? 1 : 0, s.vn ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type, r2(k.life)]);
@@ -7622,9 +7623,30 @@ function localUpdate(dt, t) {
     p.fair = true; p.vy = 6.3; p.jT = t; p.y = (p.y || 0) + 0.02;
     Aud.tone(320, 0.07, 'sine', 0.09, 560);
   }
-  if (p.bike && p.alive && p.ride < 0 && !p.air && bikeMounted(p) && !introActive(p) && (keys.has('Space') || pad.jump) && t - (p.jT || 0) > 0.5) {
-    p.air = true; p.hop = true; p.vy = 17; p.jT = t; p.gvy = 0; p.onBox = false; p.y = (p.y || 0) + 0.02;
-    Aud.tone(260, 0.09, 'sine', 0.1, 520);
+  const bikeOn = p.bike && p.alive && p.ride < 0 && bikeMounted(p) && !introActive(p);
+  const jd = !!(keys.has('Space') || pad.jump);
+  if (!bikeOn) { p.bp = 0; p.jHeld = false; p.whOn = false; p.jArm = false; }
+  else {
+    if (!jd) p.jArm = true;
+    if (!p.air && jd && p.jArm && !p.jHeld && t - (p.jT || 0) > 0.5) { p.jHeld = true; p.jArm = false; p.jPress = t; p.whOn = false; }
+    if (p.jHeld && !p.air) {
+      if (jd) { if (!p.whOn && t - p.jPress >= 0.18) p.whOn = true; }
+      else {
+        if (!p.whOn) {
+          p.air = true; p.hop = true; p.vy = 17; p.jT = t; p.gvy = 0; p.onBox = false; p.y = (p.y || 0) + 0.02;
+          Aud.tone(260, 0.09, 'sine', 0.1, 520);
+        }
+        p.jHeld = false; p.whOn = false;
+      }
+    }
+    if (p.air) {
+      const vy = p.vy || 0;
+      let tg = 0.559 * clamp(vy / 17, -1, 1);
+      if (vy < 0) tg *= clamp(((p.y || 0) - groundY(p.x, p.z)) / 1.0, 0, 1);
+      p.bp = (p.bp || 0) + (tg - (p.bp || 0)) * Math.min(1, dt * 14);
+      p.jHeld = false; p.whOn = false;
+    } else if (p.whOn) p.bp = Math.min(0.663, (p.bp || 0) + 0.51 * dt);
+    else { const b0 = p.bp || 0; p.bp = b0 > 0 ? Math.max(0, b0 - 0.51 * dt) : Math.min(0, b0 + 0.51 * dt); }
   }
   const xm = p.bike ? 'bike' : p.foot ? 'foot' : '';
   if (xm !== xhMode) { xhMode = xm; crossEl.className = xm; }
@@ -8132,6 +8154,15 @@ function syncVisuals(dt, t) {
           bu.rt = (bu.rt || 0) + (tr - (bu.rt || 0)) * kk0;
           bm.rotation.x = bu.pt;
           bm.rotation.z = bu.rt;
+          const bpv = q.id === myId ? (q.bp || 0) : (q.bp = (q.bp || 0) + ((q.bpT || 0) - (q.bp || 0)) * Math.min(1, dt * 12));
+          if (Math.abs(bpv) > 0.001) {
+            const Lw = 1.67 * Math.max(0, 1 - ((q.y || 0) - gyc) / 0.6);
+            bm.rotation.x = bu.pt + bpv;
+            bm.position.y += Lw * Math.sin(bpv);
+            const dzl = Lw * (1 - Math.cos(bpv));
+            bm.position.x += dzl * Math.sin(q.yaw);
+            bm.position.z += dzl * Math.cos(q.yaw);
+          }
         }
         if (bu.lx === null) { bu.lx = q.x; bu.lz = q.z; }
         const bdx = q.x - bu.lx, bdz = q.z - bu.lz;
@@ -9695,7 +9726,7 @@ function frame() {
     const p = me();
     if (sendAcc >= 1 / C.ST_HZ && conn && conn.open && p && p.alive) {
       sendAcc = 0;
-      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), fp: p.fp === undefined ? undefined : r2(p.fp), b: p.boost ? 1 : 0, w: p.wallOn ? 1 : 0, y: r2(p.y || 0), k: (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), q: ++stSq });
+      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), fp: p.fp === undefined ? undefined : r2(p.fp), b: p.boost ? 1 : 0, w: p.wallOn ? 1 : 0, y: r2(p.y || 0), bp: r2(p.bp || 0), k: (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), q: ++stSq });
     }
   }
   syncVisuals(dt, t);
