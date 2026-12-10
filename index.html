@@ -6903,7 +6903,7 @@ function updateHound(e, T, dt, best, bd, tnow) {
 }
 const bikeAir = p => p.bike && (p.y || 0) - groundY(p.x, p.z) > 0.4;
 function updateEnemies(dt) {
-  const al = [...V.players.values()].filter(p => p.alive && !bikeAir(p));
+  const al = [...V.players.values()].filter(p => p.alive && !bikeAir(p) && !p.dn);
   const last = V.enemies.size === 1;
   G.peak = Math.max(G.peak || 0, V.enemies.size);
   if (last && !G.lastNit && G.peak > 1) {
@@ -7089,6 +7089,7 @@ function loseTank(p, t, et) {
   emit(['swap', p.id, p.px, p.pz]);
 }
 function hitPlayer(p, dmg, t, et) {
+  if (p.dn) return;
   if (p.shieldHp > 0 && !p.foot && !p.bike) {
     emit(['shield', p.id, p.x, p.z]);
     const ab = Math.min(dmg, p.shieldHp);
