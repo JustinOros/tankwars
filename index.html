@@ -9826,6 +9826,7 @@ let ytP = null, ytReady = false, ytWave = -1;
 function ytLive() { return !!(settings.yt && ytReady && !isTouch); }
 function ytVol() { if (ytP && ytReady) { try { ytP.setVolume(settings.music); } catch (e) {} } }
 function ytShow() { const on = !!(settings.yt && !isTouch && mode === 'game'); $('ytBox').classList.toggle('on', on); document.body.classList.toggle('ytOn', on); }
+const YT_SKIP = 6;
 let ytS = null, ytSRdy = false, ytPrepIdx = -1, ytPrepOk = false, ytPrepBad = -1, ytPrepStart = 0;
 function ytMake(div, auto, onRdy) {
   return new YT.Player(div, {
@@ -9854,7 +9855,9 @@ function ytInit() {
 function ytNextIdx() {
   const l = ytP.getPlaylist();
   if (!l || !l.length) return -1;
-  return (ytP.getPlaylistIndex() + 1) % l.length;
+  let nx = (ytP.getPlaylistIndex() + 1) % l.length;
+  if (nx === YT_SKIP) nx = (nx + 1) % l.length;
+  return nx;
 }
 function ytPrep() {
   const nx = ytNextIdx();
@@ -9884,12 +9887,13 @@ function ytAdvance() {
       ytP.setLoop(true); ytP.setShuffle(false); ytP.setVolume(settings.music); ytP.unMute(); ytP.playVideo();
       ytSeeked = at === 0; ytPrepOk = false; ytPrepIdx = -1;
       ytUi();
-    } else ytP.nextVideo();
+    } else ytP.playVideoAt(ytNextIdx());
   } catch (x) { try { ytP.nextVideo(); } catch (y) {} }
 }
 let ytSeeked = false;
 function ytSeek(e) {
   try {
+    if (ytP.getPlaylistIndex() === YT_SKIP && (e.data === 1 || e.data === 3)) { ytP.nextVideo(); return; }
     if (e.data !== 1) return;
     if (ytP.getPlaylistIndex() !== 0) { ytSeeked = false; return; }
     if (!ytSeeked && ytP.getCurrentTime() < 3) { ytSeeked = true; ytP.seekTo(8, true); }
@@ -9914,7 +9918,7 @@ function ytTick() {
   }
 }
 setInterval(ytTick, 500);
-function ytBack() { if (ytP && ytReady) { try { ytP.previousVideo(); } catch (e) {} } }
+function ytBack() { if (ytP && ytReady) { try { ytP.getPlaylistIndex() === YT_SKIP + 1 ? ytP.playVideoAt(YT_SKIP - 1) : ytP.previousVideo(); } catch (e) {} } }
 function ytSkip() { ytAdvance(); }
 function ytToggle() { if (ytP && ytReady) { try { ytP.getPlayerState() === 1 ? ytP.pauseVideo() : ytP.playVideo(); } catch (e) {} } }
 $('ytPrev').onclick = ytBack;
