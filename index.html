@@ -92,7 +92,7 @@ button.ghost{background:transparent;border-color:#00e5ff55;color:#8fd7e6;font-si
 #enemies{top:12px;right:16px;color:#ff9a3d;text-shadow:0 0 8px #ff7a00,0 0 2px #000}
 #wave{top:32px;left:50%;transform:translateX(-50%);color:#e8ffff}
 #combo{top:64px;left:50%;transform:translateX(-50%);color:#ffb000;font-size:18px;text-shadow:0 0 10px #ffb000}
-#ytBox{position:absolute;right:10px;bottom:10px;display:none;flex-direction:column;align-items:stretch;gap:4px;background:#00101add;border:1px solid #00e5ff77;box-shadow:0 0 14px #00e5ff44;padding:4px 8px;z-index:5;pointer-events:auto;font-size:11px;letter-spacing:2px;color:#00e5ff;max-width:300px}#ytBox.on{display:flex}#ytRow{display:flex;gap:6px}#ytMarq{overflow:hidden;white-space:nowrap;width:0;min-width:100%;height:14px;line-height:14px}#ytTitle{display:inline-block;padding-left:100%;animation:ytScroll 12s linear infinite}@keyframes ytScroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}#ytBox button{background:none;border:1px solid #00e5ff55;color:#00e5ff;font:inherit;font-size:12px;letter-spacing:0;padding:2px 8px;cursor:pointer}#ytBox button:hover{background:#00e5ff22}#ytFrameWrap{position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:.01;pointer-events:none;z-index:-1}#radar{position:absolute;top:48px;right:10px;width:170px;height:170px;border:0;border-radius:50%;box-shadow:0 0 14px #00e5ff44,inset 0 0 22px #00e5ff22;animation:rflick 6s infinite}
+#ytBox{position:absolute;right:10px;bottom:10px;display:none;flex-direction:column;align-items:stretch;gap:4px;background:#00101add;border:1px solid #00e5ff77;box-shadow:0 0 14px #00e5ff44;padding:4px 8px;z-index:5;pointer-events:auto;font-size:11px;letter-spacing:2px;color:#00e5ff;max-width:300px}#ytBox.on{display:flex}#ytRow{display:flex;gap:6px}#ytMarq{overflow:hidden;white-space:nowrap;width:0;min-width:100%;height:14px;line-height:14px}#ytTitle{display:inline-block;padding-left:100%;animation:ytScroll 12s linear infinite}@keyframes ytScroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}#ytBox button{background:none;border:1px solid #00e5ff55;color:#00e5ff;font:inherit;font-size:12px;letter-spacing:0;padding:2px 8px;cursor:pointer}#ytBox button:hover{background:#00e5ff22}#ytFrameWrap iframe{position:absolute;left:0;top:0}#ytFrameWrap{position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:.01;pointer-events:none;z-index:-1}#radar{position:absolute;top:48px;right:10px;width:170px;height:170px;border:0;border-radius:50%;box-shadow:0 0 14px #00e5ff44,inset 0 0 22px #00e5ff22;animation:rflick 6s infinite}
 @keyframes rflick{0%,94%,100%{opacity:1}95%{opacity:.75}96%{opacity:1}97%{opacity:.88}98%{opacity:1}}
 #hud::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,#00e5ff0a 0 1px,transparent 1px 3px)}
 #hud::after{content:'';position:absolute;inset:6px;background:linear-gradient(#00e5ffaa,#00e5ffaa) top left/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) top left/2px 26px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) top right/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) top right/2px 26px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom left/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom left/2px 26px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom right/26px 2px no-repeat,linear-gradient(#00e5ffaa,#00e5ffaa) bottom right/2px 26px no-repeat;filter:drop-shadow(0 0 4px #00e5ff)}
@@ -242,7 +242,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div id="combo" class="hud-t"></div>
 <div id="enemies" class="hud-t">Enemies: 0</div>
 <canvas id="radar" width="170" height="170"></canvas>
-<div id="ytBox"><div id="ytMarq"><span id="ytTitle"></span></div><div id="ytRow"><button id="ytPrev">&#9664;&#9664;</button><button id="ytPlay">&#10073;&#10073;</button><button id="ytNext">&#9654;&#9654;</button></div></div><div id="ytFrameWrap"><div id="ytFrame"></div></div>
+<div id="ytBox"><div id="ytMarq"><span id="ytTitle"></span></div><div id="ytRow"><button id="ytPrev">&#9664;&#9664;</button><button id="ytPlay">&#10073;&#10073;</button><button id="ytNext">&#9654;&#9654;</button></div></div><div id="ytFrameWrap"><div id="ytFrame"></div><div id="ytFrame2"></div></div>
 <div id="board"></div>
 <div id="feed"></div>
 <div id="dmgLayer"></div>
@@ -9823,21 +9823,66 @@ let ytP = null, ytReady = false, ytWave = -1;
 function ytLive() { return !!(settings.yt && ytReady && !isTouch); }
 function ytVol() { if (ytP && ytReady) { try { ytP.setVolume(settings.music); } catch (e) {} } }
 function ytShow() { const on = !!(settings.yt && !isTouch && mode === 'game'); $('ytBox').classList.toggle('on', on); document.body.classList.toggle('ytOn', on); }
+let ytS = null, ytSRdy = false, ytPrepIdx = -1, ytPrepOk = false, ytPrepBad = -1, ytPrepStart = 0;
+function ytMake(div, auto, onRdy) {
+  return new YT.Player(div, {
+    width: 200, height: 200,
+    playerVars: { listType: 'playlist', list: YT_LIST, index: 0, shuffle: 0, autoplay: auto, controls: 1, rel: 0, playsinline: 1, modestbranding: 1 },
+    events: {
+      onReady: onRdy,
+      onError: e => { if (e.target === ytP) { try { ytP.nextVideo(); } catch (x) {} } else ytPrepBad = ytPrepIdx; },
+      onStateChange: e => { if (e.target === ytP) { ytSeek(e); ytUi(); } }
+    }
+  });
+}
 function ytInit() {
   if (ytP || !settings.yt || isTouch) return;
   const boot = () => {
-    ytP = new YT.Player('ytFrame', {
-      width: 200, height: 200,
-      playerVars: { listType: 'playlist', list: YT_LIST, index: 0, shuffle: 0, autoplay: 1, controls: 1, rel: 0, playsinline: 1, modestbranding: 1 },
-      events: {
-        onReady: e => { ytReady = true; try { e.target.setShuffle(false); e.target.setLoop(true); e.target.setVolume(settings.music); e.target.playVideoAt(0); } catch (x) {} Aud.applyVolumes(); },
-        onError: () => { try { ytP.nextVideo(); } catch (x) {} },
-        onStateChange: e => { ytSeek(e); ytUi(); }
-      }
+    ytP = ytMake('ytFrame', 1, e => {
+      ytReady = true;
+      try { e.target.setShuffle(false); e.target.setLoop(true); e.target.setVolume(settings.music); e.target.playVideoAt(0); } catch (x) {}
+      Aud.applyVolumes();
+      ytS = ytMake('ytFrame2', 0, e2 => { ytSRdy = true; try { e2.target.setShuffle(false); e2.target.setLoop(true); e2.target.mute(); } catch (x) {} });
     });
   };
   if (window.YT && YT.Player) boot();
   else { window.onYouTubeIframeAPIReady = boot; const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(sc); }
+}
+function ytNextIdx() {
+  const l = ytP.getPlaylist();
+  if (!l || !l.length) return -1;
+  return (ytP.getPlaylistIndex() + 1) % l.length;
+}
+function ytPrep() {
+  const nx = ytNextIdx();
+  if (nx < 0 || nx === ytPrepIdx || nx === ytPrepBad) return;
+  ytPrepIdx = nx; ytPrepOk = false; ytPrepStart = nx === 0 ? 8 : 0;
+  ytS.mute();
+  ytS.loadPlaylist({ list: YT_LIST, listType: 'playlist', index: nx, startSeconds: ytPrepStart });
+}
+function ytPrepStep() {
+  if (!settings.yt || !ytReady || !ytSRdy || !ytP || !ytS) return;
+  try {
+    const ss = ytS.getPlayerState();
+    if (ytPrepIdx >= 0 && !ytPrepOk) {
+      if (ss === 1 && ytS.getCurrentTime() >= ytPrepStart + 5) { ytS.pauseVideo(); ytS.seekTo(ytPrepStart, true); ytPrepOk = true; }
+    } else if (ytPrepOk && ss === 1) { ytS.pauseVideo(); }
+    const idx = ytP.getPlaylistIndex();
+    if (ytP.getPlayerState() === 1 && ytP.getCurrentTime() > (idx === 0 ? 11 : 3) && ytNextIdx() !== ytPrepIdx) ytPrep();
+  } catch (x) {}
+}
+function ytAdvance() {
+  if (!ytP || !ytReady) return;
+  try {
+    if (ytSRdy && ytS && ytPrepOk && ytPrepIdx === ytNextIdx()) {
+      const old = ytP, at = ytPrepIdx;
+      ytP = ytS; ytS = old;
+      old.pauseVideo(); old.mute();
+      ytP.setLoop(true); ytP.setShuffle(false); ytP.setVolume(settings.music); ytP.unMute(); ytP.playVideo();
+      ytSeeked = at === 0; ytPrepOk = false; ytPrepIdx = -1;
+      ytUi();
+    } else ytP.nextVideo();
+  } catch (x) { try { ytP.nextVideo(); } catch (y) {} }
 }
 let ytSeeked = false;
 function ytSeek(e) {
@@ -9860,14 +9905,15 @@ function ytTick() {
   if (mode !== 'game') { ytWave = -1; ytShow(); return; }
   ytShow();
   if (settings.yt) ytInit();
+  ytPrepStep();
   if (V.wave !== ytWave) {
-    if (ytWave >= 1 && V.wave > ytWave && ytP && ytReady) { try { ytP.nextVideo(); } catch (e) {} }
+    if (ytWave >= 1 && V.wave > ytWave && ytP && ytReady) ytAdvance();
     ytWave = V.wave;
   }
 }
 setInterval(ytTick, 500);
 function ytBack() { if (ytP && ytReady) { try { ytP.previousVideo(); } catch (e) {} } }
-function ytSkip() { if (ytP && ytReady) { try { ytP.nextVideo(); } catch (e) {} } }
+function ytSkip() { ytAdvance(); }
 function ytToggle() { if (ytP && ytReady) { try { ytP.getPlayerState() === 1 ? ytP.pauseVideo() : ytP.playVideo(); } catch (e) {} } }
 $('ytPrev').onclick = ytBack;
 $('ytNext').onclick = ytSkip;
@@ -9893,7 +9939,7 @@ $('ytIn').addEventListener('input', () => {
   store.set('tw_yt', String(settings.yt));
   $('ytVal').textContent = settings.yt ? 'On' : 'Off';
   if (settings.yt) { ytInit(); if (ytP && ytReady) { try { ytP.playVideo(); } catch (e) {} } }
-  else if (ytP && ytReady) { try { ytP.pauseVideo(); } catch (e) {} }
+  else if (ytP && ytReady) { try { ytP.pauseVideo(); if (ytS) ytS.pauseVideo(); } catch (e) {} }
   ytShow();
   Aud.applyVolumes();
 });
