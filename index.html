@@ -3943,6 +3943,7 @@ const GRID_W = { boss: 5, heavy: 2, arty: 1.5, drone: 0.5 };
 const badC = new THREE.Color(1, 0.12, 0.08), goodG = new THREE.Color(0.2, 1, 0.4), goodC = new THREE.Color(0, 0.78, 1), tmpC = new THREE.Color();
 const ePos = [];
 function tronUpdate(dt, t) {
+  vUpdate(dt);
   updateHitFx(dt);
   for (let i = dzList.length - 1; i >= 0; i--) {
     const f = dzList[i];
@@ -4188,6 +4189,7 @@ function clearObs() {
   for (const c of [...obsGroup.children]) obsGroup.remove(c);
   obs = [];
   obsVis.clear();
+  vById.clear();
 }
 function genObstacles(seed) {
   clearObs();
@@ -4195,29 +4197,21 @@ function genObstacles(seed) {
   const bodyM = new THREE.MeshLambertMaterial({ color: 0x040a12 });
   const lineC = new THREE.LineBasicMaterial({ color: 0x00e5ff });
   const lineO = new THREE.LineBasicMaterial({ color: 0xff7a00 });
-  const cirObs = [];
   for (let i = 0; i < 46; i++) {
     let x = 0, z = 0;
     for (let k = 0; k < 20; k++) { x = (rng() * 2 - 1) * 280; z = (rng() * 2 - 1) * 280; if (Math.hypot(x, z) >= 32) break; }
-    const pillar = rng() < 0.35;
-    const hw = pillar ? 1.8 + rng() * 1.4 : 4 + rng() * 6;
-    const hd = pillar ? hw : 3 + rng() * 7;
-    const h = pillar ? 7 + rng() * 6 : 4 + rng() * 5;
+    const r = rng();
     const orange = rng() < 0.2;
-    const o = { x, z, hw, hd, h, c: orange ? 0xff7a00 : 0x00e5ff };
-    obs.push(o);
-    const geo = new THREE.BoxGeometry(hw * 2, h, hd * 2);
-    const m = new THREE.Mesh(geo, bodyM);
-    m.position.set(x, h / 2, z);
-    obsGroup.add(m);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), orange ? lineO : lineC);
-    e.position.copy(m.position);
-    obsGroup.add(e);
-    o.m = m; o.e = e;
-    cirObs.push(o);
+    const col = orange ? 0xff7a00 : 0x00e5ff;
+    const md = Math.floor(rng() * 3);
+    if (r < 0.1) vTower(x, z, 0xff7a00);
+    else if (r < 0.23) vPyramid(x, z, 9 + 2 * Math.floor(rng() * 3), 0xb347ff);
+    else if (r < 0.35) vFort(x, z, 11 + 2 * Math.floor(rng() * 2), Math.floor(rng() * 4), 0x00e5ff);
+    else if (r < 0.57) { const hw = 1.8 + rng() * 1.4; vSolid(x, z, hw, hw, 7 + rng() * 6, col, md); }
+    else vSolid(x, z, 4 + rng() * 6, 3 + rng() * 7, 4 + rng() * 5, col, md);
   }
-  buildCircuits(rng, cirObs);
-  for (let i = 0; i < obs.length; i++) { const o = obs[i]; o.id = i; obsVis.set(i, { m: o.m, e: o.e, cs: o.cs, ce: o.ce, t0: o.t0, t1: o.t1 }); }
+  buildCircuits(rng, []);
+  for (let i = 0; i < obs.length; i++) { const o = obs[i]; o.id = i; if (o.v) vById.set(i, o); obsVis.set(i, { m: o.m, e: o.e, cs: o.cs, ce: o.ce, t0: o.t0, t1: o.t1 }); }
   const slopeBody = new THREE.MeshLambertMaterial({ color: 0x0a0612, side: THREE.DoubleSide });
   const place = (hw, hd) => {
     for (let k = 0; k < 40; k++) {
@@ -4285,6 +4279,222 @@ function genObstacles(seed) {
     obsGroup.add(g);
   }
 }
+const VC = 1.5;
+const vuTime = { value: 0 };
+const vGeo = new THREE.BoxGeometry(VC, VC, VC);
+const vById = new Map();
+const vMtx = new THREE.Matrix4();
+const V_VERT = 'varying vec2 vUv;varying vec3 vW;varying vec3 vN;void main(){vUv=uv;vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.0);vW=wp.xyz;vN=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*wp;}';
+const V_FRAG = 'uniform float uT;uniform vec3 uC;uniform float uMode;uniform vec3 uO;varying vec2 vUv;varying vec3 vW;varying vec3 vN;void main(){float e=min(min(vUv.x,1.0-vUv.x),min(vUv.y,1.0-vUv.y));float edge=1.0-smoothstep(0.0,0.1,e);float ph;if(uMode<0.5)ph=sin((vW.x+vW.z)*0.45-uT*2.2);else if(uMode<1.5)ph=sin(length(vW.xz-uO.xz)*0.6-uT*3.0);else ph=sin(vW.y*0.9-uT*3.0);float g=0.4+0.6*smoothstep(-0.3,1.0,ph);vec3 base=vec3(0.016,0.04,0.07)*(0.6+0.5*max(vN.y,0.0)+0.2*abs(vN.x));vec3 col=base+uC*edge*g*1.5+uC*0.04*g;gl_FragColor=vec4(col,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+function vInit(o, nx, ny, nz, mode, fill) {
+  o.v = true; o.nx = nx; o.ny = ny; o.nz = nz;
+  o.hw = nx * VC / 2; o.hd = nz * VC / 2;
+  o.ox = o.x - o.hw; o.oz = o.z - o.hd;
+  o.occ = new Uint8Array(nx * ny * nz);
+  let n = 0;
+  for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) if (fill(i, j, k)) { o.occ[(j * nz + k) * nx + i] = 1; n++; }
+  o.occ0 = o.occ.slice();
+  const mat = new THREE.ShaderMaterial({ uniforms: { uT: vuTime, uC: { value: new THREE.Color(o.c) }, uMode: { value: mode }, uO: { value: new THREE.Vector3(o.x, 0, o.z) } }, vertexShader: V_VERT, fragmentShader: V_FRAG });
+  o.mesh = new THREE.InstancedMesh(vGeo, mat, n);
+  o.mesh.frustumCulled = false;
+  obsGroup.add(o.mesh);
+  vRebuild(o);
+  return o;
+}
+function vRebuild(o) {
+  const { nx, ny, nz, occ } = o;
+  const L = nx * nz;
+  let n = 0;
+  for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
+    const q = j * L + k * nx + i;
+    if (!occ[q]) continue;
+    if (i > 0 && i < nx - 1 && k > 0 && k < nz - 1 && j < ny - 1 && occ[q - 1] && occ[q + 1] && occ[q - nx] && occ[q + nx] && occ[q + L] && (j === 0 || occ[q - L])) continue;
+    vMtx.makeTranslation(o.ox + (i + 0.5) * VC, (j + 0.5) * VC, o.oz + (k + 0.5) * VC);
+    o.mesh.setMatrixAt(n++, vMtx);
+  }
+  o.mesh.count = n;
+  o.mesh.instanceMatrix.needsUpdate = true;
+  let top = 0;
+  for (let j = ny - 1; j >= 0 && !top; j--) for (let q = j * L; q < (j + 1) * L; q++) if (occ[q]) { top = (j + 1) * VC; break; }
+  o.h = top;
+  o.dirty = false;
+}
+function vCollapse(o) {
+  const L = o.nx * o.nz;
+  let j = 0;
+  while (j < o.ny) {
+    let any = false;
+    for (let q = j * L; q < (j + 1) * L; q++) if (o.occ[q]) { any = true; break; }
+    if (any) { j++; continue; }
+    let above = false;
+    for (let q = (j + 1) * L; q < o.occ.length; q++) if (o.occ[q]) { above = true; break; }
+    if (!above) break;
+    o.occ.copyWithin(j * L, (j + 1) * L);
+    o.occ.fill(0, (o.ny - 1) * L);
+  }
+}
+function vApply(sid, list, fx) {
+  const o = vById.get(sid);
+  if (!o) return;
+  const L = o.nx * o.nz;
+  let nf = 0;
+  for (const q of list) {
+    if (!o.occ[q]) continue;
+    o.occ[q] = 0;
+    if (fx && nf < 6) {
+      nf++;
+      const j = Math.floor(q / L), r = q % L, k = Math.floor(r / o.nx), i = r % o.nx;
+      derezBlock(o.ox + (i + 0.5) * VC, o.oz + (k + 0.5) * VC, VC / 2, VC / 2, VC, o.c, j * VC);
+    }
+  }
+  vCollapse(o);
+  vRebuild(o);
+  if (fx && nf) {
+    const dv = vol(o.x, o.z);
+    Aud.tone(260 + Math.random() * 140, 0.09, 'square', 0.07 * dv, 90);
+  }
+}
+function vKill(o, list) {
+  if (!list.length) return;
+  if (!G.voxDead) G.voxDead = [];
+  G.voxDead.push([o.id, list]);
+  emit(['vk', o.id, list]);
+}
+function vReset() {
+  for (const o of obs) if (o.v) { o.occ.set(o.occ0); vRebuild(o); }
+  const mp = me();
+  if (mp && mp.alive && mp.ride < 0) vUnstick(mp, C.TANK_R);
+  if (isHost) for (const e of V.enemies.values()) if (!e.fly && !ETYPES[e.type].turret) vUnstick(e, 2.5);
+}
+function vUnstick(p, r) {
+  const bad = (x, z) => boxHit(x, z, r, p) || obsHit(x, z, r);
+  if (!bad(p.x, p.z)) return;
+  const x0 = p.x, z0 = p.z;
+  for (let d = 2; d <= 40; d += 2) for (let a = 0; a < 16; a++) {
+    const x = x0 + Math.cos(a * PI / 8) * d, z = z0 + Math.sin(a * PI / 8) * d;
+    if (!bad(x, z)) { p.x = x; p.z = z; return; }
+  }
+}
+function vIdx(o, x, y, z) {
+  const i = Math.floor((x - o.ox) / VC), k = Math.floor((z - o.oz) / VC), j = Math.floor(y / VC);
+  if (i < 0 || k < 0 || j < 0 || i >= o.nx || k >= o.nz || j >= o.ny) return -1;
+  return (j * o.nz + k) * o.nx + i;
+}
+function vCellHit(o, x, y, z) {
+  const q = vIdx(o, x, y, z);
+  return q >= 0 && o.occ[q] ? q : -1;
+}
+function vColTop(o, x, z) {
+  const i = Math.floor((x - o.ox) / VC), k = Math.floor((z - o.oz) / VC);
+  if (i < 0 || k < 0 || i >= o.nx || k >= o.nz) return 0;
+  for (let j = o.ny - 1; j >= 0; j--) if (o.occ[(j * o.nz + k) * o.nx + i]) return (j + 1) * VC;
+  return 0;
+}
+function vSurf(o, x, z, ymax) {
+  let best = 0;
+  const jm = Math.min(o.ny - 1, Math.floor(ymax / VC + 1e-6) - 1);
+  for (let s = 0; s < 5; s++) {
+    const px = x + (s === 1 ? 0.3 : s === 2 ? -0.3 : 0), pz = z + (s === 3 ? 0.3 : s === 4 ? -0.3 : 0);
+    const i = Math.floor((px - o.ox) / VC), k = Math.floor((pz - o.oz) / VC);
+    if (i < 0 || k < 0 || i >= o.nx || k >= o.nz) continue;
+    for (let j = jm; j >= 0; j--) if (o.occ[(j * o.nz + k) * o.nx + i]) { if ((j + 1) * VC > best) best = (j + 1) * VC; break; }
+  }
+  return best;
+}
+function vNear(o, x, z, r) {
+  const i0 = Math.max(0, Math.floor((x - r - o.ox) / VC)), i1 = Math.min(o.nx - 1, Math.floor((x + r - o.ox) / VC));
+  const k0 = Math.max(0, Math.floor((z - r - o.oz) / VC)), k1 = Math.min(o.nz - 1, Math.floor((z + r - o.oz) / VC));
+  for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
+    const cx = clamp(x, o.ox + i * VC, o.ox + (i + 1) * VC), cz = clamp(z, o.oz + k * VC, o.oz + (k + 1) * VC);
+    if ((cx - x) * (cx - x) + (cz - z) * (cz - z) >= r * r) continue;
+    for (let j = 0; j < o.ny; j++) if (o.occ[(j * o.nz + k) * o.nx + i]) return true;
+  }
+  return false;
+}
+function vBlock(o, x, z, r, self, sy, m) {
+  const foot = self && (self.bike || self.foot);
+  const vm = foot ? m + (self.foot && !self.bike ? 0.4 : 0) : 0;
+  const H = foot ? (self.foot && !self.bike ? 2.9 : 2.2) : 6.6;
+  const i0 = Math.max(0, Math.floor((x - r - o.ox) / VC)), i1 = Math.min(o.nx - 1, Math.floor((x + r - o.ox) / VC));
+  const k0 = Math.max(0, Math.floor((z - r - o.oz) / VC)), k1 = Math.min(o.nz - 1, Math.floor((z + r - o.oz) / VC));
+  for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
+    const cx = clamp(x, o.ox + i * VC, o.ox + (i + 1) * VC), cz = clamp(z, o.oz + k * VC, o.oz + (k + 1) * VC);
+    if ((cx - x) * (cx - x) + (cz - z) * (cz - z) >= r * r) continue;
+    for (let j = 0; j < o.ny; j++) {
+      if (!o.occ[(j * o.nz + k) * o.nx + i]) continue;
+      const b = j * VC;
+      if (b + VC > sy + vm && b < sy + H) return true;
+    }
+  }
+  return false;
+}
+function voxBlast(x, y, z, r) {
+  for (const o of obs) {
+    if (!o.v || Math.abs(x - o.x) > o.hw + r || Math.abs(z - o.z) > o.hd + r) continue;
+    const list = [], L = o.nx * o.nz;
+    for (let q = 0; q < o.occ.length; q++) {
+      if (!o.occ[q]) continue;
+      const j = Math.floor(q / L), rr = q % L, k = Math.floor(rr / o.nx), i = rr % o.nx;
+      const dx = o.ox + (i + 0.5) * VC - x, dy = (j + 0.5) * VC - y, dz = o.oz + (k + 0.5) * VC - z;
+      if (dx * dx + dy * dy + dz * dz <= r * r) list.push(q);
+    }
+    vKill(o, list);
+  }
+}
+function vRay(o, ox, oy, oz, dx, dy, dz, maxT) {
+  let t0 = 0, t1 = maxT;
+  const mn = [o.x - o.hw, 0, o.z - o.hd], mx = [o.x + o.hw, o.h, o.z + o.hd], org = [ox, oy, oz], dr = [dx, dy, dz];
+  for (let a = 0; a < 3; a++) {
+    if (Math.abs(dr[a]) < 1e-6) { if (org[a] < mn[a] || org[a] > mx[a]) return -1; continue; }
+    let ta = (mn[a] - org[a]) / dr[a], tb = (mx[a] - org[a]) / dr[a];
+    if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; }
+    t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+    if (t0 > t1) return -1;
+  }
+  for (let t = t0; t <= t1; t += 0.4) if (vCellHit(o, ox + dx * t, oy + dy * t, oz + dz * t) >= 0) return t;
+  return -1;
+}
+function vUpdate(dt) {
+  vuTime.value = now() % 1000;
+  for (const e of V.enemies.values()) {
+    if (!ETYPES[e.type] || !ETYPES[e.type].turret) continue;
+    const tg = blockTopAt(e.x, e.z), y = e.y || 0;
+    e.y = y > tg ? Math.max(tg, y - 25 * dt) : tg;
+  }
+}
+function vSolid(x, z, hw, hd, h, col, mode) {
+  const o = { x, z, hw, hd, h, c: col };
+  obs.push(o);
+  const nx = Math.max(2, Math.round(hw * 2 / VC)), nz = Math.max(2, Math.round(hd * 2 / VC)), ny = Math.max(2, Math.round(h / VC));
+  return vInit(o, nx, ny, nz, mode, () => true);
+}
+function vPyramid(x, z, n, col) {
+  const o = { x, z, hw: 1, hd: 1, h: 1, c: col };
+  obs.push(o);
+  const ny = (n - 3) / 2 + 1;
+  return vInit(o, n, ny, n, 1, (i, j, k) => i >= j && i < n - j && k >= j && k < n - j);
+}
+function vFort(x, z, n, side, col) {
+  const o = { x, z, hw: 1, hd: 1, h: 1, c: col };
+  obs.push(o);
+  const g0 = Math.floor(n / 2) - 1, g1 = g0 + 2;
+  return vInit(o, n, 7, n, 0, (i, j, k) => {
+    let a = i, b = k;
+    for (let s = 0; s < side; s++) { const t = a; a = n - 1 - b; b = t; }
+    const ring = a === 0 || b === 0 || a === n - 1 || b === n - 1;
+    if (!ring) return false;
+    const corner = (a <= 1 || a >= n - 2) && (b <= 1 || b >= n - 2);
+    if (b === 0 && a >= g0 && a <= g1 && j < 3) return false;
+    if (corner) return j < 7;
+    if (j < 4) return true;
+    return j === 4 && (a + b) % 2 === 0;
+  });
+}
+function vTower(x, z, col) {
+  const o = { x, z, hw: 1, hd: 1, h: 1, c: col, turret: true };
+  obs.push(o);
+  return vInit(o, 3, 9, 3, 2, (i, j, k) => j < 8 || ((i === 0 || i === 2) && (k === 0 || k === 2)));
+}
 function buildCircuits(rng, list) {
   const pos = [], col = [], traces = [];
   const cc = new THREE.Color();
@@ -4335,7 +4545,7 @@ function slopeH(o, x, z) {
   return o.H * clamp((o.hw - Math.max(Math.abs(dx), Math.abs(dz))) / (o.hw - o.ht), 0, 1);
 }
 const derezFx = [];
-function derezBlock(x, z, hw, hd, h, col) {
+function derezBlock(x, z, hw, hd, h, col, y0) {
   let cs = 1.4;
   while ((Math.round(hw * 2 / cs) + 0) * Math.max(2, Math.round(h / cs)) * Math.round(hd * 2 / cs) > 380) cs += 0.2;
   const nx = Math.max(2, Math.round(hw * 2 / cs)), ny = Math.max(2, Math.round(h / cs)), nz = Math.max(2, Math.round(hd * 2 / cs));
@@ -4348,7 +4558,7 @@ function derezBlock(x, z, hw, hd, h, col) {
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(geo, bodyM), new THREE.LineSegments(eg, lineM));
-    g.position.set(x - hw + (i + 0.5) * sx, (j + 0.5) * sy, z - hd + (k + 0.5) * sz);
+    g.position.set(x - hw + (i + 0.5) * sx, (j + 0.5) * sy + (y0 || 0), z - hd + (k + 0.5) * sz);
     grp.add(g);
     cubes.push({ g, vx: rand(-1, 1) * 2.4 + (g.position.x - x) * 0.25, vy: rand(2, 8), vz: rand(-1, 1) * 2.4 + (g.position.z - z) * 0.25, d: rand(0, 0.45) + (1 - (j + 0.5) / ny) * 0.15, sp: rand(-4, 4), r: sy / 2 });
   }
@@ -4408,7 +4618,12 @@ function boxTop(p, x, z) {
   if (!p.bike && !p.foot) return g;
   const m = boxMargin(p), y = p.y || 0;
   for (const o of obs) {
-    if (o.k || o.h <= g || y < o.h - m) continue;
+    if (o.k || o.h <= g) continue;
+    if (o.v) {
+      if (Math.abs(x - o.x) <= o.hw + 0.3 && Math.abs(z - o.z) <= o.hd + 0.3) { const t = vSurf(o, x, z, y + m + (p.foot && !p.bike ? 0.4 : 0)); if (t > g) g = t; }
+      continue;
+    }
+    if (y < o.h - m) continue;
     if (Math.abs(x - o.x) <= o.hw + 0.3 && Math.abs(z - o.z) <= o.hd + 0.3) g = o.h;
   }
   return g;
@@ -4417,6 +4632,10 @@ function boxHit(x, z, r, self) {
   const m = self && (self.bike || self.foot) ? boxMargin(self) : 0, sy = self ? (self.y || 0) : 0;
   for (const o of obs) {
     if (o.k) continue;
+    if (o.v) {
+      if (Math.abs(x - o.x) <= o.hw + r && Math.abs(z - o.z) <= o.hd + r && vBlock(o, x, z, r, self, sy, m)) return o;
+      continue;
+    }
     if (self && (self.bike || self.foot) && sy >= o.h - m) continue;
     const dx = Math.max(Math.abs(x - o.x) - o.hw, 0), dz = Math.max(Math.abs(z - o.z) - o.hd, 0);
     if (dx * dx + dz * dz < r * r) return o;
@@ -4496,7 +4715,7 @@ function obsHit(x, z, r, flat) {
   for (const o of obs) {
     if (flat && o.k) continue;
     const dx = Math.max(Math.abs(x - o.x) - o.hw, 0), dz = Math.max(Math.abs(z - o.z) - o.hd, 0);
-    if (dx * dx + dz * dz < r * r) return o;
+    if (dx * dx + dz * dz < r * r && (!o.v || vNear(o, x, z, r))) return o;
   }
   return null;
 }
@@ -4902,7 +5121,7 @@ function onHostMsg(c, m) {
     c.send({ t: 'welcome', id });
     sendLobby();
     if (started) {
-      c.send({ t: 'start', seed: G.seed, dead: G.deadObs || [] });
+      c.send({ t: 'start', seed: G.seed, dead: G.deadObs || [], vd: G.voxDead || [] });
       p.spec = true;
       p.alive = false;
       p.rem = 0;
@@ -5005,6 +5224,7 @@ function onClientMsg(m) {
     lastSq = 0;
     genObstacles(m.seed || 1);
     for (const did of (m.dead || [])) removeObs(did, false);
+    for (const d of (m.vd || [])) vApply(d[0], d[1], false);
     enterGame();
   } else if (m.t === 's') {
     if (mode === 'game') applySnap(m);
@@ -5202,6 +5422,8 @@ function handleEvent(e) {
     const bm = tanks.get('e' + e[1]);
     if (bm) { bm.userData.spitT = now(); bm.userData.spitPhi = e[4] || 0; }
   }
+  else if (k === 'vk') vApply(e[1], e[2], true);
+  else if (k === 'vreset') vReset();
   else if (k === 'odie') {
     removeObs(e[1], true, e[2], e[3], e[4], e[5], e[6], e[7]);
     const dv = vol(e[2], e[3]);
@@ -5385,7 +5607,7 @@ function placeOutsideHorde(p) {
 }
 
 function blockTopAt(x, z) {
-  for (const o of obs) if (!o.k && Math.abs(x - o.x) <= o.hw && Math.abs(z - o.z) <= o.hd) return o.h;
+  for (const o of obs) if (!o.k && Math.abs(x - o.x) <= o.hw && Math.abs(z - o.z) <= o.hd) { if (!o.v) return o.h; const t = vColTop(o, x, z); if (t > 0) return t; }
   return 0;
 }
 function pickType(w) {
@@ -5400,6 +5622,8 @@ function pickType(w) {
 }
 
 function spawnWave() {
+  G.voxDead = [];
+  emit(['vreset']);
   G.peak = 0; G.lastNit = false;
   for (const q of V.players.values()) { q.bikeLost = false; q.flares = Math.max(q.flares || 0, 3); q.gren = 6; }
   G.flares = []; G.flareQ = [];
@@ -5521,7 +5745,7 @@ function spawnWave() {
       const o = pool[i];
       const id = G.nextEid++;
       const yaw = rand(-PI, PI);
-      V.enemies.set(id, { id, type: 'turret', hp: T.hp, maxhp: T.hp, sc: 1, x: o.x, z: o.z, y: o.h, ob: o, yaw, ty: yaw, state: 'idle', timer: 0, cd: rand(1.5, 3), warned: false, burst: 0, bt: 0, stuck: 0, detourT: 0, detourDir: 1 });
+      V.enemies.set(id, { id, type: 'turret', hp: T.hp, maxhp: T.hp, sc: 1, x: o.x, z: o.z, y: blockTopAt(o.x, o.z), ob: o, yaw, ty: yaw, state: 'idle', timer: 0, cd: rand(1.5, 3), warned: false, burst: 0, bt: 0, stuck: 0, detourT: 0, detourDir: 1 });
     }
   }
   G.waveActive = true;
@@ -5536,6 +5760,7 @@ function startGameHost() {
   { const bp = new URLSearchParams(location.search).get('boss'); G.bossOnly = bp === null ? 0 : Math.max(5, Math.round((parseInt(bp) || 5) / 5) * 5); if (G.bossOnly) G.wave = G.bossOnly; }
   G.seed = Math.floor(Math.random() * 1e9) + 1;
   G.deadObs = [];
+  G.voxDead = [];
   genObstacles(G.seed);
   V.enemies.clear(); snFled.clear(); V.shells.clear(); V.pickups.clear(); V.drones.clear(); V.air.clear();
   const list = [...V.players.values()];
@@ -5928,7 +6153,7 @@ function stepDisc(p, dt, t) {
   }
   if (p.ds === 1 && p.dy < 0.3) { p.ds = 2; emit(['spark', p.dx, p.dz, 0x00e5ff]); return; }
   const dob = p.ds === 1 ? obsHit(p.dx, p.dz, 0.4) : null;
-  if (dob && p.dy < (dob.k ? slopeH(dob, p.dx, p.dz) : dob.h)) { p.ds = 2; emit(['spark', p.dx, p.dz, dob.c]); return; }
+  if (dob && (dob.v ? vCellHit(dob, p.dx, p.dy, p.dz) >= 0 : p.dy < (dob.k ? slopeH(dob, p.dx, p.dz) : dob.h))) { p.ds = 2; emit(['spark', p.dx, p.dz, dob.c]); return; }
   for (const e of V.enemies.values()) {
     if (p.dhit.has(e.id)) continue;
     if (ETYPES[e.type].fly ? Math.abs(p.dy - flyH(e)) > 8 : p.dy > (e.type === 'boss' ? 12 + (e.y || 0) : 4) + (p.y || 0)) continue;
@@ -5977,6 +6202,7 @@ function obUnderAny(p) {
   const y = p.y || 0;
   for (const o of obs) {
     if (o.k) { if (Math.abs(p.x - o.x) <= o.hw && Math.abs(p.z - o.z) <= o.hd && Math.abs(y - slopeH(o, p.x, p.z)) < 1.2) return o; }
+    else if (o.v) { if (Math.abs(p.x - o.x) <= o.hw + 0.3 && Math.abs(p.z - o.z) <= o.hd + 0.3) { const t = vSurf(o, p.x, p.z, y + 0.5); if (t > 0 && Math.abs(y - t) < 0.5) return o; } }
     else if (Math.abs(y - o.h) < 0.5 && Math.abs(p.x - o.x) <= o.hw + 0.3 && Math.abs(p.z - o.z) <= o.hd + 0.3) return o;
   }
   return undefined;
@@ -6043,7 +6269,11 @@ function moveEnemy(e, dist) {
 function boxUnder(p) {
   const y = p.y || 0;
   if (y < 1) return null;
-  for (const o of obs) if (!o.k && Math.abs(y - o.h) < 0.5 && Math.abs(p.x - o.x) <= o.hw + 0.3 && Math.abs(p.z - o.z) <= o.hd + 0.3) return o;
+  for (const o of obs) {
+    if (o.k || Math.abs(p.x - o.x) > o.hw + 0.3 || Math.abs(p.z - o.z) > o.hd + 0.3) continue;
+    if (o.v) { const t = vSurf(o, p.x, p.z, y + 0.5); if (t > 0 && Math.abs(y - t) < 0.5) return o; }
+    else if (Math.abs(y - o.h) < 0.5) return o;
+  }
   return null;
 }
 function flyerFire(e, T, tg) {
@@ -6408,8 +6638,9 @@ function bossMissileTick(e, dt) {
 }
 function venomHit(x, z, o0) {
   const hit = [];
+  if (!o0) voxBlast(x, 1.5, z, 4.5);
   if (o0) hit.push(o0);
-  else for (const o of obs) if (!o.k && Math.abs(x - o.x) <= o.hw + 3 && Math.abs(z - o.z) <= o.hd + 3) hit.push(o);
+  else for (const o of obs) if (!o.k && !o.v && Math.abs(x - o.x) <= o.hw + 3 && Math.abs(z - o.z) <= o.hd + 3) hit.push(o);
   for (const o of hit) {
     o.vh = (o.vh || 0) + 1;
     if (o.vh >= 2) {
@@ -6805,15 +7036,20 @@ function updateShells(dt, t) {
         continue;
       }
       if (s.vn && s.y > 0.3) {
-        let hb = null;
-        for (const o of obs) if (!o.k && s.y < o.h && Math.abs(s.x - o.x) <= o.hw && Math.abs(s.z - o.z) <= o.hd) { hb = o; break; }
+        let hb = null, vb = null;
+        for (const o of obs) {
+          if (o.k || Math.abs(s.x - o.x) > o.hw || Math.abs(s.z - o.z) > o.hd) continue;
+          if (o.v) { if (vCellHit(o, s.x, s.y, s.z) >= 0) { vb = o; break; } }
+          else if (s.y < o.h) { hb = o; break; }
+        }
+        if (vb) { voxBlast(s.x, s.y, s.z, 4.5); rocketBlast(s.x, s.z, t); V.shells.delete(id); continue; }
         if (hb) { venomHit(s.x, s.z, hb); rocketBlast(s.x, s.z, t); V.shells.delete(id); continue; }
       }
       if (s.y <= 0.3 || s.life <= 0) { if (s.vn) venomHit(s.x, s.z); rocketBlast(s.x, s.z, t); V.shells.delete(id); }
       continue;
     }
     const sp = Math.hypot(s.vx, s.vz);
-    const steps = Math.max(1, Math.ceil(sp * dt / 1.5));
+    const steps = Math.max(1, Math.ceil(sp * dt / 1.0));
     const h = dt / steps;
     let gone = false;
     for (let k = 0; k < steps && !gone; k++) {
@@ -6862,7 +7098,10 @@ function updateShells(dt, t) {
       if (s.y < 0) { gone = true; break; }
       const o = obsHit(s.x, s.z, 0.35);
       const htg = s.hm && s.tg !== undefined ? V.enemies.get(s.tg) : null;
-      if (o && o !== s.ob && !(htg && htg.ob === o) && s.y < (o.k ? slopeH(o, s.x, s.z) : o.h)) { emit(['spark', s.x, s.z, o.c]); gone = true; break; }
+      if (o && o.v) {
+        const vq = o !== s.ob && !(htg && htg.ob === o) ? vCellHit(o, s.x, s.y, s.z) : -1;
+        if (vq >= 0) { vKill(o, [vq]); emit(['spark', s.x, s.z, o.c]); gone = true; break; }
+      } else if (o && o !== s.ob && !(htg && htg.ob === o) && s.y < (o.k ? slopeH(o, s.x, s.z) : o.h)) { emit(['spark', s.x, s.z, o.c]); gone = true; break; }
       if (s.y > FLY_Y + 8) continue;
       if (s.own >= 0) {
         for (const e of V.enemies.values()) {
@@ -7612,6 +7851,7 @@ function computeAim(p) {
   }
   for (const o of obs) {
     if (o.k) continue;
+    if (o.v) { const tv = vRay(o, ox, oy, oz, dx, dy, dz, best); if (tv > 0 && tv < best) best = tv; continue; }
     let t0 = 0, t1 = best;
     const mn = [o.x - o.hw, 0, o.z - o.hd], mx2 = [o.x + o.hw, o.h, o.z + o.hd], org = [ox, oy, oz], dr = [dx, dy, dz];
     let ok = true;
