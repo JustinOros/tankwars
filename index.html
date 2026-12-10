@@ -4524,7 +4524,9 @@ function spareUpdate(dt, t) {
       ud.lineM.color.set(COLORS[ci]); ud.glowM.color.set(COLORS[ci]);
       if (ud.halo) ud.halo.material.color.set(COLORS[ci]);
       if (ud.shellM) { ud.shellM.emissiveMap = spCamo[ci]; ud.shellM.needsUpdate = true; }
+      configWhips(m, [COLORS[ci]]);
     }
+    updateWhips(m, sp.x, sp.z, sp.yaw, dt, true, false);
   }
   for (const [id, m] of [...spMeshes]) if (!live.has(id)) { scene.remove(m); spMeshes.delete(id); }
 }
