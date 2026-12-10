@@ -4465,7 +4465,8 @@ function stepElev(p, dt) {
   if (p.bike && g < p.y - 0.05 && p.gvy > 2) {
     p.air = true;
     p.hop = false;
-    p.vy = Math.min(p.gvy * 1.4, 34);
+    const kb = p.jmpHold ? 1.3 : 1;
+    p.vy = Math.min(p.gvy * 1.4 * kb, 34 * kb) + (p.jmpHold ? 4.5 : 0);
     p.y += p.vy * dt;
     return;
   }
@@ -4476,7 +4477,8 @@ function stepElev(p, dt) {
     else if ((p.pgv || 0) > 4 && ng < p.pgv * 0.25) {
       p.air = true;
       p.hop = true;
-      p.vy = Math.min(p.pgv * 1.6, 18);
+      const kb = p.jmpHold ? 1.3 : 1;
+      p.vy = Math.min(p.pgv * 1.6 * kb, 18 * kb) + (p.jmpHold ? 4.5 : 0);
       p.pgv = 0;
       p.gvy = 0;
       p.y += p.vy * dt;
@@ -7634,6 +7636,7 @@ function localUpdate(dt, t) {
   }
   const bikeOn = p.bike && p.alive && p.ride < 0 && bikeMounted(p) && !introActive(p);
   const jd = !!(keys.has('Space') || pad.jump);
+  p.jmpHold = bikeOn && jd;
   if (!bikeOn) { p.bp = 0; p.jHeld = false; p.whOn = false; p.jArm = false; }
   else {
     if (!jd) p.jArm = true;
@@ -7642,7 +7645,7 @@ function localUpdate(dt, t) {
       if (jd) { if (!p.whOn && t - p.jPress >= 0.18) p.whOn = true; }
       else {
         if (!p.whOn) {
-          p.air = true; p.hop = true; p.vy = 17; p.jT = t; p.gvy = 0; p.onBox = false; p.y = (p.y || 0) + 0.02;
+          p.air = true; p.hop = true; p.vy = 17 + Math.min(1.2 * Math.max(p.pgv || 0, p.gvy || 0, 0), 8); p.jT = t; p.gvy = 0; p.pgv = 0; p.onBox = false; p.y = (p.y || 0) + 0.02;
           Aud.tone(260, 0.09, 'sine', 0.1, 520);
         }
         p.jHeld = false; p.whOn = false;
