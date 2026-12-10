@@ -583,7 +583,7 @@ const Aud = {
     }
   },
   applyVolumes() {
-    if (this.musicGain) this.musicGain.gain.value = this.hold && !settingsOpen ? 0 : (ytLive() ? 0 : settings.music / 100);
+    if (this.musicGain) this.musicGain.gain.value = this.hold && !settingsOpen ? 0 : (ytLive() ? 0 : settings.music / 100 * (mode === 'game' ? 1 : 0.5));
     ytVol();
     if (this.sfxGain) this.sfxGain.gain.value = this.hold ? 0 : settings.sfx / 100;
   },
@@ -4558,6 +4558,7 @@ const ui = {
     $('hud').classList.toggle('hidden', which !== 'game');
     if (which !== 'game' && shopOpen) { shopOpen = false; $('shop').classList.add('hidden'); }
     document.body.classList.toggle('ingame', which === 'game');
+    Aud.applyVolumes();
     if (which !== 'menu') setJoinView(false);
     $('touch').classList.toggle('hidden', which !== 'game' || !isTouch);
     $('leaveBtn').classList.toggle('hidden', which !== 'game' || !isTouch);
