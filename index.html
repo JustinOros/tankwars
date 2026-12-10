@@ -4597,7 +4597,6 @@ function vFort(x, z, n, side, col) {
     const ring = a === 0 || b === 0 || a === n - 1 || b === n - 1;
     if (!ring) return false;
     const corner = (a <= 1 || a >= n - 2) && (b <= 1 || b >= n - 2);
-    if (b === 0 && a >= g0 && a <= g1 && j < 3) return false;
     if (corner) return j < 7;
     if (j < 4) return true;
     return j === 4 && (a + b) % 2 === 0;
