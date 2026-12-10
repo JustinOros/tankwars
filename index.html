@@ -3206,7 +3206,7 @@ function kneeCurve(tab, th) {
 }
 function animateRunner(rm, q) {
   const u = rm.userData;
-  if (!u.init) { u.lx = q.x; u.lz = q.z; u.init = true; u.spd = 0; }
+  if (!u.init) { u.lx = q.x; u.lz = q.z; u.init = true; u.spd = 0; u.dnK = 0; u.dnT = 0; }
   const nt = performance.now() / 1000, tn = Math.min(0.1, nt - (u.lt || nt));
   u.lt = nt;
   const mv = Math.hypot(q.x - u.lx, q.z - u.lz);
@@ -3267,6 +3267,28 @@ function animateRunner(rm, q) {
   u.shield.scale.setScalar(1 + u.flash * 0.25);
   u.shRing.material.opacity = 0.35 + u.flash * 0.65;
   u.hand.visible = (u.thr < 0.1 || u.cat < 0.22) && bk < 0.3;
+  u.dnK += ((q.dn && q.alive !== false && q.ds === 0 && !q.crouch && !q.blk ? 1 : 0) - u.dnK) * Math.min(1, tn * 6);
+  if (u.dnK < 0.01) { u.dnK = 0; u.dnT = 0; }
+  else {
+    u.dnT += tn;
+    const dk = u.dnK, bt = u.dnT / 0.5, k = Math.pow(Math.abs(Math.cos(Math.PI * bt)), 3), sw = Math.sin(bt * Math.PI / 2);
+    const rU = 0.88 + 0.12 * Math.sin(bt * Math.PI / 2), lU = 0.88 - 0.12 * Math.sin(bt * Math.PI / 2);
+    const mix = (a, b, r) => a + (b - a) * r;
+    const both = Math.min(rU, lU), lead = Math.sin(bt * Math.PI) > 0;
+    const set = (o, a, b, c) => { o.rotation.x = lp(o.rotation.x, a, dk); o.rotation.y = lp(o.rotation.y, b, dk); o.rotation.z = lp(o.rotation.z, c, dk); };
+    u.pelvis.position.y = lp(u.pelvis.position.y, u.pelY - 0.2 * k, dk);
+    set(u.pelvis, u.pelvis.rotation.x, Math.sin(bt * Math.PI) * 0.25, sw * 0.1);
+    set(u.torso, 0.18 * k, -Math.sin(bt * Math.PI) * 0.2, -sw * 0.12);
+    set(u.head, 0.4 * k - 0.1, 0, sw * 0.15);
+    set(u.armR, mix(0.3, 2.3, rU), 0, -(mix(-0.25, -0.15, rU) - both * (0.25 - sw * 0.5)));
+    set(u.armL, mix(0.3, 2.3, lU), 0, -(mix(0.25, 0.15, lU) + both * (0.25 + sw * 0.5)));
+    u.elbows[0].rotation.x = lp(u.elbows[0].rotation.x, mix(1.3, 0.9 - 0.35 * k, rU), dk);
+    u.elbows[1].rotation.x = lp(u.elbows[1].rotation.x, mix(1.3, 0.9 - 0.35 * k, lU), dk);
+    set(u.legR, 0.3 * k + (lead ? 0.25 : 0), 0, 0.2);
+    set(u.legL, 0.3 * k + (lead ? 0 : 0.25), 0, -0.2);
+    u.kneeR.rotation.x = lp(u.kneeR.rotation.x, -(0.6 * k + (lead ? 0.5 : 0)), dk);
+    u.kneeL.rotation.x = lp(u.kneeL.rotation.x, -(0.6 * k + (lead ? 0 : 0.5)), dk);
+  }
 }
 const TR_STR = 3.6, TR_R = 0.5, TR_P = 2 * TR_STR + 2 * PI * TR_R, TR_N = Math.round(TR_P / 0.3), TR_STEP = TR_P / TR_N;
 const trD = new THREE.Object3D();
@@ -5255,6 +5277,7 @@ function onHostMsg(c, m) {
       const kb = m.k | 0;
       p.blk = !!(kb & 1) && p.foot && !p.bike && p.ds === 0;
       p.crouch = !!(kb & 2) && p.foot && !p.bike;
+      p.dn = !!(kb & 4) && p.foot && !p.bike && !p.blk && !p.crouch;
     }
   } else if (m.t === 'fire') {
     if (isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) { p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP); }
@@ -5383,7 +5406,7 @@ function applySnap(m) {
     let p = V.players.get(id);
     if (!p) { p = makePlayer(id, '?', COLORS[id % COLORS.length]); V.players.set(id, p); }
     p.alive = !!a[5]; if (!p.alive) p.flUntil = 0; p.life = a[6]; p.kills = a[7]; p.rem = a[8];
-    p.score = a[10]; p.cb = a[11]; p.rapidRem = a[12]; p.tripleRem = a[13]; p.shieldRem = a[14]; p.spec = !!a[15]; p.nitroRem = a[16] || 0; p.homeRem = a[31] || 0; if (id !== myId) { p.ping = a[32] || 0; p.blk = !!(a[33] & 1); p.crouch = !!(a[33] & 2); }
+    p.score = a[10]; p.cb = a[11]; p.rapidRem = a[12]; p.tripleRem = a[13]; p.shieldRem = a[14]; p.spec = !!a[15]; p.nitroRem = a[16] || 0; p.homeRem = a[31] || 0; if (id !== myId) { p.ping = a[32] || 0; p.blk = !!(a[33] & 1); p.crouch = !!(a[33] & 2); p.dn = !!(a[33] & 4); }
     p.bikeLost = !!a[34]; p.bank = a[39] || 0; p.queue = a[40] ? String(a[40]).split(',') : [];
     if (a[35] !== undefined) p.flares = a[35];
     if (a[36] !== undefined) p.gren = a[36];
@@ -7620,7 +7643,7 @@ function hostStep(dt, t) {
 function sendSnap() {
   const pl = [], en = [], sh = [], pk = [];
   for (const p of V.players.values()) { if (!p.alive) p.flUntil = 0; }
-  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0, p.down ? 1 : 0, r2(Math.min(1, (p.rvp || 0) / C.REV_T)), Math.round(p.bank || 0), (p.queue || []).join(','), p.busters | 0, p.tankLost ? 1 : 0, p.bike ? r2(p.bp || 0) : 0]);
+  for (const p of V.players.values()) pl.push([p.id, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.alive ? 1 : 0, p.life, p.kills, r2(p.rem), p.rs, p.score, p.cb, Math.ceil(p.rapidRem), Math.ceil(p.tripleRem), Math.ceil(p.shieldRem), p.spec ? 1 : 0, Math.ceil(p.nitroRem), p.foot ? 1 : 0, r2(p.px), r2(p.pz), r2(p.pyaw), p.ds, r2(p.dx), r2(p.dz), p.ride, 0, r2(p.dy), p.bike ? 1 : 0, Math.ceil(p.bikeRem), Math.ceil(p.bcdRem), r2(p.y || 0), Math.ceil(p.homeRem), Math.round(p.ping || 0), (p.blk ? 1 : 0) | (p.crouch ? 2 : 0) | (p.dn ? 4 : 0), p.bikeLost ? 1 : 0, p.flares | 0, p.gren | 0, p.down ? 1 : 0, r2(Math.min(1, (p.rvp || 0) / C.REV_T)), Math.round(p.bank || 0), (p.queue || []).join(','), p.busters | 0, p.tankLost ? 1 : 0, p.bike ? r2(p.bp || 0) : 0]);
   for (const e of V.enemies.values()) en.push([e.id, r2(e.x), r2(e.z), r2(e.yaw), r2(e.ty), ETYPES[e.type].id, e.hp, e.maxhp, r2(e.sh || 0), e.msh || 0, r2(e.alt || 0), e.enr ? 1 : 0, e.dying !== undefined ? r2(now() - e.dying) + 0.01 : 0, e.mfired || 0]);
   for (const s of V.shells.values()) sh.push([s.id, r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.own, s.et, s.mg || 0, s.hm ? 1 : 0, s.gr ? 1 : 0, r2(s.tx || 0), r2(s.tz || 0), s.pg ? 1 : 0, s.bs ? 1 : 0, s.mis ? 1 : 0, s.vn ? 1 : 0]);
   for (const k of V.pickups.values()) pk.push([k.id, r2(k.x), r2(k.z), k.type, r2(k.life)]);
@@ -7728,6 +7751,17 @@ function requestFlare() {
   if (isHost) hostFlare(p, t);
   else if (conn && conn.open) { p.flUntil = t + 0.9 + FLARE_J; conn.send({ t: 'flare', x: r2(p.x), z: r2(p.z) }); }
 }
+function toggleDance() {
+  const p = me();
+  if (mode !== 'game' || paused || settingsOpen || shopOpen || lastPause || !p || !p.alive || p.spec) return;
+  if (p.dn) { p.dn = false; return; }
+  if (!p.foot || p.bike || p.ride >= 0 || p.fair || p.blk || p.crouch || p.ds !== 0) return;
+  p.dn = true;
+}
+function stopDance() {
+  const p = me();
+  if (p && p.dn) p.dn = false;
+}
 function requestHorn() {
   const p = me();
   if (mode !== 'game' || paused || settingsOpen || shopOpen || lastPause || !p || !p.alive || p.spec) return;
@@ -7800,6 +7834,7 @@ addEventListener('keydown', e => {
   }
   padMode = false;
   keys.add(e.code);
+  if (e.code === 'KeyR') toggleDance(); else stopDance();
   if (e.code === 'F7' || e.code === 'F8' || e.code === 'F9') { e.preventDefault(); if (!e.repeat) { e.code === 'F7' ? ytBack() : e.code === 'F8' ? ytToggle() : ytSkip(); } return; }
   if (e.code === 'F5' && mode === 'game') { e.preventDefault(); if (!e.repeat) toggleBikeView(); }
   if (e.code === 'KeyF') requestFoot();
@@ -7824,6 +7859,7 @@ document.addEventListener('mousemove', e => {
 canvas.addEventListener('mousedown', e => {
   if (mode !== 'game' || isTouch) return;
   padMode = false;
+  stopDance();
   if (!locked()) { tryLock(); requestRespawn(); return; }
   if (e.button === 0) input.mouse = true;
   if (e.button === 2) { input.rmb = true; requestFlare(); }
@@ -7896,8 +7932,10 @@ function pollPad() {
     } else pauseHold = 0;
     return res;
   }
+  if (pressed.some(i => i !== 12)) stopDance();
   for (const i of pressed) {
-    if (i === 9) {
+    if (i === 12) toggleDance();
+    else if (i === 9) {
       paused = true;
       pauseSel = 0;
       pauseHold = 0;
@@ -8043,6 +8081,7 @@ function localUpdate(dt, t) {
     p.fair = true; p.vy = 6.3; p.jT = t; p.y = (p.y || 0) + 0.02;
     Aud.tone(320, 0.07, 'sine', 0.09, 560);
   }
+  if (p.dn && (!onFoot || p.fair || p.blk || p.crouch || p.ds !== 0 || keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') || keys.has('ArrowUp') || keys.has('ArrowDown') || keys.has('ArrowLeft') || keys.has('ArrowRight') || Math.hypot(pad.move[0], pad.move[1]) > 0.2)) p.dn = false;
   const bikeOn = p.bike && p.alive && p.ride < 0 && bikeMounted(p) && !introActive(p);
   const jd = !!(keys.has('Space') || pad.jump);
   p.jmpHold = bikeOn && jd;
@@ -10172,7 +10211,7 @@ function frame() {
     const p = me();
     if (sendAcc >= 1 / C.ST_HZ && conn && conn.open && p && p.alive) {
       sendAcc = 0;
-      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), fp: p.fp === undefined ? undefined : r2(p.fp), b: p.boost ? 1 : 0, w: p.wallOn ? 1 : 0, y: r2(p.y || 0), bp: r2(p.bp || 0), k: (p.blk ? 1 : 0) | (p.crouch ? 2 : 0), q: ++stSq });
+      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), fp: p.fp === undefined ? undefined : r2(p.fp), b: p.boost ? 1 : 0, w: p.wallOn ? 1 : 0, y: r2(p.y || 0), bp: r2(p.bp || 0), k: (p.blk ? 1 : 0) | (p.crouch ? 2 : 0) | (p.dn ? 4 : 0), q: ++stSq });
     }
   }
   syncVisuals(dt, t);
