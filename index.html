@@ -309,6 +309,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -2775,7 +2777,7 @@ function buildFlyer(accent, sc) {
   g.scale.setScalar((sc || 1) * 0.85);
   return g;
 }
-function makeDisc(color, r) {
+function makeDiscOld(color, r) {
   const g = new THREE.Group();
   const c = new THREE.Color(color);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.92, 0.02, 8, 48), new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(2) }));
@@ -2797,6 +2799,31 @@ function makeDisc(color, r) {
   g.add(inner);
   return g;
 }
+const DISC = { scene: null, pending: [] };
+function discBuild(g, color, r) {
+  while (g.children.length) g.remove(g.children[0]);
+  const c = new THREE.Color(color);
+  const src = DISC.scene.clone(true);
+  src.traverse(o => {
+    if (!o.isMesh) return;
+    const n = o.material.name;
+    if (n === 'Color_H03') o.material = new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(2) });
+    else if (n === 'Color_M07') o.material = new THREE.MeshLambertMaterial({ color: 0x16222e, side: THREE.DoubleSide });
+    else if (n === 'Color_M09') o.material = new THREE.MeshBasicMaterial({ color: 0x04070b, side: THREE.DoubleSide });
+    else o.material = new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(0.35), transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+  });
+  const w = new THREE.Group();
+  w.scale.setScalar(r / 114.2);
+  w.add(src);
+  g.add(w);
+}
+function makeDisc(color, r) {
+  const g = new THREE.Group();
+  if (DISC.scene) discBuild(g, color, r);
+  else { g.add(makeDiscOld(color, r)); DISC.pending.push([g, color, r]); }
+  return g;
+}
+new GLTFLoader().load('tron_disk.glb', gltf => { DISC.scene = gltf.scene; for (const [g, c, r] of DISC.pending) discBuild(g, c, r); DISC.pending.length = 0; }, undefined, () => {});
 function buildRunner(color, vis) {
   const g = new THREE.Group();
   const inner = new THREE.Group();
@@ -2899,22 +2926,22 @@ function buildRunner(color, vis) {
     arms.push(sh);
     elbows.push(el);
   }
-  const back = makeDisc(color, 0.6);
+  const back = makeDisc(color, 0.3);
   back.rotation.x = PI / 2;
   back.scale.setScalar(0.45);
   back.position.set(0, 0.7, 0.3);
   torso.add(back);
   const shc = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35);
-  const shield = makeDisc(shc, 0.7);
+  const shield = makeDisc(shc, 0.3);
   shield.rotation.x = PI / 2;
-  shield.position.set(0.12, 0.85, -0.8);
+  shield.position.set(0, 0.9, -0.97);
   shield.visible = false;
   torso.add(shield);
-  const shRing = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.04, 8, 40), new THREE.MeshBasicMaterial({ color: shc, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
-  shRing.position.set(0.12, 0.85, -0.82);
+  const shRing = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.03, 8, 40), new THREE.MeshBasicMaterial({ color: shc, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  shRing.position.set(0, 0.9, -0.99);
   shRing.visible = false;
   torso.add(shRing);
-  const hand = makeDisc(color, 0.45);
+  const hand = makeDisc(color, 0.3);
   hand.position.set(0, -0.78, 0.12);
   hand.scale.setScalar(0.6);
   hand.visible = false;
@@ -3142,7 +3169,7 @@ function buildBike(color) {
   u.back.visible = false;
   u.baton.visible = false;
   rider.position.set(0, C.BIKE_SCALE * 0.98 - 1.72 * C.FOOT_SCALE + 0.18, C.BIKE_SCALE * 0.5 + 0.2);
-  rider.rotation.x = -17 * PI / 180;
+  rider.rotation.x = -20 * PI / 180;
   const rl = new THREE.LineBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.5) });
   const rmeshes = [];
   rider.traverse(o => { if (o.isMesh && o.material && o.material.isMeshLambertMaterial) rmeshes.push(o); });
@@ -3161,10 +3188,11 @@ const TP = {
   W: { ty: -0.95, ar: [-0.75, 0, 1.15], er: 0.45, al: [0.6, 0, -0.6] },
   R: { ty: 0.5, ar: [1.2, 0, 0.85], er: 0.12, al: [-0.3, 0, -0.9] },
   F: { ty: 0.85, ar: [0.9, 0, -0.55], er: 0.5, al: [-0.5, 0, -1.0] },
-  C: { ty: 0.1, ar: [1.35, 0, 0.25], er: 0.1, al: [0.5, 0, -0.4] }
+  C: { ty: 0.1, ar: [1.35, 0, 0.25], er: 0.1, al: [0, 0, 0] },
+  CS: { ty: 0, ar: [0.05, 0, 0.04], er: 0.35, al: [0, 0, 0] }
 };
 const lp = (a, b, k) => a + (b - a) * k;
-TP.S = { ty: -0.25, ar: [1.15, 0, 0.15], er: 1.5, al: [0.95, 0, -0.25], el: 1.3 };
+TP.S = { ty: 0, ar: [1.1, 0, -0.012], er: 0.45, al: [1.1, 0, 0.013], el: 0.45 };
 function applyPose(u, A, B, k) {
   k = k * k * (3 - 2 * k);
   const cur = { ty: 0, ar: [u.armR.rotation.x, 0, 0], er: 0.7, al: [u.armL.rotation.x, 0, 0] };
@@ -3174,22 +3202,37 @@ function applyPose(u, A, B, k) {
   u.elbows[1].rotation.x = lp(a.er, b.er, k);
   u.armL.rotation.set(lp(a.al[0], b.al[0], k), 0, lp(a.al[2], b.al[2], k));
 }
+const HOLD_OFF = 0.3;
+const HOLD_DN = 0.15;
+const THR_OFF = 0.42;
+const THR_DN = 0.03;
+const TH = [
+  { ty: -0.1, ar: [-0.5, 0, 0], er: 1.1, al: [0.2, 0, -0.3] },
+  { ty: 0.55, ar: [0.35, 0, -0.85], er: 0.6, al: [0.3, 0, -0.7] },
+  { ty: -0.45, ar: [0.95, 0, -0.05], er: 0.95, al: [0.2, 0, -0.8] },
+  { ty: -0.6, ar: [1.05, 0, -0.3], er: 0.8, al: [0.1, 0, -0.9] }
+];
+const THR_REL = 0.28;
 function throwPose(u, tn) {
   if (u.thr < 0.6) {
     u.thr += tn;
     const t = u.thr;
-    if (t < 0.1) applyPose(u, null, TP.W, t / 0.1);
-    else if (t < 0.18) applyPose(u, TP.W, TP.R, (t - 0.1) / 0.08);
-    else if (t < 0.4) applyPose(u, TP.R, TP.F, (t - 0.18) / 0.22);
-    else if (t < 0.6) applyPose(u, TP.F, null, (t - 0.4) / 0.2);
+    if (t < 0.06) applyPose(u, null, TH[0], t / 0.06);
+    else if (t < 0.2) applyPose(u, TH[0], TH[1], (t - 0.06) / 0.14);
+    else if (t < 0.3) applyPose(u, TH[1], TH[2], (t - 0.2) / 0.1);
+    else if (t < 0.4) applyPose(u, TH[2], TH[3], (t - 0.3) / 0.1);
+    else if (t < 0.6) applyPose(u, TH[3], null, (t - 0.4) / 0.2);
     else { u.torso.rotation.y = 0; u.armR.rotation.z = 0; u.armL.rotation.z = 0; u.thr = 9; }
-  } else if (u.cat < 0.42) {
+  } else if (u.cat < 0.55) {
     u.cat += tn;
+    u.rch = 0;
     const t = u.cat;
-    if (t < 0.12) applyPose(u, null, TP.C, t / 0.12);
-    else if (t < 0.22) applyPose(u, TP.C, TP.C, 0);
-    else if (t < 0.42) applyPose(u, TP.C, null, (t - 0.22) / 0.2);
+    if (t < 0.1) applyPose(u, TP.C, TP.C, 0);
+    else if (t < 0.38) applyPose(u, TP.C, TP.CS, (t - 0.1) / 0.28);
+    else if (t < 0.55) applyPose(u, TP.CS, null, (t - 0.38) / 0.17);
     else { u.torso.rotation.y = 0; u.armR.rotation.z = 0; u.armL.rotation.z = 0; u.cat = 9; }
+  } else if (u.rch > 0.01) {
+    applyPose(u, null, TP.C, u.rch);
   }
 }
 const KN_W = [[0, 0.65], [0.52, 0.5], [1.05, 0.25], [1.57, 0.08], [2.1, 0.3], [3.14, 0.1], [3.9, 0.2], [4.71, 0.6], [5.5, 1.0], [6.283, 0.65]];
@@ -3203,6 +3246,137 @@ function kneeCurve(tab, th) {
     }
   }
   return tab[tab.length - 1][1];
+}
+
+const TRON = { ready: false, scene: null, em: new Map() };
+const TRON_H = 3.5 / 1.064;
+const TRON_F = new THREE.Quaternion(0, 1, 0, 0);
+const TRON_FI = TRON_F.clone().invert();
+function tronGray(tex) {
+  if (TRON.em.has(tex)) return TRON.em.get(tex);
+  const im = tex.image;
+  const cv = document.createElement('canvas');
+  cv.width = im.width; cv.height = im.height;
+  const cx = cv.getContext('2d');
+  cx.drawImage(im, 0, 0);
+  const d = cx.getImageData(0, 0, cv.width, cv.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4) { const v = Math.max(a[i], a[i + 1], a[i + 2]); a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255; }
+  cx.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.flipY = tex.flipY;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = tex.wrapS; t.wrapT = tex.wrapT;
+  t.channel = tex.channel;
+  TRON.em.set(tex, t);
+  return t;
+}
+new GLTFLoader().load('tron_character.glb', gltf => { TRON.scene = gltf.scene; TRON.ready = true; }, undefined, () => {});
+function tronAttach(rm, u) {
+  const inner = rm.children[0];
+  const sc = SkeletonUtils.clone(TRON.scene);
+  const holder = new THREE.Group();
+  holder.add(sc);
+  inner.add(holder);
+  holder.updateMatrixWorld(true);
+  const bones = [], byName = {};
+  sc.traverse(o => { if (o.isBone) { bones.push(o); byName[o.name.replace(/_\d+$/, '')] = o; } });
+  const restW = new Map(), restP = new Map(), pw = new Map();
+  const tq = new THREE.Quaternion(), hq = holder.getWorldQuaternion(new THREE.Quaternion()).invert();
+  for (const b of bones) {
+    b.getWorldQuaternion(tq);
+    restW.set(b, hq.clone().multiply(tq));
+    restP.set(b, b.position.clone());
+    if (!b.parent || !b.parent.isBone) { b.parent.getWorldQuaternion(tq); pw.set(b, hq.clone().multiply(tq)); }
+  }
+  holder.scale.setScalar(TRON_H);
+  holder.rotation.y = Math.PI;
+  holder.updateMatrixWorld(true);
+  const nm = n => byName[n.replace(/_\d+$/, '')];
+  const mats = [];
+  sc.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    o.frustumCulled = false;
+    o.material = o.material.clone();
+    const m = o.material;
+    if (m.emissiveMap) m.emissiveMap = tronGray(m.emissiveMap);
+    m.emissive.copy(u.glowM.color);
+    m.emissiveIntensity = 0.6;
+    mats.push(m);
+  });
+  const rh = {};
+  for (const sd of ['L', 'R']) {
+    const a = nm('jt_Shoulder_' + sd), e = nm('jt_Elbow_' + sd);
+    const v = new THREE.Vector3().subVectors(e.getWorldPosition(new THREE.Vector3()), a.getWorldPosition(new THREE.Vector3()));
+    holder.updateMatrixWorld(true);
+    const vm = v.clone().applyQuaternion(holder.getWorldQuaternion(new THREE.Quaternion()).invert()).divideScalar(1);
+    rh[sd] = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.atan2(vm.x, -vm.y));
+  }
+  const keep = new Set();
+  for (const o of [u.back, u.hand, u.baton, u.shield]) if (o) o.traverse(c => keep.add(c));
+  inner.traverse(c => { if ((c.isMesh || c.isLineSegments) && !keep.has(c) && !holder.children.includes(c)) { let p = c, inH = false; while (p) { if (p === holder) { inH = true; break; } p = p.parent; } if (!inH) c.visible = false; } });
+  let anc = null;
+  if (u.hand) {
+    anc = new THREE.Object3D();
+    nm('jt_Hand_R_08').add(anc);
+    anc.add(u.hand);
+    u.hand.scale.setScalar(1 / TRON_H);
+    u.hand.position.set(0, -0.03 / TRON_H, 0.22 / TRON_H);
+    u.hand.rotation.z = 0.35;
+    u.hand.rotation.x = -0.15;
+  }
+  u.tron = { bones, byName, restW, restP, pw, rh, mats, anc, holder, nm, d: new Map(), wn: new Map(), t1: new THREE.Quaternion(), t2: new THREE.Quaternion(), t3: new THREE.Quaternion(), v: new THREE.Vector3() };
+}
+function tronSync(u) {
+  const T = u.tron, nm = T.nm, d = T.d;
+  const cv = q => new THREE.Quaternion().copy(TRON_FI).multiply(q).multiply(TRON_F);
+  d.clear();
+  const P = cv(u.pelvis.quaternion), To = cv(u.torso.quaternion);
+  d.set(nm('jt_Cog_C_01'), P);
+  d.set(nm('jt_SpineLower_C_02'), P.clone().invert().multiply(To));
+  d.set(nm('jt_Head_C_052'), cv(u.head.quaternion));
+  d.set(nm('jt_Thigh_L_058'), cv(u.legL.quaternion));
+  d.set(nm('jt_Thigh_R_053'), cv(u.legR.quaternion));
+  d.set(nm('jt_Knee_L_059'), cv(u.kneeL.quaternion));
+  d.set(nm('jt_Knee_R_054'), cv(u.kneeR.quaternion));
+  const arms = { L: [u.armL, u.elbows[0]], R: [u.armR, u.elbows[1]] };
+  for (const sd of ['L', 'R']) {
+    const rh = T.rh[sd], rhi = rh.clone().invert();
+    d.set(nm('jt_Shoulder_' + sd), cv(arms[sd][0].quaternion).multiply(rh));
+    d.set(nm('jt_Elbow_' + sd), rhi.clone().multiply(cv(arms[sd][1].quaternion)).multiply(rh));
+  }
+  const dyP = (u.pelvis.position.y - u.pelY) / TRON_H, dyT = (u.torso.position.y - u.torY) / TRON_H - dyP;
+  const acc = new Map(), wn = T.wn;
+  const q1 = T.t1, q2 = T.t2, id = new THREE.Quaternion();
+  for (const b of T.bones) {
+    const pb = b.parent && b.parent.isBone ? b.parent : null;
+    const pa = pb ? acc.get(pb) : id;
+    const D = d.get(b);
+    const a = D ? pa.clone().multiply(D) : pa;
+    acc.set(b, a);
+    const wnew = a.clone().multiply(T.restW.get(b));
+    wn.set(b, wnew);
+    const pwn = pb ? wn.get(pb) : T.pw.get(b);
+    q1.copy(pwn).invert();
+    b.quaternion.copy(q1).multiply(wnew);
+    const nmn = b.name;
+    if (nmn === 'jt_Cog_C_01' || nmn === 'jt_SpineLower_C_02') {
+      T.v.set(0, nmn === 'jt_Cog_C_01' ? dyP : dyT, 0).applyQuaternion(q1);
+      b.position.copy(T.restP.get(b)).add(T.v);
+    }
+  }
+  T.holder.updateMatrixWorld(true);
+  const col = u.glowM.color;
+  for (const m of T.mats) m.emissive.copy(col);
+  if (T.anc) {
+    const hb = nm('jt_Hand_R_08');
+    hb.getWorldQuaternion(q1).invert();
+    u.elbows[1].getWorldQuaternion(q2);
+    T.anc.quaternion.copy(q1).multiply(T.holder.getWorldQuaternion(T.t3));
+    T.anc.position.set(0, 0, 0);
+    u.hand.position.x = (u.cat < 0.55 ? HOLD_OFF : u.thr < THR_REL ? THR_OFF : 0) / TRON_H;
+    u.hand.rotation.z = (u.cat < 0.55 || u.thr < THR_REL) ? -0.35 : 0.35;
+    u.hand.position.y = (u.cat < 0.55 ? -0.03 - HOLD_DN : u.thr < THR_REL ? -0.03 - THR_DN : -0.03) / TRON_H;
+  }
 }
 function animateRunner(rm, q) {
   const u = rm.userData;
@@ -3235,6 +3409,11 @@ function animateRunner(rm, q) {
   if (u.lds !== -1 && u.lds === 0 && q.ds !== 0) { u.thr = 0; u.cat = 9; }
   else if (u.lds !== -1 && u.lds !== 0 && q.ds === 0) { u.cat = 0; u.thr = 9; }
   u.lds = q.ds;
+  {
+    const ddx = q.dx - q.x, ddz = q.dz - q.z;
+    const tg = (q.ds !== 0 && u.thr >= 0.6 && u.cat >= 0.55 && Math.hypot(ddx, ddz) < 2.3) ? 1 : 0;
+    u.rch = (u.rch || 0) + (tg - (u.rch || 0)) * Math.min(1, tn * 14);
+  }
   throwPose(u, tn);
   const ctg = q.crouch ? 1 : 0, atg = (q.y || 0) - groundY(q.x, q.z) > 0.25 ? 1 : 0;
   u.crK += (ctg - u.crK) * Math.min(1, tn * 12);
@@ -3247,6 +3426,19 @@ function animateRunner(rm, q) {
     u.kneeR.rotation.x = lp(lp(u.kneeR.rotation.x, -1.35, ck), -0.5, ak);
     u.torso.rotation.x = -0.3 * ck - lean * (1 - ck);
   } else u.torso.rotation.x = -lean;
+  {
+    const fh = (q.y || 0) - groundY(q.x, q.z);
+    if (fh < 0.25) u.fh = 0; else u.fh = Math.max(u.fh || 0, fh);
+    const ft = u.fh > 2 && q.ds === 0 && !q.blk ? Math.min(1, Math.max(0, (fh - 0.2) / 0.9)) : 0;
+    u.fallK = (u.fallK || 0) + (ft - (u.fallK || 0)) * Math.min(1, tn * 16);
+    const fk = u.fallK;
+    if (fk > 0.01) {
+      u.armR.rotation.set(lp(u.armR.rotation.x, 2.9, fk), 0, lp(u.armR.rotation.z, 0.3, fk));
+      u.armL.rotation.set(lp(u.armL.rotation.x, 2.9, fk), 0, lp(u.armL.rotation.z, -0.3, fk));
+      u.elbows[1].rotation.x = lp(u.elbows[1].rotation.x, 0.15, fk);
+      u.elbows[0].rotation.x = lp(u.elbows[0].rotation.x, 0.15, fk);
+    }
+  }
   u.pelvis.position.y = u.pelY - 0.46 * u.crK - bob * (1 - u.crK);
   u.torso.position.y = u.torY - 0.46 * u.crK - bob * (1 - u.crK);
   const bt = q.blk && q.ds === 0 ? 1 : 0;
@@ -3266,7 +3458,7 @@ function animateRunner(rm, q) {
   u.shRing.visible = bk > 0.3;
   u.shield.scale.setScalar(1 + u.flash * 0.25);
   u.shRing.material.opacity = 0.35 + u.flash * 0.65;
-  u.hand.visible = (u.thr < 0.1 || u.cat < 0.22) && bk < 0.3;
+  u.hand.visible = (u.thr < THR_REL || u.cat < 0.5) && bk < 0.3;
   u.dnK += ((q.dn && q.alive !== false && q.ds === 0 && !q.crouch && !q.blk ? 1 : 0) - u.dnK) * Math.min(1, tn * 6);
   if (u.dnK < 0.01) { u.dnK = 0; u.dnT = 0; }
   else {
@@ -3276,19 +3468,21 @@ function animateRunner(rm, q) {
     const mix = (a, b, r) => a + (b - a) * r;
     const both = Math.min(rU, lU), lead = Math.sin(bt * Math.PI) > 0;
     const set = (o, a, b, c) => { o.rotation.x = lp(o.rotation.x, a, dk); o.rotation.y = lp(o.rotation.y, b, dk); o.rotation.z = lp(o.rotation.z, c, dk); };
-    u.pelvis.position.y = lp(u.pelvis.position.y, u.pelY - 0.2 * k, dk);
-    set(u.pelvis, u.pelvis.rotation.x, Math.sin(bt * Math.PI) * 0.25, sw * 0.1);
-    set(u.torso, 0.18 * k, -Math.sin(bt * Math.PI) * 0.2, -sw * 0.12);
-    set(u.head, 0.4 * k - 0.1, 0, sw * 0.15);
+    u.pelvis.position.y = lp(u.pelvis.position.y, u.pelY, dk);
+    set(u.pelvis, 0.08 * k, 0, sw * 0.2);
+    set(u.torso, 0.12 * k, -Math.sin(bt * Math.PI * 0.5) * 0.3, -Math.sin(bt * Math.PI * 0.25) * 0.12);
+    set(u.head, 0.2 * k - 0.1, Math.sin(bt * Math.PI * 0.5) * 0.15, Math.sin(bt * Math.PI * 0.25) * 0.12);
     set(u.armR, mix(0.3, 2.3, rU), 0, -(mix(-0.25, -0.15, rU) - both * (0.25 - sw * 0.5)));
     set(u.armL, mix(0.3, 2.3, lU), 0, -(mix(0.25, 0.15, lU) + both * (0.25 + sw * 0.5)));
     u.elbows[0].rotation.x = lp(u.elbows[0].rotation.x, mix(1.3, 0.9 - 0.35 * k, rU), dk);
     u.elbows[1].rotation.x = lp(u.elbows[1].rotation.x, mix(1.3, 0.9 - 0.35 * k, lU), dk);
-    set(u.legR, 0.3 * k + (lead ? 0.25 : 0), 0, 0.2);
-    set(u.legL, 0.3 * k + (lead ? 0 : 0.25), 0, -0.2);
-    u.kneeR.rotation.x = lp(u.kneeR.rotation.x, -(0.6 * k + (lead ? 0.5 : 0)), dk);
-    u.kneeL.rotation.x = lp(u.kneeL.rotation.x, -(0.6 * k + (lead ? 0 : 0.5)), dk);
+    set(u.legR, 0.05, 0, 0.1 - sw * 0.2);
+    set(u.legL, 0.05, 0, -0.1 - sw * 0.2);
+    u.kneeR.rotation.x = lp(u.kneeR.rotation.x, -0.08, dk);
+    u.kneeL.rotation.x = lp(u.kneeL.rotation.x, -0.08, dk);
   }
+  if (TRON.ready && !u.tron) tronAttach(rm, u);
+  if (u.tron) tronSync(u);
 }
 const TR_STR = 3.6, TR_R = 0.5, TR_P = 2 * TR_STR + 2 * PI * TR_R, TR_N = Math.round(TR_P / 0.3), TR_STEP = TR_P / TR_N;
 const trD = new THREE.Object3D();
@@ -6284,9 +6478,11 @@ function stepDisc(p, dt, t) {
   if (p.ds === 0) return;
   if (!p.alive || !p.foot) { resetDisc(p); return; }
   if (p.ds === 2) {
-    const dx = p.x - p.dx, dz = p.z - p.dz;
+    const cy = Math.cos(p.yaw), sy = Math.sin(p.yaw);
+    const tx = p.x + 0.35 * cy - 0.84 * sy, tz = p.z - 0.35 * sy - 0.84 * cy;
+    const dx = tx - p.dx, dz = tz - p.dz;
     const d = Math.hypot(dx, dz);
-    if (d < 1.6) { resetDisc(p); return; }
+    if (d < Math.max(0.35, C.DISC_RET * dt)) { resetDisc(p); return; }
     p.dvx = dx / d; p.dvz = dz / d;
   }
   const sp = p.ds === 1 ? C.DISC_SPEED : C.DISC_RET;
@@ -6296,7 +6492,7 @@ function stepDisc(p, dt, t) {
   if (p.ds === 1) p.dy = Math.min(46, p.dy + p.dvy * dt);
   else {
     const hd = Math.max(0.5, Math.hypot(p.x - p.dx, p.z - p.dz));
-    p.dy += (1.1 + (p.y || 0) - p.dy) * Math.min(1, sp * dt / hd);
+    p.dy += ((p.foot ? 2.5 : 1.1) + (p.y || 0) - p.dy) * Math.min(1, sp * dt / hd);
   }
   if (p.ds === 1 && p.dy < 0.3) { p.ds = 2; emit(['spark', p.dx, p.dz, 0x00e5ff]); return; }
   const dob = p.ds === 1 ? obsHit(p.dx, p.dz, 0.4) : null;
@@ -8551,6 +8747,7 @@ function introRender(q, rm, bm, t) {
   rm.position.set(S[0] + f[0] * trav, gy + y, S[1] + f[1] * trav);
   rm.rotation.y = yaw;
   rm.scale.setScalar(msc);
+  if (u.tron) tronSync(u);
   rm.visible = t < 1.4;
   rm.updateMatrixWorld(true);
   const land = at(D + 0.1, 0.03);
@@ -8615,7 +8812,7 @@ function syncVisuals(dt, t) {
         if (!dr) { dr = buildRunner(q.color, C.FOOT_VIS); scene.add(dr); tanks.set(dkey2, dr); }
         const dgy = groundY(q.x, q.z);
         dr.visible = !(q.id === myId && hideSelf);
-        dr.position.set(q.x, dgy + 0.32, q.z);
+        dr.position.set(q.x - 1.3 * Math.sin(q.yaw), dgy + 0.32, q.z - 1.3 * Math.cos(q.yaw));
         animateRunner(dr, { id: q.id, x: q.x, z: q.z, yaw: q.yaw, y: dgy, ds: 0, bike: false, foot: true, alive: true, crouch: false, blk: false });
         dr.userData.baton.visible = false;
         dr.userData.back.visible = false;
@@ -8689,7 +8886,7 @@ function syncVisuals(dt, t) {
       rm.position.set(q.x, q.y || 0, q.z);
       rm.rotation.y = q.yaw;
       animateRunner(rm, q);
-      rm.userData.back.visible = q.ds === 0 && rm.userData.cat >= 0.22 && rm.userData.blkK < 0.3;
+      rm.userData.back.visible = q.ds === 0 && rm.userData.cat >= 0.5 && rm.userData.blkK < 0.3;
       rm.visible = !q.bike;
       if (rm.scale.x !== 1 && !introActive(q) && !outroActive(q)) rm.scale.setScalar(1);
       rm.userData.baton.visible = false;
@@ -8701,6 +8898,7 @@ function syncVisuals(dt, t) {
         bm.rotation.order = 'YXZ';
         bm.rotation.y = q.yaw;
         const bu = bm.userData;
+        { const rd = bm.userData.rider; if (rd && TRON.ready) { if (!rd.userData.tron) tronAttach(rd, rd.userData); tronSync(rd.userData); } }
         {
           const fw0 = fwd(q.yaw), rr0 = [Math.cos(q.yaw), -Math.sin(q.yaw)], D0 = 2.2;
           const gyc = groundY(q.x, q.z);
@@ -8747,15 +8945,15 @@ function syncVisuals(dt, t) {
         const dkey = 'd' + q.id;
         seen.add(dkey);
         let dm = tanks.get(dkey);
-        if (!dm) { dm = makeDisc(q.color, 0.9); dm.position.set(q.dx, 1.1, q.dz); scene.add(dm); tanks.set(dkey, dm); }
+        if (!dm) { dm = makeDisc(q.color, 0.3 * C.FOOT_VIS); dm.position.set(q.dx, 1.1, q.dz); scene.add(dm); tanks.set(dkey, dm); }
         const kk = Math.min(1, dt * 25);
         dm.position.x += (q.dx - dm.position.x) * kk;
         dm.position.z += (q.dz - dm.position.z) * kk;
         dm.position.y += (q.dy - dm.position.y) * kk;
         dm.rotation.y += dt * 20;
         const rmm = tanks.get('r' + q.id);
-        dm.visible = !(rmm && rmm.userData.thr < 0.1);
-        dm.scale.setScalar(0.4 * (1 - 0.65 * Math.min(1, Math.hypot(dm.position.x - q.x, dm.position.z - q.z) / 95)));
+        dm.visible = !(rmm && rmm.userData.thr < THR_REL);
+        dm.scale.setScalar(0.76);
       }
     } else {
       const riders = [];
