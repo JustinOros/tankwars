@@ -3514,7 +3514,7 @@ function animateRunner(rm, q) {
   u.shRing.material.opacity = 0.35 + u.flash * 0.65;
   u.hand.visible = (u.thr < THR_REL || u.cat < 0.5) && bk < 0.3;
   u.dnK += ((q.dn && q.alive !== false && q.ds === 0 && !q.crouch && !q.blk ? 1 : 0) - u.dnK) * Math.min(1, tn * 6);
-  if (u.dnK < 0.01) { u.dnK = 0; u.dnT = 0; }
+  if (u.dnK < 0.01) { u.dnK = 0; if (!q.dnPend) u.dnT = 0; }
   else {
     u.dnT += tn;
     const dk = u.dnK, bt = u.dnT / 0.5, k = Math.pow(Math.abs(Math.cos(Math.PI * bt)), 3), sw = Math.sin(bt * Math.PI / 2);
@@ -8105,6 +8105,7 @@ function playEmote(i) {
   if (!canDance() || i < 0 || i >= EMOTES.length) return;
   lastEmote = i;
   store.set('tw_emote', String(i));
+  p.dnPend = false;
   p.dn = true;
   p.dd = i;
   p.dnLeft = emoteSecs(EMOTES[i]);
@@ -8180,6 +8181,7 @@ function emoteClose(play) {
 }
 function stopDance() {
   const p = me();
+  if (p) p.dnPend = false;
   if (p && p.dn) p.dn = false;
 }
 function requestHorn() {
@@ -8506,11 +8508,16 @@ function localUpdate(dt, t) {
   p.blk = !!(onFoot && !p.fair && p.ds === 0 && (input.rmb || input.blk || pad.block));
   p.crouch = !!(onFoot && !p.fair && (keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight') || pad.crouch));
   if (onFoot && !p.fair && !p.crouch && (keys.has('Space') || pad.jump) && t - (p.jT || 0) > 0.3) {
+    if (p.dn && !p.dnPend) { p.dnPend = true; p.dnResDd = p.dd; p.dnResLeft = p.dnLeft; }
     p.fair = true; p.vy = 6.3; p.jT = t; p.y = (p.y || 0) + 0.02;
     Aud.tone(320, 0.07, 'sine', 0.09, 560);
   }
   if (p.dn && p.dnLeft > 0) { p.dnLeft -= dt; if (p.dnLeft <= 0) p.dn = false; }
   if (p.dn && (!onFoot || p.fair || p.blk || p.ds !== 0 || input.mouse || input.fire || pad.fire)) p.dn = false;
+  if (p.dnPend) {
+    if (!onFoot || p.blk || p.crouch || p.ds !== 0 || input.mouse || input.fire || pad.fire || !p.alive) p.dnPend = false;
+    else if (!p.fair && !p.air) { p.dn = true; p.dd = p.dnResDd; p.dnLeft = p.dnResLeft; p.dnPend = false; }
+  }
   const bikeOn = p.bike && p.alive && p.ride < 0 && bikeMounted(p) && !introActive(p);
   const jd = !!(keys.has('Space') || pad.jump);
   p.jmpHold = bikeOn && jd;
