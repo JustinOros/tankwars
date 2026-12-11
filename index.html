@@ -8544,7 +8544,7 @@ function localUpdate(dt, t) {
     if (p.jHeld && !p.air) {
       if (jd) { if (!p.whOn && t - p.jPress >= 0.18 && (p.wsp || 0) > 2) p.whOn = true; else if (p.whOn && (p.wsp || 0) < 0.6) { p.whOn = false; p.jHeld = false; } }
       else {
-        if (!p.whOn) {
+        if (!p.whOn && (p.wsp || 0) > 2) {
           p.air = true; p.hop = true; p.vy = 17 + Math.min(1.2 * Math.max(p.pgv || 0, p.gvy || 0, 0), 8); p.jT = t; p.gvy = 0; p.pgv = 0; p.onBox = false; p.y = (p.y || 0) + 0.02;
           Aud.tone(260, 0.09, 'sine', 0.1, 520);
         }
