@@ -8099,7 +8099,7 @@ function canDance() {
 const EMOTES = [{ name: 'DANCE 1', mode: 'forever' }, { name: 'DANCE 2', mode: 'forever' }, { name: 'DANCE 3', mode: 'forever' }, { name: 'DANCE 4', mode: 'forever' }, { name: 'DANCE 5', mode: 'forever' }, { name: 'DANCE 6', mode: 'forever' }];
 const emoteSecs = e => e.mode === 'timed' ? e.secs : e.mode === 'once' ? e.len : 0;
 const emote = { open: false, src: '', cx: 0, cy: 0, sel: -1, el: null };
-let lastEmote = Math.min(EMOTES.length - 1, Math.max(0, parseInt(store.get('tw_emote', '0'), 10) || 0));
+let lastEmote = Math.min(EMOTES.length - 1, Math.max(0, parseInt(store.get('tw_emote', '2'), 10) || 0));
 function playEmote(i) {
   const p = me();
   if (!canDance() || i < 0 || i >= EMOTES.length) return;
@@ -8168,8 +8168,8 @@ function emoteOpen(src) {
   emote.src = src;
   emote.cx = 0; emote.cy = 0;
   emote.sel = lastEmote;
-  emote.h1.textContent = src === 'pad' ? 'Release D-pad Down to play' : 'Release B to play';
-  emote.h2.textContent = src === 'pad' ? 'D-pad Up replays your last emote' : 'R replays your last emote';
+  emote.h1.textContent = src === 'pad' ? 'Release D-pad Down to play' : src === 'keyR' ? 'Release R to play' : 'Release B to play';
+  emote.h2.textContent = src === 'pad' ? 'D-pad Up replays your last emote' : 'Tap R replays your last emote';
   emote.el.style.display = 'block';
   emoteDraw();
 }
@@ -8257,7 +8257,7 @@ addEventListener('keydown', e => {
   padMode = false;
   keys.add(e.code);
   const danceKey = e.code === 'KeyB' && canDance();
-  if (e.code === 'KeyR') { if (!e.repeat) playEmote(lastEmote); }
+  if (e.code === 'KeyR') { if (!e.repeat) { rOpened = false; clearTimeout(rTimer); rTimer = setTimeout(() => { if (keys.has('KeyR') && canDance() && !emote.open) { emoteOpen('keyR'); rOpened = emote.open; } }, 220); } }
   else if (danceKey) { if (!e.repeat) emoteOpen('key'); }
   if (e.code === 'F7' || e.code === 'F8' || e.code === 'F9') { e.preventDefault(); if (!e.repeat) { e.code === 'F7' ? ytBack() : e.code === 'F8' ? ytToggle() : ytSkip(); } return; }
   if (e.code === 'F5' && mode === 'game') { e.preventDefault(); if (!e.repeat) toggleBikeView(); }
@@ -8271,7 +8271,17 @@ addEventListener('keydown', e => {
   if (e.code === 'Enter') { requestJoinNow(); return; }
   if (e.code !== 'Tab' && !e.repeat) requestRespawn();
 });
-addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyB' && emote.open && emote.src === 'key') emoteClose(true); });
+let rTimer = 0, rOpened = false;
+addEventListener('keyup', e => {
+  keys.delete(e.code);
+  if (e.code === 'KeyB' && emote.open && emote.src === 'key') emoteClose(true);
+  if (e.code === 'KeyR') {
+    clearTimeout(rTimer);
+    if (emote.open && emote.src === 'keyR') emoteClose(true);
+    else if (!rOpened) playEmote(lastEmote);
+    rOpened = false;
+  }
+});
 addEventListener('blur', () => { emoteClose(false); keys.clear(); input.mouse = false; input.rmb = false; });
 addEventListener('contextmenu', e => { if (mode === 'game') e.preventDefault(); });
 let lockAt = 0;
