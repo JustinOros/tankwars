@@ -8267,7 +8267,6 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyH' && !e.repeat) requestHorn();
   if (e.code === 'KeyU') { openShop(); return; }
   if (e.code === 'KeyM') Aud.toggleMute();
-  if (e.code === 'KeyB' && !danceKey) { bloomOn = !bloomOn; store.set('tw_bloom', bloomOn ? '1' : '0'); }
   if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
   if (e.code === 'Enter') { requestJoinNow(); return; }
   if (e.code !== 'Tab' && !e.repeat) requestRespawn();
