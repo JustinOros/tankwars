@@ -6526,6 +6526,7 @@ function rearOf(p) { const f = fwd(p.yaw); return [p.x - f[0] * 1.0, p.z - f[1] 
 function startBike(p, t) {
   if (!p.alive || !p.foot || p.ride >= 0 || p.bike || p.bikeLost) return false;
   p.bike = true; p.wallOn = false; p.wallGap = true;
+  p.blx = undefined; p.bmvSince = undefined; p.bmvT = 0;
   p.bkStart = t; p.hitImm = Math.max(p.hitImm || 0, t + 1.1);
   const bf = fwd(p.yaw);
   let bd = 5.5;
@@ -7921,7 +7922,11 @@ function hostStep(dt, t) {
     if (p.bike) {
       if (!p.alive || !p.foot || p.ride >= 0) endBike(p, t, false, p.alive);
       else {
-        p.wallOn = t - (p.bkStart || 0) > 1.05;
+        const bmv = p.blx === undefined ? 0 : Math.hypot(p.x - p.blx, p.z - p.blz);
+        p.blx = p.x; p.blz = p.z;
+        if (bmv > 0.02) { p.bmvT = t; if (p.bmvSince === undefined) p.bmvSince = t; }
+        else if (t - (p.bmvT || 0) > 0.3) p.bmvSince = undefined;
+        p.wallOn = t - (p.bkStart || 0) > 1.05 && p.bmvSince !== undefined && t - p.bmvSince > 2;
         if (p.wallOn) {
           const r = rearOf(p), l = p.bw[p.bw.length - 1];
           if (!l || p.wallGap || Math.hypot(r[0] - l.x, r[1] - l.z) >= C.WALL_GAP) {
