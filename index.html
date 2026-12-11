@@ -3566,8 +3566,8 @@ function animateRunner(rm, q) {
       set(u.pelvis, 0, -0.3 * c1, 0);
       set(u.torso, 0, 0.35 * c1, 0.12 * s1);
       set(u.head, 0, 0, 0);
-      set(u.armL, 1.5 + 1.2 * s1, 0, 0.35);
-      set(u.armR, 1.5 - 1.2 * s1, 0, -0.35);
+      set(u.armL, 1.5 + 1.2 * s1, 0, -0.4);
+      set(u.armR, 1.5 - 1.2 * s1, 0, 0.4);
       u.elbows[0].rotation.x = lp(u.elbows[0].rotation.x, 0.7 - 0.4 * s1, dk);
       u.elbows[1].rotation.x = lp(u.elbows[1].rotation.x, 0.7 + 0.4 * s1, dk);
       set(u.legL, -0.1 - 0.9 * a1, 0, 0);
