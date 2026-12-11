@@ -6276,7 +6276,8 @@ function selfRevive(p, t) {
   p.bank -= SELF_REV;
   p.down = false; p.rvp = 0; p.respawnAt = t; p.rem = 0;
   revive(p);
-  p.hitImm = t + 3;
+  p.hitImm = t + 10;
+  p.ghostUntil = t + 10;
 }
 function joinNow(p) {
   if (!p || !p.spec || p.alive) return;
@@ -7245,7 +7246,7 @@ function updateHound(e, T, dt, best, bd, tnow) {
 }
 const bikeAir = p => p.bike && (p.y || 0) - groundY(p.x, p.z) > 0.4;
 function updateEnemies(dt) {
-  const al = [...V.players.values()].filter(p => p.alive && !bikeAir(p) && !p.dn && !p.dnImm);
+  const al = [...V.players.values()].filter(p => p.alive && !bikeAir(p) && !p.dn && !p.dnImm && !(p.ghostUntil > now()));
   const last = V.enemies.size === 1;
   G.peak = Math.max(G.peak || 0, V.enemies.size);
   if (last && !G.lastNit && G.peak > 1) {
