@@ -5615,6 +5615,7 @@ function onHostMsg(c, m) {
       p.crouch = !!(kb & 2) && p.foot && !p.bike;
       p.dn = !!(kb & 4) && p.foot && !p.bike && !p.blk && !p.crouch;
       p.dd = (kb >> 3) & 7;
+      p.dnImm = !!(kb & 64) && p.foot && !p.bike;
     }
   } else if (m.t === 'fire') {
     if (isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) { p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP); }
@@ -7244,7 +7245,7 @@ function updateHound(e, T, dt, best, bd, tnow) {
 }
 const bikeAir = p => p.bike && (p.y || 0) - groundY(p.x, p.z) > 0.4;
 function updateEnemies(dt) {
-  const al = [...V.players.values()].filter(p => p.alive && !bikeAir(p) && !p.dn);
+  const al = [...V.players.values()].filter(p => p.alive && !bikeAir(p) && !p.dn && !p.dnImm);
   const last = V.enemies.size === 1;
   G.peak = Math.max(G.peak || 0, V.enemies.size);
   if (last && !G.lastNit && G.peak > 1) {
@@ -7430,6 +7431,7 @@ function loseTank(p, t, et) {
   emit(['swap', p.id, p.px, p.pz]);
 }
 function hitPlayer(p, dmg, t, et) {
+  if (p.dnImm && p.alive) return;
   if (p.dn) return;
   if (p.shieldHp > 0 && !p.foot && !p.bike) {
     emit(['shield', p.id, p.x, p.z]);
@@ -8533,6 +8535,7 @@ function localUpdate(dt, t) {
     if (!onFoot || p.blk || p.crouch || p.ds !== 0 || input.mouse || input.fire || pad.fire || !p.alive) p.dnPend = false;
     else if (!p.fair && !p.air) { p.dn = true; p.dd = p.dnResDd; p.dnLeft = p.dnResLeft; p.dnPend = false; }
   }
+  p.dnImm = !!(p.dnPend && p.fair);
   const bikeOn = p.bike && p.alive && p.ride < 0 && bikeMounted(p) && !introActive(p);
   const jd = !!(keys.has('Space') || pad.jump);
   p.jmpHold = bikeOn && jd;
@@ -10685,7 +10688,7 @@ function frame() {
     const p = me();
     if (sendAcc >= 1 / C.ST_HZ && conn && conn.open && p && p.alive) {
       sendAcc = 0;
-      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), fp: p.fp === undefined ? undefined : r2(p.fp), b: p.boost ? 1 : 0, w: p.wallOn ? 1 : 0, y: r2(p.y || 0), bp: r2(p.bp || 0), k: (p.blk ? 1 : 0) | (p.crouch ? 2 : 0) | (p.dn ? 4 : 0) | (p.dn ? (p.dd | 0) << 3 : 0), q: ++stSq });
+      conn.send({ t: 'st', x: r2(p.x), z: r2(p.z), yaw: r2(p.yaw), pitch: r2(p.pitch), fp: p.fp === undefined ? undefined : r2(p.fp), b: p.boost ? 1 : 0, w: p.wallOn ? 1 : 0, y: r2(p.y || 0), bp: r2(p.bp || 0), k: (p.blk ? 1 : 0) | (p.crouch ? 2 : 0) | (p.dn ? 4 : 0) | (p.dn ? (p.dd | 0) << 3 : 0) | (p.dnPend && p.fair ? 64 : 0), q: ++stSq });
     }
   }
   syncVisuals(dt, t);
