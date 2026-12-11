@@ -3402,6 +3402,17 @@ function tronSync(u) {
     u.hand.position.y = (u.cat < 0.55 ? -0.03 - HOLD_DN : u.thr < THR_REL ? -0.03 - THR_DN : -0.03) / TRON_H;
   }
 }
+const ROB_H = 1.5708;
+const ROB_P = [
+  { aR: [0, ROB_H, 0, ROB_H], aL: [0, -ROB_H, 0, -ROB_H], ty: 0, hy: -0.6, hp: 0 },
+  { aR: [0, ROB_H, 0, ROB_H], aL: [0, -0.05, ROB_H, 0], ty: 0.4, hy: 0.6, hp: 0 },
+  { aR: [ROB_H, 0, ROB_H, 0], aL: [ROB_H, 0, ROB_H, 0], ty: 0, hy: 0, hp: 0.1 },
+  { aR: [0, ROB_H, 0, 0], aL: [0, -0.05, 0.05, 0], ty: 0, hy: -0.6, hp: 0.2 },
+  { aR: [0, 0.05, ROB_H, 0], aL: [0, -ROB_H, 0, -ROB_H], ty: -0.4, hy: 0.6, hp: 0 },
+  { aR: [0, ROB_H, 0, 0], aL: [0, -ROB_H, 0, 0], ty: 0, hy: 0, hp: 0 },
+  { aR: [ROB_H, 0, 0, 0], aL: [ROB_H, 0, 0, 0], ty: 0, hy: 0, hp: 0.35 },
+  { aR: [0, 0.08, 0.05, 0], aL: [0, -0.08, 0.05, 0], ty: 0, hy: 0, hp: 0 }
+];
 const MAC_CNT = 0.56;
 const MAC_P = {
   rest: [0.08, 0, 0.12, 0.12, 0],
@@ -3511,7 +3522,25 @@ function animateRunner(rm, q) {
     const mix = (a, b, r) => a + (b - a) * r;
     const both = Math.min(rU, lU), lead = Math.sin(bt * Math.PI) > 0;
     const set = (o, a, b, c) => { o.rotation.x = lp(o.rotation.x, a, dk); o.rotation.y = lp(o.rotation.y, b, dk); o.rotation.z = lp(o.rotation.z, c, dk); };
-    if (q.dd === 4) {
+    if (q.dd === 5) {
+      const rt = (u.dnT % 3.2) / 0.4, rc = Math.floor(rt) % 8, rf = rt - Math.floor(rt), re = Math.min(1, rf / 0.15), rs = re * re * (3 - 2 * re);
+      const RA = ROB_P[(rc + 7) % 8], RB = ROB_P[rc];
+      const rm2 = (x, y) => x + (y - x) * rs;
+      const rv = (k) => RA[k].map ? RA[k].map((x, i) => rm2(x, RB[k][i])) : rm2(RA[k], RB[k]);
+      const rR = rv('aR'), rL = rv('aL');
+      u.pelvis.position.y = lp(u.pelvis.position.y, u.pelY, dk);
+      set(u.pelvis, 0, 0, 0);
+      set(u.torso, 0, rv('ty'), 0);
+      set(u.head, rv('hp'), rv('hy'), 0);
+      set(u.armR, rR[0], 0, rR[1]);
+      set(u.armL, rL[0], 0, rL[1]);
+      set(u.elbows[1], rR[2], 0, rR[3]);
+      set(u.elbows[0], rL[2], 0, rL[3]);
+      set(u.legL, 0.02, 0, -0.06);
+      set(u.legR, 0.02, 0, 0.06);
+      u.kneeL.rotation.x = lp(u.kneeL.rotation.x, -0.05, dk);
+      u.kneeR.rotation.x = lp(u.kneeR.rotation.x, -0.05, dk);
+    } else if (q.dd === 4) {
       const w5 = u.dnT * PI * 5, s5 = 0.5 + 0.5 * Math.sin(w5);
       const ta = 0.55, tk = 0.8 + 0.5 * s5, tb = ta - tk;
       const tf = 0.8 * Math.sin(ta) + 0.84 * Math.sin(tb), ty = 0.8 * Math.cos(ta) + 0.84 * Math.cos(tb);
@@ -3590,6 +3619,7 @@ function animateRunner(rm, q) {
     }
   }
   if (q.dd !== 4 || u.dnK < 0.01) u.pelvis.position.z = lp(u.pelvis.position.z, 0, 0.5);
+  if (q.dd !== 5 || u.dnK < 0.01) { u.elbows[0].rotation.z = 0; u.elbows[1].rotation.z = 0; }
   if (q.dd !== 3 || u.dnK < 0.01) { u.palmR = 0; u.palmL = 0; }
   u.fist = q.dd === 2 && u.dnK > 0.5;
   if (TRON.ready && !u.tron) tronAttach(rm, u);
@@ -8066,7 +8096,7 @@ function canDance() {
   if (mode !== 'game' || paused || settingsOpen || shopOpen || lastPause || !p || !p.alive || p.spec) return false;
   return !!p.dn || (p.foot && !p.bike && p.ride < 0 && !p.fair && !p.blk && !p.crouch && p.ds === 0);
 }
-const EMOTES = [{ name: 'DANCE 1', mode: 'forever' }, { name: 'DANCE 2', mode: 'forever' }, { name: 'DANCE 3', mode: 'forever' }, { name: 'DANCE 4', mode: 'forever' }, { name: 'DANCE 5', mode: 'forever' }];
+const EMOTES = [{ name: 'DANCE 1', mode: 'forever' }, { name: 'DANCE 2', mode: 'forever' }, { name: 'DANCE 3', mode: 'forever' }, { name: 'DANCE 4', mode: 'forever' }, { name: 'DANCE 5', mode: 'forever' }, { name: 'DANCE 6', mode: 'forever' }];
 const emoteSecs = e => e.mode === 'timed' ? e.secs : e.mode === 'once' ? e.len : 0;
 const emote = { open: false, src: '', cx: 0, cy: 0, sel: -1, el: null };
 let lastEmote = Math.min(EMOTES.length - 1, Math.max(0, parseInt(store.get('tw_emote', '0'), 10) || 0));
