@@ -10756,7 +10756,7 @@ let ytHold = false, ytArmed = false, ytBuf = false;
 function ytLive() { return !!(settings.yt && ytReady && !isTouch && !ytHold); }
 function ytVol() { if (ytP && ytReady) { try { ytP.setVolume(settings.music); } catch (e) {} } }
 function ytShow() { const on = !!(settings.yt && !isTouch && mode === 'game'); $('ytBox').classList.toggle('on', on); document.body.classList.toggle('ytOn', on); }
-const YT_SKIP = 6;
+const YT_SKIPS = [6, 9];
 const YT_START = { 0: 8, 17: 113 };
 let ytS = null, ytSRdy = false, ytPrepIdx = -1, ytPrepOk = false, ytPrepBad = -1, ytPrepStart = 0;
 function ytMake(div, auto, onRdy) {
@@ -10788,7 +10788,7 @@ function ytNextIdx() {
   const l = ytP.getPlaylist();
   if (!l || !l.length) return -1;
   let nx = (ytP.getPlaylistIndex() + 1) % l.length;
-  if (nx === YT_SKIP) nx = (nx + 1) % l.length;
+  for (let g = 0; g < l.length && YT_SKIPS.includes(nx); g++) nx = (nx + 1) % l.length;
   return nx;
 }
 function ytPrep() {
@@ -10825,7 +10825,7 @@ function ytAdvance() {
 let ytSeeked = false;
 function ytSeek(e) {
   try {
-    if (ytP.getPlaylistIndex() === YT_SKIP && (e.data === 1 || e.data === 3)) { ytP.nextVideo(); return; }
+    if (YT_SKIPS.includes(ytP.getPlaylistIndex()) && (e.data === 1 || e.data === 3)) { ytP.nextVideo(); return; }
     if (e.data !== 1) return;
     const st = YT_START[ytP.getPlaylistIndex()];
     if (!st) { ytSeeked = false; return; }
@@ -10885,7 +10885,7 @@ function ytTick() {
   }
 }
 setInterval(ytTick, 500);
-function ytBack() { if (ytP && ytReady) { try { ytP.getPlaylistIndex() === YT_SKIP + 1 ? ytP.playVideoAt(YT_SKIP - 1) : ytP.previousVideo(); } catch (e) {} } }
+function ytBack() { if (ytP && ytReady) { try { const i = ytP.getPlaylistIndex(); let pv = i - 1; while (pv >= 0 && YT_SKIPS.includes(pv)) pv--; if (pv !== i - 1 && pv >= 0) ytP.playVideoAt(pv); else ytP.previousVideo(); } catch (e) {} } }
 function ytSkip() { ytAdvance(); }
 function ytToggle() { if (ytP && ytReady) { try { ytP.getPlayerState() === 1 ? ytP.pauseVideo() : ytP.playVideo(); } catch (e) {} } }
 $('ytPrev').onclick = ytBack;
