@@ -5634,7 +5634,7 @@ function onHostMsg(c, m) {
       p.crouch = !!(kb & 2) && p.foot && !p.bike;
       p.dn = !!(kb & 4) && p.foot && !p.bike && !p.blk && !p.crouch;
       p.dd = (kb >> 3) & 7;
-      p.dnImm = !!(kb & 64) && p.foot && !p.bike;
+      p.dnImm = !!((kb & 64) || ((kb & 4) && (kb & 2))) && p.foot && !p.bike;
     }
   } else if (m.t === 'fire') {
     if (isFinite(m.x) && isFinite(m.z) && isFinite(m.yaw)) { p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.pitch = clamp(+m.pitch || 0, -C.PITCH_DN, C.PITCH_UP); }
