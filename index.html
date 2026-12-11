@@ -8531,12 +8531,13 @@ function localUpdate(dt, t) {
   const bikeOn = p.bike && p.alive && p.ride < 0 && bikeMounted(p) && !introActive(p);
   const jd = !!(keys.has('Space') || pad.jump);
   p.jmpHold = bikeOn && jd;
+  { const wv = dt > 0 && p.wlx !== undefined ? Math.hypot(p.x - p.wlx, p.z - p.wlz) / dt : 0; p.wsp = (p.wsp || 0) + (wv - (p.wsp || 0)) * Math.min(1, dt * 12); p.wlx = p.x; p.wlz = p.z; }
   if (!bikeOn) { p.bp = 0; p.jHeld = false; p.whOn = false; p.jArm = false; }
   else {
     if (!jd) p.jArm = true;
     if (!p.air && jd && p.jArm && !p.jHeld && t - (p.jT || 0) > 0.5) { p.jHeld = true; p.jArm = false; p.jPress = t; p.whOn = false; }
     if (p.jHeld && !p.air) {
-      if (jd) { if (!p.whOn && t - p.jPress >= 0.18) p.whOn = true; }
+      if (jd) { if (!p.whOn && t - p.jPress >= 0.18 && (p.wsp || 0) > 2) p.whOn = true; else if (p.whOn && (p.wsp || 0) < 0.6) { p.whOn = false; p.jHeld = false; } }
       else {
         if (!p.whOn) {
           p.air = true; p.hop = true; p.vy = 17 + Math.min(1.2 * Math.max(p.pgv || 0, p.gvy || 0, 0), 8); p.jT = t; p.gvy = 0; p.pgv = 0; p.onBox = false; p.y = (p.y || 0) + 0.02;
