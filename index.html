@@ -3440,7 +3440,8 @@ function animateRunner(rm, q) {
   if (tn > 0.001) u.spd += (mv / tn - u.spd) * 0.15;
   const rk = clamp((u.spd - 2.5) / 6.5, 0, 1);
   u.ph += mv * (2.8 + (1.15 - 2.8) * rk);
-  u.amp += ((mv > 0.01 ? 1 : 0) - u.amp) * 0.2;
+  const dnMv = !!(q.dn && q.alive !== false && q.ds === 0 && !q.crouch && !q.blk);
+  u.amp += ((mv > 0.01 && !dnMv ? 1 : 0) - u.amp) * 0.2;
   const am = u.amp, th = u.ph, th2 = u.ph + PI;
   const hipA = 0.42 + 0.33 * rk;
   const kn = (t) => 0.1 + (lp(kneeCurve(KN_W, t), kneeCurve(KN_R, t), rk) - 0.1) * am;
