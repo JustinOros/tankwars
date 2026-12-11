@@ -2818,6 +2818,25 @@ function discBuild(g, color, r) {
   w.add(src);
   g.add(w);
 }
+const discTrail = [];
+function discTrailSpawn(pos, color) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: getHaloTex(), color: new THREE.Color(color), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  sp.position.copy(pos);
+  sp.scale.setScalar(0.9);
+  sp.userData.life = 0.35;
+  scene.add(sp);
+  discTrail.push(sp);
+}
+function discTrailStep(dt) {
+  for (let i = discTrail.length - 1; i >= 0; i--) {
+    const sp = discTrail[i];
+    sp.userData.life -= dt;
+    const f = sp.userData.life / 0.35;
+    if (f <= 0) { scene.remove(sp); sp.material.dispose(); discTrail.splice(i, 1); continue; }
+    sp.material.opacity = 0.8 * f;
+    sp.scale.setScalar(0.9 * (0.4 + 0.6 * f));
+  }
+}
 function makeDisc(color, r) {
   const g = new THREE.Group();
   if (DISC.scene) discBuild(g, color, r);
@@ -9115,7 +9134,13 @@ function syncVisuals(dt, t) {
         const dkey = 'd' + q.id;
         seen.add(dkey);
         let dm = tanks.get(dkey);
-        if (!dm) { dm = makeDisc(q.color, 0.3 * C.FOOT_VIS); dm.position.set(q.dx, 1.1, q.dz); scene.add(dm); tanks.set(dkey, dm); }
+        if (!dm) {
+          dm = makeDisc(q.color, 0.3 * C.FOOT_VIS); dm.position.set(q.dx, 1.1, q.dz);
+          const hl = new THREE.Sprite(new THREE.SpriteMaterial({ map: getHaloTex(), color: new THREE.Color(q.color), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+          hl.scale.setScalar(0.95);
+          dm.add(hl);
+          scene.add(dm); tanks.set(dkey, dm);
+        }
         const kk = Math.min(1, dt * 25);
         dm.position.x += (q.dx - dm.position.x) * kk;
         dm.position.z += (q.dz - dm.position.z) * kk;
@@ -9123,7 +9148,8 @@ function syncVisuals(dt, t) {
         dm.rotation.y += dt * 20;
         const rmm = tanks.get('r' + q.id);
         dm.visible = !(rmm && rmm.userData.thr < THR_REL);
-        dm.scale.setScalar(0.76);
+        dm.scale.setScalar(1.8);
+        if (dm.visible) discTrailSpawn(dm.position, q.color);
       }
     } else {
       const riders = [];
@@ -9479,6 +9505,7 @@ function syncVisuals(dt, t) {
   }
   if (Aud.bikeNodes) for (const hk in Aud.bikeNodes) if (hk !== 'me' && !humSeen.has(hk)) Aud.bikeHum(false, 0, hk);
   introCleanup();
+  discTrailStep(dt);
   for (const [key, m] of [...tanks.entries()]) if (!seen.has(key)) { scene.remove(m); if (m.userData.trk) { m.userData.trk.cl.dispose(); m.userData.trk.rb.dispose(); for (const k of ['wSm', 'wHx', 'rSm', 'rHx']) m.userData.trk[k].dispose(); } tanks.delete(key); }
   for (const [id, lb] of [...labels.entries()]) if (!V.players.has(id)) { lb.remove(); if (lb._ar) lb._ar.remove(); labels.delete(id); }
   for (const [id, tr] of [...trails.entries()]) if (typeof id === 'string' ? !trSeen.has(id) : !V.players.has(id)) { scene.remove(tr.mesh); tr.geo.dispose(); trails.delete(id); }
