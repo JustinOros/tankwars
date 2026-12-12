@@ -8359,6 +8359,28 @@ function settingsPadStep(gp, pressed, res) {
     } else padHold = 0;
 }
 
+function clearPadUi() {
+  padUiStep.on = false;
+  document.querySelectorAll('.padsel').forEach(e => e.classList.remove('padsel'));
+}
+function padUiStep(list, key, pressed, res) {
+  let s = padUiStep.sel[key] | 0;
+  if (s >= list.length) s = list.length - 1;
+  if (s < 0) s = 0;
+  let d = 0;
+  if (pressed.includes(12)) d = -1; else if (pressed.includes(13)) d = 1;
+  const hy = Math.abs(res.move[1]) > 0.7 ? Math.sign(res.move[1]) : 0;
+  const t = performance.now();
+  if (hy) { if (t > padUiStep.hold) { d = hy; padUiStep.hold = t + 250; } } else padUiStep.hold = 0;
+  if (d) s = (s + d + list.length) % list.length;
+  padUiStep.sel[key] = s;
+  document.querySelectorAll('.padsel').forEach(e => e.classList.remove('padsel'));
+  list[s].classList.add('padsel');
+  if (d && list[s].scrollIntoView) list[s].scrollIntoView({ block: 'nearest' });
+  padUiStep.on = true;
+  return list[s];
+}
+padUiStep.sel = {}; padUiStep.hold = 0; padUiStep.on = false;
 function pollPad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   let gp = null;
@@ -8387,6 +8409,13 @@ function pollPad() {
     settingsPadStep(gp, pressed, res);
     return { move: [0, 0], aim: [0, 0], fire: false, run: false };
   }
+  if (shopOpen) {
+    const sl = [...document.querySelectorAll('#shopList button'), $('shopDone')];
+    const el = padUiStep(sl, 'shop', pressed, res);
+    if (pressed.includes(0)) el.click();
+    else if (pressed.includes(1) || pressed.includes(9)) closeShop();
+    return res;
+  }
   if (paused) {
     for (const i of pressed) {
       if (i === 12) pauseSel = (pauseSel + 2) % 3;
@@ -8401,7 +8430,18 @@ function pollPad() {
     } else pauseHold = 0;
     return res;
   }
-  for (const i of pressed) {
+  const dEl = $('dead');
+  const deadUi = !!(mp && !mp.alive && mode === 'game' && !V.inter && dEl && !dEl.classList.contains('hidden'));
+  let pr2 = pressed;
+  if (deadUi) {
+    const dl = ['joinNow', 'dRespawn', 'dSelf', 'dSpec', 'dShop', 'dLeave'].map(k => $(k)).filter(e => e && e.getClientRects().length > 0);
+    if (dl.length) {
+      const el = padUiStep(dl, 'dead', pressed, res);
+      if (pressed.includes(0)) el.click();
+      pr2 = pressed.filter(i => i !== 0 && i !== 12 && i !== 13);
+    }
+  } else if (padUiStep.on) clearPadUi();
+  for (const i of pr2) {
     if (i === 12) playEmote(lastEmote);
     else if (i === 9) {
       paused = true;
@@ -9997,7 +10037,7 @@ function updateHud(dt) {
     $('dShop').textContent = 'PERK SHOP';
     $('dShop').classList.toggle('dis', (p.bank || 0) < Math.min(...SHOP.map(x => x.cost)));
     $('dead').classList.toggle('watch', deadSpecOn && !p.spec);
-    $('deadHint').textContent = isTouch ? '' : 'Esc: free the mouse to click these buttons';
+    $('deadHint').textContent = isTouch ? '' : padMode ? 'D-pad: choose   A: select' : 'Esc: free the mouse to click these buttons';
     if (jv && !joinShown && document.pointerLockElement) document.exitPointerLock();
     joinShown = jv;
     if (!deadUnlocked) { deadUnlocked = true; if (!isTouch && !padMode && document.pointerLockElement) document.exitPointerLock(); }
