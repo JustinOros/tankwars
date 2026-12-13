@@ -7624,7 +7624,7 @@ function finishBoss(e) {
   emit(['boom', e.x, e.z, 0, e.sc]);
   emit(['dz', e.x, e.z, ETYPES[e.type].color, e.sc, 0]);
   emit(['bexp', e.id, e.x, e.z]);
-  for (let i = 0; i < 6; i++) dropPickup(e.x + rand(-7, 7), e.z + rand(-7, 7), i);
+  for (let i = 0; i < 7; i++) dropPickup(e.x + rand(-7, 7), e.z + rand(-7, 7), i);
   for (let i = 0; i < 3; i++) dropPickup(e.x + rand(-7, 7), e.z + rand(-7, 7));
 }
 function killEnemy(e, sp, t) {
