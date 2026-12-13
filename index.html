@@ -6061,6 +6061,11 @@ function joinLobby(code, auto) {
   peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
 }
 
+let lastSnAt = 0;
+setInterval(() => {
+  if (isHost || mode !== 'game' || document.hidden || !conn || !lastSnAt) return;
+  if (performance.now() - lastSnAt > 8000) { lastSnAt = 0; startReconnect('Connection stalled'); }
+}, 1000);
 function onClientMsg(m) {
   if (!m) return;
   if (m.t === 'pn') { const rt = performance.now() - m.ts; myPing = myPing ? myPing * 0.7 + rt * 0.3 : rt; return; }
@@ -6089,6 +6094,7 @@ function onClientMsg(m) {
     for (const d of (m.vd || [])) vApply(d[0], d[1], false);
     enterGame();
   } else if (m.t === 's') {
+    lastSnAt = performance.now();
     if (mode === 'game') applySnap(m);
   }
 }
