@@ -9957,7 +9957,7 @@ function syncVisuals(dt, t) {
   const fbm = tanks.get('k' + cp.id);
   if (fpMesh && fpMesh !== fbm && fpMesh.userData.rider) { fpMesh.userData.rider.visible = true; fpMesh = null; }
   if (fbm && fbm.userData.rider) { fbm.userData.rider.visible = !fpOn; if (fpOn) fpMesh = fbm; }
-  const spdK = cp.id === myId && !fpOn ? clamp(((cp.wsp || 0) - 11) / 9, 0, 1) : 0;
+  const spdK = cp.id === myId && !fpOn && cp.boost ? clamp(((cp.wsp || 0) - 11) / 9, 0, 1) : 0;
   speedLines(spdK);
   const fovT = fpOn ? (cp.boost ? 98 : 85) : 60 + 12 * spdK;
   camFov += (fovT - camFov) * Math.min(1, dt * 6);
