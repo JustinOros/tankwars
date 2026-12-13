@@ -7624,8 +7624,14 @@ function finishBoss(e) {
   emit(['boom', e.x, e.z, 0, e.sc]);
   emit(['dz', e.x, e.z, ETYPES[e.type].color, e.sc, 0]);
   emit(['bexp', e.id, e.x, e.z]);
-  for (let i = 0; i < 7; i++) dropPickup(e.x + rand(-7, 7), e.z + rand(-7, 7), i);
-  for (let i = 0; i < 3; i++) dropPickup(e.x + rand(-7, 7), e.z + rand(-7, 7));
+  const nDrop = 10, a0 = rand(0, 2 * PI);
+  for (let i = 0; i < nDrop; i++) {
+    const ang = a0 + i * 2 * PI / nDrop + rand(-0.15, 0.15);
+    let rr = rand(16, 30);
+    let dx = e.x + Math.cos(ang) * rr, dz = e.z + Math.sin(ang) * rr;
+    for (let k = 0; k < 10 && obsHit(dx, dz, 2.5); k++) { rr -= 3; dx = e.x + Math.cos(ang) * rr; dz = e.z + Math.sin(ang) * rr; }
+    dropPickup(dx, dz, i < 7 ? i : undefined);
+  }
 }
 function killEnemy(e, sp, t) {
   if (e.dying !== undefined) return;
