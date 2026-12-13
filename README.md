@@ -40,6 +40,7 @@ While dead you can also:
 | Space | Jump on foot, jump or hold to wheelie on the light-cycle |
 | C or Ctrl | Crouch on foot |
 | Right click | Flare |
+| E | EMP (tank only, 1 per wave): freezes every enemy for 30 seconds |
 | F | Get out of the tank and go on foot |
 | Q | Summon the light-cycle |
 | B (hold) or R (hold) | Open the emote wheel on foot |
@@ -66,6 +67,7 @@ Every menu, the death screen and the Perk Shop work with a controller alone.
 | LT | Block on foot, grenade as a gunner |
 | LB or L3 | Sprint |
 | B | Crouch on foot, flare |
+| D-pad left | EMP |
 | X | Go on foot |
 | Y | Summon the light-cycle |
 | D-pad down (hold) | Open the emote wheel, aim with the right stick, release to play |
