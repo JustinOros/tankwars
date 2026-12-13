@@ -6259,7 +6259,7 @@ function blocked(self, nx, nz) {
     return dn < Math.hypot(o.x - self.x, o.z - self.z);
   };
   for (const e of V.enemies.values()) if (chk(e)) return true;
-  for (const p of V.players.values()) if (p.alive && chk(p)) return true;
+  for (const p of V.players.values()) if (p.alive && !(p.bot && !self.bot) && chk(p)) return true;
   if (self.foot || self.bike) {
     if (boxHit(nx, nz, C.TANK_R * ss, self)) return true;
     const run = Math.hypot(nx - self.x, nz - self.z);
