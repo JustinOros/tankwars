@@ -1066,9 +1066,28 @@ const Aud = {
   cannon(v = 1) {
     if (!this.ctx || v <= 0.01) return;
     const r = 1 + (Math.random() - 0.5) * 0.06;
-    this.fxNoise(0.3, 1.1 * v, 'bandpass', 3000 * r, 400 * r, 4);
-    this.fx('sine', 900 * r, 150 * r, 0.3, 0.3 * v);
-    this.fx('sine', 70 * r, 40 * r, 0.3, 0.5 * v);
+    this.fx('sine', 120 * r, 34 * r, 0.45, 1.1 * v);
+    this.fx('sine', 60 * r, 28 * r, 0.6, 0.8 * v);
+    this.fxNoise(0.08, 1.2 * v, 'highpass', 2500 * r, 4000, 1);
+    this.fxNoise(0.3, 1.0 * v, 'bandpass', 2600 * r, 180 * r, 2.5);
+    this.fx('sawtooth', 2400 * r, 260 * r, 0.16, 0.3 * v);
+    for (const [d, g] of [[110, 0.3], [230, 0.17], [370, 0.08]]) setTimeout(() => {
+      if (!this.ctx) return;
+      this.fx('sine', 90 * r, 30 * r, 0.35, g * v);
+      this.fxNoise(0.25, g * 0.8 * v, 'lowpass', 1800, 300, 1);
+    }, d);
+  },
+  flyby(v = 1) {
+    if (!this.ctx || v <= 0.01) return;
+    this.fxNoise(0.7, 1.1 * v, 'bandpass', 300, 2600, 1.6);
+    this.fx('triangle', 1700, 520, 0.7, 0.3 * v);
+  },
+  impact(v = 1) {
+    if (!this.ctx || v <= 0.01) return;
+    this.fx('sine', 95, 26, 0.9, 0.95 * v);
+    this.fxNoise(0.1, 0.9 * v, 'highpass', 1800, 3500, 1);
+    this.fxNoise(0.7, 0.6 * v, 'bandpass', 2200, 300, 1.8);
+    setTimeout(() => { if (this.ctx) this.fxNoise(0.9, 0.35 * v, 'lowpass', 900, 200, 1); }, 50);
   },
   enemyShot(id, v = 1) {
     if (!this.ctx || v <= 0.01) return;
@@ -4110,6 +4129,72 @@ function makeTracer() {
   m.userData.tr = 1;
   return m;
 }
+const fx2 = [];
+const sprMatCache = new Map();
+function sprMat(c) { let m = sprMatCache.get(c); if (!m) { m = new THREE.SpriteMaterial({ map: getHaloTex(), color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); sprMatCache.set(c, m); } return m; }
+function addSpr(x, y, z, col, size, life, vx, vy, vz, grow, grav) {
+  const sp = new THREE.Sprite(sprMat(col).clone());
+  sp.position.set(x, y, z);
+  sp.scale.setScalar(size);
+  scene.add(sp);
+  fx2.push({ sp, t: 0, life, size, vx: vx || 0, vy: vy || 0, vz: vz || 0, grow: grow || 0, grav: grav || 0 });
+}
+function spawnMuzzle(x, y, z, yaw, col, k) {
+  const f = fwd(yaw);
+  addSpr(x, y, z, 0xffffff, 6.5 * k, 0.1, 0, 0, 0, 0, 0);
+  addSpr(x + f[0] * 1.2, y, z + f[1] * 1.2, col, 11 * k, 0.16, 0, 0, 0, 0, 0);
+  for (let i = 0; i < 12; i++) {
+    const a = rand(-0.28, 0.28), e = rand(-0.18, 0.18), sp = rand(25, 70);
+    const ff = fwd(yaw + a);
+    addSpr(x, y, z, i % 3 ? col : 0xffffff, rand(0.6, 1.3), rand(0.12, 0.28), ff[0] * sp, e * sp, ff[1] * sp, -1, 0);
+  }
+  for (let i = 0; i < 6; i++) {
+    const ff = fwd(yaw + rand(-0.5, 0.5));
+    addSpr(x + f[0] * 0.5, y, z + f[1] * 0.5, 0x6a6a70, rand(2, 3.5), rand(0.5, 0.8), ff[0] * rand(4, 12), rand(1, 3), ff[1] * rand(4, 12), 4, 0);
+  }
+}
+function spawnImpactFx(x, y, z, col, k) {
+  k = Math.min(1.5, Math.max(0.5, k || 1));
+  addSpr(x, y, z, 0xffffff, 26 * k, 0.14, 0, 0, 0, 0, 0);
+  addSpr(x, y, z, col, 44 * k, 0.32, 0, 0, 0, 30 * k, 0);
+  for (let i = 0; i < 22; i++) {
+    const a = rand(0, 2 * PI), sp = rand(14, 38);
+    addSpr(x, y, z, i % 3 ? col : 0xffffff, rand(0.7, 1.5), rand(0.3, 0.7), Math.cos(a) * sp, rand(6, 24), Math.sin(a) * sp, -0.8, 40);
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = rand(0, 2 * PI);
+    addSpr(x, y, z, 0x555560, rand(3, 5), rand(0.7, 1.1), Math.cos(a) * rand(2, 7), rand(2, 6), Math.sin(a) * rand(2, 7), 5, 0);
+  }
+}
+function updateFx2(dt) {
+  for (let i = fx2.length - 1; i >= 0; i--) {
+    const f = fx2[i];
+    f.t += dt;
+    const k = f.t / f.life;
+    if (k >= 1) { scene.remove(f.sp); f.sp.material.dispose(); fx2.splice(i, 1); continue; }
+    f.vy -= f.grav * dt;
+    f.sp.position.x += f.vx * dt; f.sp.position.y += f.vy * dt; f.sp.position.z += f.vz * dt;
+    f.sp.scale.setScalar(Math.max(0.05, f.size + f.grow * f.t * (f.size > 5 ? 1 : 1)));
+    f.sp.material.opacity = (1 - k) * (1 - k);
+  }
+}
+const shShellGeoC = new THREE.BoxGeometry(0.2, 0.2, 3.4);
+const shShellGeoG = new THREE.BoxGeometry(0.62, 0.62, 4.6);
+const shCoreM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+function makeShell(col) {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(shShellGeoC, shCoreM));
+  const gm = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
+  g.add(new THREE.Mesh(shShellGeoG, gm));
+  const sp = new THREE.Sprite(sprMat(col).clone());
+  sp.scale.setScalar(4.2);
+  g.add(sp);
+  g.rotation.order = 'YXZ';
+  g.userData.tr = 1;
+  g.userData.nt = 1;
+  g.userData.col = col;
+  return g;
+}
 const shellMats = new Map();
 const shellMatFor = c => { let m = shellMats.get(c); if (!m) { m = new THREE.MeshBasicMaterial({ color: c }); shellMats.set(c, m); } return m; };
 
@@ -4118,6 +4203,7 @@ const ringGeo = new THREE.RingGeometry(0.85, 1, 36).rotateX(-PI / 2);
 const fx = [];
 function spawnBoom(x, z, kind, k, color, by) {
   k = k || 1;
+  if (kind === 0 && k <= 3.2) spawnImpactFx(x, by || 1.6, z, color && typeof color === 'string' ? color : (color || 0xff9a30), k);
   const col = color || (kind === 1 ? 0x7df9ff : 0xff7a00);
   const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true });
   const ringMat = new THREE.MeshBasicMaterial({ color: col, transparent: true, side: THREE.DoubleSide });
@@ -4484,6 +4570,7 @@ function hitReact(e, op) {
   if (mine) hitMarker(false);
 }
 function updateFx(dt) {
+  updateFx2(dt);
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i];
     f.t += dt;
@@ -5872,8 +5959,8 @@ function handleEvent(e) {
     if (!isTouch) feedAdd((dp ? dp.name : 'Someone') + ' was destroyed' + (e[2] >= 0 ? ' by a ' + ETYPE_IDS[e[2]] : ''), dp ? dp.color : '#ff9a3d');
   }
   else if (k === 'dmg') { const op = V.players.get(e[5]); addDmg(e[1], e[2], e[3], e[4], op ? op.color : '#ffffff'); hitReact(e, op); }
-  else if (k === 'cannon') { if (e[3] >= 0) muzzleT.set(e[3], { t: now(), k: 1.6 }); if (e[3] !== myId) { const cv = vol(e[1], e[2]); if (e[3] >= 0) Aud.cannon(cv); else Aud.enemyShot(e[4] === undefined ? 0 : e[4], cv); } }
-  else if (k === 'boom') { if (!e[8]) spawnBoom(e[1], e[2], e[3], e[4], e[5], e[7]); if (!e[7]) floorRipple(e[1], e[2], -clamp(e[4] || 1, 0.4, 1.2)); e[6] ? Aud.bulletTick(vol(e[1], e[2])) : Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)); }
+  else if (k === 'cannon') { if (e[3] >= 0) { muzzleT.set(e[3], { t: now(), k: 1.6 }); const mq = V.players.get(e[3]); if (mq && e[3] !== myId) spawnMuzzle(mq.x + fwd(mq.yaw)[0] * 3.4, C.SHELL_Y + (mq.y || 0), mq.z + fwd(mq.yaw)[1] * 3.4, mq.yaw, mq.color, 1); } if (e[3] !== myId) { const cv = vol(e[1], e[2]); if (e[3] >= 0) Aud.cannon(cv); else Aud.enemyShot(e[4] === undefined ? 0 : e[4], cv); } }
+  else if (k === 'boom') { if (!e[8]) spawnBoom(e[1], e[2], e[3], e[4], e[5], e[7]); if (!e[7]) floorRipple(e[1], e[2], -clamp(e[4] || 1, 0.4, 1.2)); e[6] ? Aud.bulletTick(vol(e[1], e[2])) : (Aud.play('boom', vol(e[1], e[2]) * clamp(e[4] || 1, 0.5, 1)), e[3] === 0 && Aud.impact(0.45 * vol(e[1], e[2]))); }
   else if (k === 'esh') { const ee = V.enemies.get(e[1]); if (ee) ee.shT = now(); const sv = vol(e[2], e[3]); spawnBoom(e[2], e[3], 1, e[4] ? 1.3 : 0.4, '#6f9bff'); if (e[4]) { Aud.fx('sawtooth', 700, 90, 0.6, 0.3 * sv); Aud.fxNoise(0.5, 0.25 * sv, 'bandpass', 1800, 4000, 1); } else Aud.fx('sine', 1200, 700, 0.12, 0.12 * sv); }
   else if (k === 'bdie') {
     Aud.bossGroan(vol(e[2], e[3]));
@@ -8711,9 +8798,11 @@ function localUpdate(dt, t) {
     }
     if (shot) {
       muzzleT.set(myId, { t: now(), k: rapidNow ? 0.9 : 1.6 });
+      if (!rapidNow) spawnMuzzle(p.x + fwd(p.yaw)[0] * 3.4, C.SHELL_Y + (p.y || 0), p.z + fwd(p.yaw)[1] * 3.4, p.yaw, p.color || '#7df9ff', 1);
       if (rapidNow) Aud.rapidShot(1);
       else {
-        shake = Math.max(shake, 0.35);
+        shake = Math.max(shake, 0.5);
+        rumble(140, 0.7, 0.4);
         Aud.cannon(1);
         setTimeout(() => Aud.play('reload', 0.8), 500);
       }
@@ -9564,7 +9653,7 @@ function syncVisuals(dt, t) {
       const ow = V.players.get(s.own);
       const col = s.vn ? '#7dff3a' : s.mis ? '#ff8a2a' : s.pg ? (ow ? ow.color : '#7df9ff') : s.gr ? '#ff4d2e' : s.hm && !(s.own >= 0 && s.et === 5) ? '#ff7a1a' : s.own >= 0 ? (ow ? ow.color : '#7df9ff') : ETYPES[ETYPE_IDS[s.et] || 'grunt'].color;
       const isTr = s.mg === 2;
-      m = isTr ? makeTracer() : new THREE.Mesh(shellGeo, shellMatFor(col));
+      m = isTr ? makeTracer() : (s.own >= 0 || s.et < 0) && !s.mg && !s.gr && !s.mis && !s.pg && !s.hm ? makeShell(col) : new THREE.Mesh(shellGeo, shellMatFor(col));
       if (s.own < 0 && s.et === 3) m.scale.set(2.2, 2.2, 1.2);
       if (s.et === 5) m.scale.set(3.2, 3.2, 1.8);
       if (s.own < 0 && s.et === 7) m.scale.set(0.5, 0.5, 0.6);
@@ -9576,6 +9665,21 @@ function syncVisuals(dt, t) {
       else if (s.gr) m.scale.set(2.4, 2.4, 1.5);
       scene.add(m);
       shellMeshes.set(s.id, m);
+    }
+    if (!m.userData.fb && !s.mg && !s.gr && s.own !== myId) {
+      const fp = me();
+      if (fp && fp.alive) {
+        const fd = Math.hypot(s.x - fp.x, s.y - (C.SHELL_Y + (fp.y || 0)), s.z - fp.z);
+        if (fd < 14) { m.userData.fb = 1; Aud.flyby(clamp(1.1 - fd / 14, 0.3, 1)); }
+      }
+    }
+    if (m.userData.nt) {
+      const px = m.userData.px, py = m.userData.py, pz = m.userData.pz;
+      if (px !== undefined) {
+        const dx = s.x - px, dy = s.y - py, dz = s.z - pz, n = Math.min(28, Math.max(1, Math.ceil(Math.hypot(dx, dy, dz) / 0.7)));
+        for (let q = 0; q < n; q++) { const u = q / n; addSpr(px + dx * u, py + dy * u, pz + dz * u, q % 2 ? m.userData.col : 0xffffff, 2.1, 0.36, 0, 0, 0, -4.8, 0); }
+      }
+      m.userData.px = s.x; m.userData.py = s.y; m.userData.pz = s.z;
     }
     m.position.set(s.x, s.y, s.z);
     if (s.gr) {
