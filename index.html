@@ -4757,6 +4757,7 @@ function puIcon(key, color) {
 const pickRingGeo = new THREE.RingGeometry(1.5, 1.8, 24).rotateX(-PI / 2);
 const pickMeshes = new Map();
 const droneMeshes = new Map();
+const droneP = new THREE.Vector3();
 const airMeshes = new Map();
 
 let circ = null;
@@ -9912,6 +9913,14 @@ function syncVisuals(dt, t) {
     m.rotation.y = d.yaw;
     if (m.userData.rot) for (const bl of m.userData.rot) bl.rotation.y += dt * 40;
     aimDroneGun(m, d.gt || null, dt);
+    {
+      droneP.set(d.x, d.y, d.z).project(camera);
+      const near = droneP.z < 1 && Math.hypot(droneP.x * 1.3, droneP.y) < 0.4;
+      const tk = near ? 0.22 : 1;
+      const dk = m.userData.fadeK === undefined ? 1 : m.userData.fadeK;
+      const nk = dk + (tk - dk) * Math.min(1, dt * 8);
+      if (Math.abs(nk - dk) > 0.002) { m.userData.fadeK = nk; for (const mt of m.userData.mats) mt.opacity = nk; }
+    }
   }
   for (const [id, m] of [...droneMeshes.entries()]) if (!V.drones.has(id)) { scene.remove(m); droneMeshes.delete(id); }
   for (const d of V.air.values()) {
