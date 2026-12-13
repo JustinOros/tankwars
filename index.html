@@ -6662,8 +6662,17 @@ function updateBots(dt, t) {
       if (d < td && d < 105) { td = d; te = e; }
     }
     let goal = null, stand = 0;
+    const carrying = all.some(q => q.ride === b.id && q.alive);
     if (best) { goal = [best.x, best.z]; stand = 3; }
-    else {
+    else if (carrying) {
+      let ce = null, cd = 1e9;
+      for (const e of V.enemies.values()) {
+        if (e.snitch) continue;
+        const d = Math.hypot(e.x - b.x, e.z - b.z);
+        if (d < cd) { cd = d; ce = e; }
+      }
+      if (ce) { goal = [ce.x, ce.z]; stand = 32; }
+    } else {
       let pk = null, pd = 45;
       for (const k of V.pickups.values()) {
         if (pickBlocked(b, k)) continue;
