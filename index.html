@@ -9626,6 +9626,7 @@ function syncVisuals(dt, t) {
       }
       lb._nm.textContent = q.name;
       lb.style.color = q.color;
+      lb.style.filter = settings.night ? 'brightness(0.55) saturate(0.8)' : '';
       const lf = lifePct(q);
       const lc = lf > 50 ? '#3dff7a' : lf > 25 ? '#ffe14a' : '#ff3b3b', lit = Math.ceil(lf / 10);
       for (let si = 0; si < 10; si++) {
