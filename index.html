@@ -7945,6 +7945,7 @@ function pickBlocked(p, pk) {
   if (pk.type === 6 && (V.drones.get(p.id) || { ammo: 0 }).ammo >= C.DRONE_AMMO) return true;
   if (pk.type === 7 && V.air.has(p.id)) return true;
   if (pk.type === 0) { const tp = lifeOf(p); if (tp.life >= tankMax(tp)) return true; }
+  if (pk.type === 3 && Math.max(p.shieldHp || 0, p.shieldRem || 0) >= C.SHIELD_HP) return true;
   return false;
 }
 function updatePickups(dt, t) {
