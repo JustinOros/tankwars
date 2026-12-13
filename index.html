@@ -8053,7 +8053,7 @@ function updateDrones(dt, t) {
     }
     if (!tg) for (const e of V.enemies.values()) {
       const dd = Math.hypot(e.x - d.ax, e.z - d.az);
-      if (dd < bd && !(e.alt > 0)) { bd = dd; tg = e; }
+      if (dd < bd && !(e.alt > 0) && e.type !== 'boss') { bd = dd; tg = e; }
     }
     d.cd -= dt;
     d.gt = tg ? { x: tg.x, y: tg.fly ? flyH(tg) : (tg.y || 0) + 1.4, z: tg.z } : null;
