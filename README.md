@@ -2,7 +2,7 @@
 
 ## Click to Play! https://justinoros.github.io/tankwars
 
-Online multiplayer, in-browser version of the Python game-tankwars. Co-op against waves of AI enemies, up to 8 players, no install and no server.
+Online multiplayer, in-browser version of the Python game-tankwars. Co-op against waves of AI enemies, up to 4 players, no install and no server.
 
 ## Play
 
