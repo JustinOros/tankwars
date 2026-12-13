@@ -6620,7 +6620,21 @@ function updateBots(dt, t) {
     b.rdy = true;
     if (b.spec) { joinNow(b); continue; }
     if (!b.alive) { if (alive.length) tryRespawn(b, t); continue; }
-    if (b.foot || b.bike || b.ride >= 0) { stepElev(b, dt); continue; }
+    if (b.foot && !b.bike && b.ride < 0) {
+      let mt = null, md = 1e9;
+      for (const q of alive) {
+        if (q === b || q.foot) continue;
+        const d = Math.hypot(q.x - b.x, q.z - b.z);
+        if (d < md) { md = d; mt = q; }
+      }
+      if (mt) {
+        botMove(b, mt.x, mt.z, 3, dt * 0.85, t);
+        b.yaw = normA(b.yaw + clamp(normA(Math.atan2(-(mt.x - b.x), -(mt.z - b.z)) - b.yaw), -4 * dt, 4 * dt));
+      }
+      stepElev(b, dt);
+      continue;
+    }
+    if (b.bike || b.ride >= 0) { stepElev(b, dt); continue; }
     b.boost = false; b.fp = undefined;
     let best = null, bd = 1e9;
     for (const q of all) {
@@ -6629,7 +6643,7 @@ function updateBots(dt, t) {
       const d = Math.hypot(q.x - b.x, q.z - b.z);
       let closer = 0;
       for (const o of bots) if (o !== b && o.alive && !o.foot && !o.spec && Math.hypot(q.x - o.x, q.z - o.z) < d) closer++;
-      if (closer < 2 && d < bd) { bd = d; best = q; }
+      if (closer < 3 && d < bd) { bd = d; best = q; }
     }
     let lead = null, ld = 1e9;
     for (const q of alive) {
@@ -7833,7 +7847,7 @@ function hitPlayer(p, dmg, t, et, src) {
   if (p.bike) { endBike(p, t, true); return; }
   p.life -= p.foot ? 1000 : dmg;
   emit(src ? ['hit', p.id, r2(src[0]), r2(src[1])] : ['hit', p.id]);
-  if (p.life <= 0 && !p.foot) { loseTank(p, t, et); return; }
+  if (p.life <= 0 && !p.foot && !p.bot) { loseTank(p, t, et); return; }
   if (p.life <= 0) {
     emit(['pdie', p.id, et === undefined ? -1 : et]);
     emit(['dz', p.x, p.z, p.color, p.foot ? 0.3 : 1, 0]);
