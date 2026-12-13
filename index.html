@@ -5543,6 +5543,7 @@ let joinOpen = false;
 let settingsSel = 0, padHold = 0, pauseSel = 0, pauseHold = 0;
 let lastBank = -1, shopOpen = false;
 let lastSetOpen = false;
+let wasDead = false, reviveAt = -99;
 let paused = false, padMode = false, settingsOpen = false, lastPause = false, lowPlayed = false, lastWarn = -99;
 let reconn = null, noRe = false;
 let interShown = false, interSig = '';
@@ -10450,7 +10451,13 @@ function updateHud(dt) {
     else if (p.rem > 0.02) { sub.textContent = 'Respawn in ' + Math.ceil(p.rem); sub.classList.remove('ready'); }
     else { sub.textContent = isTouch ? 'Tap to respawn' : 'Press any key or button to respawn'; sub.classList.add('ready'); }
   }
-  const showPause = !V.inter && !shopOpen && (paused || (!isTouch && !padMode && !locked() && p.alive));
+  if (!p.alive) wasDead = true;
+  else if (wasDead) {
+    wasDead = false;
+    reviveAt = now();
+    if (!isTouch && !padMode && !locked()) tryLock();
+  }
+  const showPause = !V.inter && !shopOpen && (paused || (!isTouch && !padMode && !locked() && p.alive && now() - reviveAt > 1.5));
   $('paused').classList.toggle('hidden', !showPause);
   if (showPause !== lastPause) { lastPause = showPause; Aud.setHold(showPause); }
   if (lastSetOpen !== settingsOpen) { lastSetOpen = settingsOpen; Aud.applyVolumes(); }
