@@ -4226,16 +4226,16 @@ let popEl = null;
 function comboPop(text, col) {
   if (!popEl) {
     popEl = document.createElement('div');
-    popEl.style.cssText = 'position:fixed;left:50%;top:26%;transform:translateX(-50%);z-index:30;pointer-events:none;font:900 44px system-ui,sans-serif;letter-spacing:6px;opacity:0;white-space:nowrap';
+    popEl.style.cssText = 'position:fixed;left:50%;top:26%;transform:translateX(-50%);z-index:30;pointer-events:none;font:800 32px system-ui,sans-serif;letter-spacing:5px;opacity:0;white-space:nowrap';
     document.body.appendChild(popEl);
   }
   popEl.textContent = text;
   popEl.style.color = col;
-  popEl.style.textShadow = '0 0 12px ' + col + ',0 0 30px ' + col;
+  popEl.style.textShadow = '0 0 6px ' + col + '88';
   popEl.getAnimations().forEach(a => a.cancel());
-  popEl.animate([{ opacity: 0, transform: 'translateX(-50%) scale(1.7)' }, { opacity: 1, transform: 'translateX(-50%) scale(1)', offset: 0.18 }, { opacity: 1, transform: 'translateX(-50%) scale(1.04)', offset: 0.7 }, { opacity: 0, transform: 'translateX(-50%) scale(1.1) translateY(-30px)' }], { duration: 1100, fill: 'forwards' });
+  popEl.animate([{ opacity: 0, transform: 'translateX(-50%) scale(1.7)' }, { opacity: 0.7, transform: 'translateX(-50%) scale(1)', offset: 0.18 }, { opacity: 0.7, transform: 'translateX(-50%) scale(1.04)', offset: 0.7 }, { opacity: 0, transform: 'translateX(-50%) scale(1.1) translateY(-30px)' }], { duration: 1100, fill: 'forwards' });
   const kf = document.createElement('div');
-  kf.style.cssText = 'position:fixed;inset:0;z-index:4;pointer-events:none;background:radial-gradient(circle,#ffffff22,' + col + '44);opacity:1';
+  kf.style.cssText = 'position:fixed;inset:0;z-index:4;pointer-events:none;background:radial-gradient(circle,transparent 50%,' + col + '1a);opacity:1';
   document.body.appendChild(kf);
   kf.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).onfinish = () => kf.remove();
 }
