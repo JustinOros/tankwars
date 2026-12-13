@@ -232,7 +232,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:none;border-ra
 <div class="row"><input id="lobbyName" maxlength="14" placeholder="Your name" autocomplete="off" style="width:170px"><button id="nameBtn" class="ghost">SET NAME</button></div>
 <div class="mlab x">TANK COLOR</div>
 <div id="lobbySw" class="swatches"></div>
-<div class="row"><button id="readyBtn" class="big hidden">READY</button><button id="startBtn" class="big">START</button><button id="leaveLobby" class="ghost">LEAVE</button></div>
+<div class="row"><button id="readyBtn" class="big hidden">READY</button><button id="botsBtn" class="ghost hidden">FILL WITH BOTS: OFF</button><button id="startBtn" class="big">START</button><button id="leaveLobby" class="ghost">LEAVE</button></div>
 <div id="lobbyMsg" style="color:#8fd7e6"></div>
 </div>
 
@@ -5431,7 +5431,7 @@ let isHost = false, myId = 0, peer = null, conn = null, G = null, lobbyCode = ''
 let started = false;
 const conns = new Map();
 const me = () => V.players.get(myId);
-const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', ''), music: clamp(+store.get('tw_music', '50') || 0, 0, 100), sfx: clamp(+store.get('tw_sfx', '50') || 0, 0, 100), sens: clamp(+store.get('tw_sens', '100') || 100, 25, 300), rumble: store.get('tw_rumble', '1') === '1' ? 1 : 0, xhc: clamp(+store.get('tw_xhc', '0') || 0, 0, 7), xhs: clamp(+store.get('tw_xhs', '0'), 0, 4), night: store.get('tw_night', '1') === '1' ? 1 : 0, whip: store.get('tw_whip', '1') === '1' ? 1 : 0, bgfx: store.get('tw_bgfx', isTouch ? '0' : '1') === '1' ? 1 : 0, yt: store.get('tw_yt', '1') === '1' ? 1 : 0 };
+const settings = { name: store.get('tw_name', ''), color: store.get('tw_color', ''), music: clamp(+store.get('tw_music', '50') || 0, 0, 100), sfx: clamp(+store.get('tw_sfx', '50') || 0, 0, 100), sens: clamp(+store.get('tw_sens', '100') || 100, 25, 300), rumble: store.get('tw_rumble', '1') === '1' ? 1 : 0, xhc: clamp(+store.get('tw_xhc', '0') || 0, 0, 7), xhs: clamp(+store.get('tw_xhs', '0'), 0, 4), night: store.get('tw_night', '1') === '1' ? 1 : 0, whip: store.get('tw_whip', '1') === '1' ? 1 : 0, bgfx: store.get('tw_bgfx', isTouch ? '0' : '1') === '1' ? 1 : 0, yt: store.get('tw_yt', '1') === '1' ? 1 : 0, bots: store.get('tw_bots', '0') === '1' ? 1 : 0 };
 const XH_COLORS = [['White', '#e8ffff'], ['Cyan', '#00e5ff'], ['Green', '#3dff7a'], ['Yellow', '#ffe600'], ['Orange', '#ff9a1a'], ['Red', '#ff3b3b'], ['Pink', '#ff4fd8'], ['Purple', '#b24dff']];
 if (!COLORS.includes(settings.color)) settings.color = COLORS[Math.floor(Math.random() * COLORS.length)];
 
@@ -5630,7 +5630,7 @@ function newGame() {
   return { players: V.players, enemies: V.enemies, shells: V.shells, wave: 1, cleared: 0, nextId: 1, nextEid: 1, nextSid: 1, nextPid: 1, betweenUntil: 0, waveActive: false, ev: [], snapAcc: 0, seed: 0 };
 }
 
-function lobbyList() { return [...V.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, rdy: p.id === 0 || !!p.rdy })); }
+function lobbyList() { return [...V.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, rdy: p.id === 0 || !!p.bot || !!p.rdy, bot: p.bot ? 1 : 0 })); }
 let lobbyIds = null, lobbyNames = new Map();
 function lobbyChime() {
   const now2 = new Set(V.players.keys());
@@ -5687,10 +5687,10 @@ function renderLobby() {
     mk('1.8', p.color, 'none', '0');
     d.appendChild(svg);
     const nm = document.createElement('span');
-    nm.textContent = p.name + (p.id === 0 ? ' (host)' : '') + (p.id === myId ? ' (you)' : '') + (p.id !== 0 ? (p.rdy ? '  READY' : '  not ready') : '');
-    if (p.id !== 0 && !p.rdy) d.style.opacity = '0.6';
+    nm.textContent = p.name + (p.id === 0 ? ' (host)' : '') + (p.id === myId ? ' (you)' : '') + (p.bot ? '  BOT' : '') + (p.id !== 0 && !p.bot ? (p.rdy ? '  READY' : '  not ready') : '');
+    if (p.id !== 0 && !p.bot && !p.rdy) d.style.opacity = '0.6';
     d.appendChild(nm);
-    if (isHost && p.id !== 0 && p.id !== myId) {
+    if (isHost && p.id !== 0 && p.id !== myId && !p.bot) {
       const kb = document.createElement('button');
       kb.className = 'ghost';
       kb.textContent = 'KICK';
@@ -5716,9 +5716,11 @@ function renderLobby() {
   $('startBtn').classList.toggle('hidden', !isHost);
   $('readyBtn').classList.toggle('hidden', isHost);
   $('readyBtn').textContent = mine && mine.rdy ? 'NOT READY' : 'READY';
-  const others = [...V.players.values()].filter(q => q.id !== 0);
+  const others = [...V.players.values()].filter(q => q.id !== 0 && !q.bot);
   const nr = others.filter(q => q.rdy).length;
   $('copyBtn').classList.toggle('hidden', !isHost);
+  $('botsBtn').classList.toggle('hidden', !isHost);
+  $('botsBtn').textContent = 'FILL WITH BOTS: ' + (settings.bots ? 'ON' : 'OFF');
   $('lobbyMsg').textContent = isHost ? (others.length ? (nr === others.length ? (V.inter ? 'Everyone is ready, press START for wave ' + V.wave : 'Everyone is ready, press START') : nr + ' of ' + others.length + ' ready. Hold START to begin anyway') : (V.inter ? 'Press START for wave ' + V.wave : 'Share the code or invite link, then press START')) : (mine && mine.rdy ? 'Ready. Waiting for the host to start' : 'Press READY when you are set');
 }
 $('lobbyName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { pickLobbyName(); $('lobbyName').blur(); } });
@@ -5749,7 +5751,7 @@ function hostLobby() {
   const openPeer = () => {
     lobbyCode = makeCode();
     peer = new Peer(PREFIX + lobbyCode);
-    peer.on('open', () => { showLobby(); sendLobby(); });
+    peer.on('open', () => { fillBots(true); showLobby(); sendLobby(); });
     peer.on('error', err => {
       if (err.type === 'unavailable-id') { try { peer.destroy(); } catch (e) {} openPeer(); }
       else fail('Network error: ' + err.type);
@@ -5772,6 +5774,7 @@ function dropConn(c) {
   if (dp) { if (dp.ride >= 0) leaveSeat(dp, false); ejectGunner(dp); }
   V.players.delete(c.pid);
   c.pid = undefined;
+  fillBots(true);
   sendLobby();
 }
 function kickPlayer(id) {
@@ -5786,6 +5789,7 @@ function kickPlayer(id) {
   conns.delete(id);
   if (q) { if (q.ride >= 0) leaveSeat(q, false); ejectGunner(q); }
   V.players.delete(id);
+  fillBots(true);
   sendLobby();
 }
 function onHostMsg(c, m) {
@@ -5814,9 +5818,14 @@ function onHostMsg(c, m) {
   }
   if (m.t === 'join') {
     if (c.pid !== undefined) return;
-    if (V.players.size >= C.MAX_PLAYERS) { c.send({ t: 'full' }); setTimeout(() => c.close(), 300); return; }
+    if (V.players.size >= C.MAX_PLAYERS) {
+      const bb = [...V.players.values()].filter(q => q.bot).sort((a, b) => (a.alive ? 1 : 0) - (b.alive ? 1 : 0) || b.id - a.id);
+      if (!bb.length) { c.send({ t: 'full' }); setTimeout(() => c.close(), 300); return; }
+      removeBot(bb[0]);
+    }
     const id = G.nextId++;
     let color = COLORS.includes(m.color) ? m.color : COLORS[id % COLORS.length];
+    for (const bo of V.players.values()) if (bo.bot && bo.color === color) bo.color = COLORS.find(cc => cc !== color && ![...V.players.values()].some(o => o !== bo && o.color === cc)) || bo.color;
     if ([...V.players.values()].some(o => o.color === color)) color = COLORS.find(cc => ![...V.players.values()].some(o => o.color === cc)) || color;
     const p = makePlayer(id, String(m.name || 'Tank').slice(0, 14), color);
     c.pid = id;
@@ -5921,7 +5930,7 @@ function onClientMsg(m) {
       ids.add(a.id);
       let p = V.players.get(a.id);
       if (!p) { p = makePlayer(a.id, a.name, a.color); V.players.set(a.id, p); }
-      p.name = a.name; p.color = a.color; p.rdy = !!a.rdy;
+      p.name = a.name; p.color = a.color; p.rdy = !!a.rdy; p.bot = !!a.bot;
     }
     for (const id of [...V.players.keys()]) if (!ids.has(id)) V.players.delete(id);
     if (mode === 'menu') showLobby();
@@ -6364,10 +6373,12 @@ function spawnWave() {
   }
   const al = [...V.players.values()].filter(p => p.alive);
   for (const p of V.players.values()) p.wk = 0;
-  const P = V.players.size;
+  const nBots = [...V.players.values()].filter(q => q.bot).length;
+  const Pf = Math.max(1, V.players.size - nBots * 0.5);
+  const P = Math.max(1, Math.floor(Pf + 0.25));
   G.diffCd = 1 / (1 + 0.1 * Math.max(0, P - 2));
   const tier = G.wave + (P >= 3 ? 1 : 0);
-  let n = Math.round(G.wave * 5 * (1 + 0.4 * (P - 1)));
+  let n = Math.round(G.wave * 5 * (1 + 0.4 * (Pf - 1)));
   const boss = G.wave % 5 === 0;
   const list = [];
   if (boss) { list.push('boss'); n = Math.round(n * 0.5); }
@@ -6552,6 +6563,133 @@ function reviveManTick(dt, t) {
       emit(['swap', p.id, p.x, p.z]);
       emit(['rvv', p.id, p.x, p.z]);
     }
+  }
+}
+function humanCount() { let n = 0; for (const q of V.players.values()) if (!q.bot) n++; return n; }
+function addBot() {
+  const id = G.nextId++;
+  const used = new Set([...V.players.values()].map(o => o.color));
+  const names = new Set([...V.players.values()].filter(o => o.bot).map(o => o.name));
+  let k = 1;
+  while (names.has('BOT ' + k)) k++;
+  const b = makePlayer(id, 'BOT ' + k, COLORS.find(c => !used.has(c)) || COLORS[id % COLORS.length]);
+  b.bot = true; b.rdy = true;
+  V.players.set(id, b);
+  if (started) { b.spec = true; b.alive = false; b.rem = 0; }
+  return b;
+}
+function removeBot(b) {
+  if (b.ride >= 0) leaveSeat(b, false);
+  ejectGunner(b);
+  V.drones.delete(b.id);
+  V.players.delete(b.id);
+}
+function fillBots(quiet) {
+  if (!isHost || !G) return;
+  const bots = [...V.players.values()].filter(q => q.bot);
+  const want = settings.bots ? Math.max(0, C.MAX_PLAYERS - (V.players.size - bots.length)) : 0;
+  let ch = false;
+  bots.sort((a, b) => (a.alive ? 1 : 0) - (b.alive ? 1 : 0) || b.id - a.id);
+  while (bots.length > want) { removeBot(bots.shift()); ch = true; }
+  while (bots.length < want) { bots.push(addBot()); ch = true; }
+  if (ch && !quiet) sendLobby();
+}
+function botMove(b, gx, gz, stand, dt, t) {
+  const dx = gx - b.x, dz = gz - b.z, d = Math.hypot(dx, dz);
+  if (d <= stand) { b.stuck = 0; return d; }
+  const ang = Math.atan2(dz, dx) + (b.bDet || 0);
+  const sp = C.SPEED * 1.15 * dt * (d < stand + 4 ? 0.5 : 1);
+  const mx = Math.cos(ang) * sp, mz = Math.sin(ang) * sp;
+  const ox = b.x, oz = b.z;
+  if (!blocked(b, b.x + mx, b.z + mz)) { b.x += mx; b.z += mz; }
+  else if (!blocked(b, b.x + mx, b.z)) b.x += mx;
+  else if (!blocked(b, b.x, b.z + mz)) b.z += mz;
+  if (Math.hypot(b.x - ox, b.z - oz) < sp * 0.35) {
+    b.stuck = (b.stuck || 0) + dt;
+    if (b.stuck > 0.4) { b.bDet = (Math.random() < 0.5 ? 1 : -1) * (1.1 + Math.random() * 0.9); b.bDetT = t + 1.2; b.stuck = 0; }
+  } else b.stuck = 0;
+  if (b.bDet && t > (b.bDetT || 0)) b.bDet = 0;
+  return d;
+}
+function updateBots(dt, t) {
+  const all = [...V.players.values()];
+  const bots = all.filter(q => q.bot);
+  if (!bots.length) return;
+  const alive = all.filter(q => q.alive && !q.spec);
+  for (const b of bots) {
+    b.rdy = true;
+    if (b.spec) { joinNow(b); continue; }
+    if (!b.alive) { if (alive.length) tryRespawn(b, t); continue; }
+    if (b.foot || b.bike || b.ride >= 0) { stepElev(b, dt); continue; }
+    b.boost = false; b.fp = undefined;
+    let best = null, bd = 1e9;
+    for (const q of all) {
+      if (q === b || q.spec) continue;
+      if (!((q.down && !q.alive) || (q.alive && q.tankLost && q.foot && !q.bike && q.ride < 0))) continue;
+      const d = Math.hypot(q.x - b.x, q.z - b.z);
+      let closer = 0;
+      for (const o of bots) if (o !== b && o.alive && !o.foot && !o.spec && Math.hypot(q.x - o.x, q.z - o.z) < d) closer++;
+      if (closer < 2 && d < bd) { bd = d; best = q; }
+    }
+    let lead = null, ld = 1e9;
+    for (const q of alive) {
+      if (q === b || q.bot) continue;
+      const d = Math.hypot(q.x - b.x, q.z - b.z);
+      if (d < ld) { ld = d; lead = q; }
+    }
+    if (!lead) for (const q of alive) {
+      if (q === b) continue;
+      const d = Math.hypot(q.x - b.x, q.z - b.z);
+      if (d < ld) { ld = d; lead = q; }
+    }
+    let te = null, td = 1e9;
+    for (const e of V.enemies.values()) {
+      if (e.snitch) continue;
+      const d = Math.hypot(e.x - b.x, e.z - b.z);
+      if (d < td && d < 105) { td = d; te = e; }
+    }
+    let goal = null, stand = 0;
+    if (best) { goal = [best.x, best.z]; stand = 3; }
+    else {
+      let pk = null, pd = 45;
+      for (const k of V.pickups.values()) {
+        if (pickBlocked(b, k)) continue;
+        const d = Math.hypot(k.x - b.x, k.z - b.z);
+        if (d >= pd) continue;
+        if (lead && (Math.hypot(k.x - lead.x, k.z - lead.z) > 70 || (!lead.bot && Math.hypot(k.x - lead.x, k.z - lead.z) < 12))) continue;
+        pd = d; pk = k;
+      }
+      if (pk) { goal = [pk.x, pk.z]; stand = 1; }
+      else if (lead) {
+        const i = bots.indexOf(b);
+        const a = (i / Math.max(1, bots.length)) * 2 * PI + 0.6;
+        const rr = 16 + (i % 3) * 5;
+        goal = [lead.x + Math.cos(a) * rr, lead.z + Math.sin(a) * rr];
+        stand = 5;
+      }
+    }
+    let gd = 0;
+    if (goal) gd = botMove(b, goal[0], goal[1], stand, dt, t);
+    let wantYaw = b.yaw, wantPitch = 0, shoot = false;
+    if (te && (!best || td < 45)) {
+      let tx = te.x, tz = te.z;
+      const pv = b.tPrev;
+      if (pv && pv.id === te.id && t > pv.t) {
+        const vx = (te.x - pv.x) / (t - pv.t), vz = (te.z - pv.z) / (t - pv.t);
+        const k = clamp(td / C.SHELL_V, 0, 0.6);
+        tx += vx * k; tz += vz * k;
+      }
+      b.tPrev = { id: te.id, x: te.x, z: te.z, t };
+      wantYaw = Math.atan2(-(tx - b.x), -(tz - b.z)) + rand(-0.012, 0.012);
+      const ey = te.type === 'flyer' ? FLY_Y : te.type === 'drone' ? DRONE_Y : 1.7;
+      wantPitch = clamp(Math.atan2(ey - C.SHELL_Y - (b.y || 0), Math.max(8, td)), -C.PITCH_DN, C.PITCH_UP);
+      shoot = true;
+    } else if (goal && gd > stand) wantYaw = Math.atan2(-(goal[0] - b.x), -(goal[1] - b.z));
+    const er = normA(wantYaw - b.yaw);
+    b.yaw = normA(b.yaw + clamp(er, -3.5 * dt, 3.5 * dt));
+    b.pitch += (wantPitch - b.pitch) * Math.min(1, dt * 6);
+    if (shoot && Math.abs(normA(wantYaw - b.yaw)) < 0.06 && t >= b.nextFire) hostFire(b, t);
+    stepElev(b, dt);
   }
 }
 function tryRespawn(p, t) {
@@ -8159,6 +8297,7 @@ function hostStep(dt, t) {
   if (G.flares && G.flares.length) G.flares = G.flares.filter(f => t < f.until);
   reviveTick(dt, t);
   reviveManTick(dt, t);
+  updateBots(dt, t);
   for (const p of V.players.values()) {
     if (!p.alive) p.rem = Math.max(0, p.respawnAt - t);
     p.rapidRem = p.rapidShots;
@@ -8218,7 +8357,7 @@ function hostStep(dt, t) {
       }
     }
   }
-  if (G.interAt && t >= G.interAt) { G.interAt = 0; G.inter = true; for (const q of V.players.values()) q.rdy = false; if (V.players.size === 1) endIntermission(); }
+  if (G.interAt && t >= G.interAt) { G.interAt = 0; G.inter = true; for (const q of V.players.values()) q.rdy = false; if (humanCount() === 1) endIntermission(); }
   G.walls = buildWalls(t);
   updateEnemies(dt);
   updateWalls(t);
@@ -10364,11 +10503,11 @@ function clearPadSel() {
 }
 function menuItems() {
   if (mode === 'menu') return joinOpen ? ['codeIn', 'joinBtn', 'joinBack'] : ['nameIn', 'swatches', 'playBtn', 'showJoin', 'cogBtn'];
-  return isHost ? ['copyBtn', 'lobbySw', 'startBtn', 'leaveLobby'] : ['copyBtn', 'lobbySw', 'readyBtn', 'leaveLobby'];
+  return isHost ? ['copyBtn', 'lobbySw', 'botsBtn', 'startBtn', 'leaveLobby'] : ['copyBtn', 'lobbySw', 'readyBtn', 'leaveLobby'];
 }
 function menuPad() {
   const view = mode + joinOpen;
-  if (view !== mLast) { mLast = view; mSel = mode === 'menu' ? (joinOpen ? 0 : 2) : (isHost ? 2 : 2); codeEdit = false; clearPadSel(); }
+  if (view !== mLast) { mLast = view; mSel = mode === 'menu' ? (joinOpen ? 0 : 2) : (isHost ? 3 : 2); codeEdit = false; clearPadSel(); }
   const gp = stdPad();
   if (!gp) return;
   const dz = v => Math.abs(v) < 0.2 ? 0 : v;
@@ -10448,7 +10587,7 @@ function updateMusic() {
 
 function soloFreeze() {
   if (!isHost || mode !== 'game' || !(lastPause || settingsOpen || shopOpen)) return false;
-  for (const q of V.players.values()) if (q.id !== myId && !q.spec) return false;
+  for (const q of V.players.values()) if (q.id !== myId && !q.spec && !q.bot) return false;
   return true;
 }
 const smokeP = [], smokeAcc = new Map();
@@ -11346,7 +11485,7 @@ $('joinBtn').onclick = () => {
   joinLobby(code);
 };
 $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
-function lobbyAllReady() { return [...V.players.values()].every(q => q.id === 0 || q.rdy); }
+function lobbyAllReady() { return [...V.players.values()].every(q => q.id === 0 || q.bot || q.rdy); }
 function endIntermission() {
   if (!G || !G.inter) return;
   G.inter = false;
@@ -11377,6 +11516,13 @@ $('startBtn').onclick = () => {
   if (n - startArm < 2000) { lobbyBegin(); return; }
   startArm = n;
   toast('Not everyone is ready. Hold START or press it again to begin anyway', '#ffe14a');
+};
+$('botsBtn').onclick = () => {
+  if (!isHost) return;
+  settings.bots = settings.bots ? 0 : 1;
+  store.set('tw_bots', settings.bots ? '1' : '0');
+  fillBots();
+  renderLobby();
 };
 $('readyBtn').onclick = () => {
   const mp = V.players.get(myId);
